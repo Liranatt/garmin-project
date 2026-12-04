@@ -1,232 +1,208 @@
-# Garmin Health Intelligence 🏃‍♂️📊
+# Garmin Health Intelligence
 
-A personal health analytics platform that turns Garmin wearable data into actionable insights. A **FastAPI REST backend** on Heroku serves a **static frontend** on GitHub Pages, backed by a custom-built statistical engine and a team of 5 specialized AI agents.
+Personal health analytics pipeline for Garmin wearable data. It fetches daily metrics and activities from Garmin's official Personal API, stores them in PostgreSQL, computes statistical relationships between metrics with a deterministic correlation engine, and has AI agents (CrewAI + Google Gemini) interpret those results. A FastAPI backend exposes the data and a chat endpoint to a static website.
 
-## 🎯 Project Goal
-
-Garmin Connect provides excellent data tracking, but I wanted more depth. I wanted to understand the *relationships* between my metrics, not just see the numbers.
-
-**Garmin Health Intelligence** answers "Why?":
-* Why is my recovery low today despite sleeping 8 hours?
-* How does my daily stress actually impact my training readiness?
-* What is the single most impactful factor affecting my sleep quality?
-
-Instead of relying on generic algorithms, this system uses custom-built mathematics to analyze *my* specific data patterns and provide personalized feedback — delivered through a live web dashboard with natural-language AI chat.
-
-## 📸 Live Dashboard
-
-The frontend is a static site hosted on **GitHub Pages** at [`https://liranattar.dev/garmin/`](https://liranattar.dev/garmin/). It communicates with the Heroku backend via REST API calls.
-
-![Agent Chat](docs/screenshots/agent_chat.png)
-*Chatting with the AI agents to get data-backed answers to health questions.*
-
-## Local setup
-
-On Windows, create the virtualenv at a SHORT path (e.g. `python -m venv C:\Users\<you>\.venvs\garmin-project`, then `pip install -r requirements.txt`): inside a very long repo path `import psycopg2` fails with "DLL load failed ... filename or extension is too long". For a local PostgreSQL, set `POSTGRES_CONNECTION_STRING` (optionally `POSTGRES_SSLMODE`, default `prefer`) in `.env`; `python scripts/import_local_csv.py` loads `data/*.csv` into it.
-
-## \U0001f3d7\ufe0f System Architecture
+## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                      AUTOMATED PIPELINE (GitHub Actions)               │
-│                                                                         │
-│  Step 1: FETCH         Garmin Connect API → PostgreSQL (upserts)        │
-│  Step 2: CLASSIFY      Training intensity & body-part split             │
-│  Step 3: COMPUTE       Correlation Engine (13 statistical layers)       │
-│  Step 4: ANALYZE       5 AI Agents interpret the math (CrewAI)          │
-│  Step 5: SAVE          Insights → DB + Recommendations → Memory         │
-└─────────────────────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────────────────┐
-│                      LIVE WEB APPLICATION                               │
-│                                                                         │
-│  Frontend (GitHub Pages)  ──REST──▶  FastAPI Backend (Heroku)           │
-│  • Dashboard cards                  • 10 REST endpoints                 │
-│  • AI Chat (async polling)          • Async agent chat (job_id)         │
-│  • Metric history charts            • PostgreSQL on Heroku              │
-└─────────────────────────────────────────────────────────────────────────┘
+Garmin Personal API
+        |
+        v
+  enhanced_fetcher.py  --->  PostgreSQL (daily_metrics, activities, ...)
+        |                         |  or  data/*.csv + data/raw/ (--local)
+        v                         v
+  CorrelationEngine (9 benchmark windows) + Markov layer
+        |
+        v
+  AI agents (CrewAI + Gemini; skipped if GOOGLE_API_KEY is unset)
+        |
+        v
+  weekly_summaries / agent_recommendations  -->  FastAPI (src/api.py)
+                                                      |
+                                                      v
+                              Website: garmin/index.html in the Portfolio repo
+                              served at liranattar.dev/garmin
 ```
 
-### Core Components
+The pipeline is orchestrated by `src/weekly_sync.py` (through `src/pipeline/weekly_pipeline.py`).
 
-| Component | File | Lines | Role |
-|---|---|---|---|
-| **REST API** | `src/api.py` | 759 | FastAPI backend — 10 routes, async chat, health-check |
-| **Route Helpers** | `src/routes/helpers.py` | 526 | DB queries, snapshot builder, fallback chat |
-| **Data Fetcher** | `src/enhanced_fetcher.py` | 941 | Pulls data via Garmin's official Personal API (`src/garmin_personal_api.py`) |
-| **Statistical Engine** | `src/correlation_engine.py` | 1,722 | Deterministic math — Pearson, AR(1), Markov chains, anomaly detection |
-| **AI Agents** | `src/enhanced_agents.py` | 1,257 | 5 constrained specialist agents that interpret the math |
-| **Pipeline** | `src/weekly_sync.py` | — | Orchestrates the automated pipeline end-to-end |
-| **Summary Builder** | `src/pipeline/summary_builder.py` | — | 3-bullet concise summaries for UI cards |
-| **Email** | `src/email_notifier.py` | — | Sends HTML email with recommendations |
-| **Schema** | `src/enhanced_schema.py` | — | Database table definitions |
-| **Bulk Import** | `src/bulk_import.py` + `src/garmin_merge.py` | — | FIT/ZIP file ingestion and DB merge |
+## Quick start (Windows, PowerShell)
 
-> [!TIP]
-> **For a deep dive into the math and agent design, see [Why the Math Is Mathing & Why Agents Aren't Hallucinating](why_the_math_mathing_and_why_agents_arent_hallucinating.md)** — a 600+ line technical document explaining every formula, every statistical test, and every anti-hallucination guardrail.
+Prerequisites: Python 3.12, PostgreSQL (local or hosted), a Garmin Personal API key, and optionally a Google AI Studio key.
 
-## 🌐 REST API
+**1. Create a virtualenv at a short path.** psycopg2 fails to load its DLLs from very long paths, so keep the venv outside the repo:
 
-The backend exposes 10 endpoints via FastAPI, deployed on Heroku:
+```powershell
+python -m venv C:\Users\<you>\.venvs\garmin-project
+C:\Users\<you>\.venvs\garmin-project\Scripts\Activate.ps1
+```
 
-| Method | Endpoint | Purpose |
+**2. Install dependencies** from the repo root:
+
+```powershell
+pip install -r requirements.txt
+```
+
+**3. Create `.env`** from the template and fill in placeholders with your own values:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+Required variables (see `.env.example`):
+
+- `GARMIN_TOKEN`: Personal API key, `GCDC_...`. Create it in Garmin Connect under Settings, Personal API. It expires after 30 days to 1 year; regenerate it when it is rejected.
+- `POSTGRES_CONNECTION_STRING`: for example `postgresql://<user>:<password>@localhost:5432/<dbname>`. Optionally set `POSTGRES_SSLMODE` (default `prefer`).
+- `GOOGLE_API_KEY`: optional. Without it the AI agent step is skipped and the rest of the pipeline still runs.
+- `EMAIL_APP_PASSWORD`, `EMAIL_RECIPIENT`: optional. Without them the email step is skipped with a log warning.
+
+**4. Set up a local PostgreSQL database** (one-time). The script creates the role and database named in `.env` and prompts for the `postgres` superuser password:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup_local_db.ps1
+```
+
+**5. First backfill.** Run from `src/`:
+
+```powershell
+cd src
+python weekly_sync.py --fetch --start 2026-01-01 --end 2026-12-04
+```
+
+**6. Daily run.** Full pipeline (fetch, correlations, AI analysis, save):
+
+```powershell
+python weekly_sync.py --days 2
+```
+
+To run without a database, add `--local` to the fetch. Data goes to `data/` (gitignored), then load it into PostgreSQL later:
+
+```powershell
+python weekly_sync.py --fetch --local --start 2026-01-01 --end 2026-12-04
+cd ..
+python scripts\import_local_csv.py
+```
+
+Tests (from the repo root):
+
+```powershell
+python -m pytest -q
+```
+
+## CLI reference
+
+`src/weekly_sync.py` flags:
+
+| Flag | Default | Effect |
 |---|---|---|
-| GET | `/health-check` | Returns `{"status": "Online"}` — used by frontend to show connection status |
-| GET | `/api/v1/snapshot/latest` | Today's metrics snapshot (body battery, sleep, HRV, readiness, etc.) |
-| GET | `/api/v1/metrics/history` | 30-day daily metrics for charting |
-| GET | `/api/v1/workouts/progress` | Recent activities with intensity & body-part classification |
-| GET | `/api/v1/analytics/cross-effects` | Cross-metric correlation analysis from the statistical engine |
-| GET | `/api/v1/insights/latest` | Most recent AI-generated insight summary |
-| POST | `/api/v1/chat` | Submit a question → returns `{"job_id": "..."}` for async polling |
-| GET | `/api/v1/chat/status/{job_id}` | Poll chat result → `{"status": "running"/"done"/"error", "answer": "..."}` |
+| `--fetch` | off | Fetch only; skip correlations and AI analysis |
+| `--analyze` | off | Analyze only; skip the Garmin fetch |
+| `--days N` | 7 | Fetch the last N days (ignored when `--start` is given) |
+| `--start YYYY-MM-DD` | none | Fetch start date; overrides `--days` |
+| `--end YYYY-MM-DD` | today | Fetch end date |
+| `--local` | off | Write CSV and raw JSON to `data/` instead of PostgreSQL; skips DB-only steps |
+| `--bulk-import` | off | Run the bulk import automation (email and ZIP) before the pipeline |
+
+Other scripts:
+
+| Script | Purpose |
+|---|---|
+| `scripts/setup_local_db.ps1` | Create the project's PostgreSQL role and database from `.env` values |
+| `scripts/import_local_csv.py` | Upsert `data/daily_metrics.csv` and `data/activities.csv` into the database (idempotent) |
+| `scripts/db_check.py` | Database check script |
+| `src/send_export_reminder.py` | Send the weekly Garmin export reminder email |
+
+## Data source and authentication
+
+Data comes from Garmin's official **Personal API** (`src/garmin_personal_api.py`). The client posts the API key to the token service, caches the short-lived JWT, and re-exchanges it once on a 401. Requests are throttled, retried on 429 and 5xx responses, and split into windows of at most 28 days.
+
+The older email/password/MFA login (garth) is no longer used; garth is deprecated.
+
+Not available from the Personal API: training readiness and training status. The `tr_*` columns in `daily_metrics` stay empty.
+
+## Data model
+
+Core tables (created idempotently by `src/base_schema.py` and `src/enhanced_schema.py`):
+
+| Table | Contents |
+|---|---|
+| `daily_metrics` | One row per day: resting HR, HRV, sleep stages and score, stress, body battery, respiration, steps, intensity minutes, weight, hydration. Columns follow `DAILY_COLS` in `src/enhanced_fetcher.py`. |
+| `activities` | One row per workout, keyed by `activity_id`: type, duration, distance, HR and HR zones, training load and effect, sets and reps |
+| `body_battery_events` | Body battery events per day |
+| `wellness_log` | Self-reported wellness entries |
+| `nutrition_log` | Nutrition entries (meal logging is on the roadmap) |
+| `personal_records`, `goals` | Records and targets |
+| `matrix_summaries`, `correlation_results` | Stored correlation output |
+| `agent_recommendations` | Parsed recommendations with target metrics and expected direction |
+| `weekly_summaries` | Aggregated weekly stats and the AI insight text |
+
+Activity columns are mapped from fetcher names to table names by `ACTIVITY_DB_MAP` in `src/enhanced_fetcher.py`.
+
+## API
+
+FastAPI app in `src/api.py`. Served locally with `uvicorn src.api:app`; the `Procfile` runs the same command for Heroku-style hosting.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health-check` | Liveness status for the website |
+| GET | `/api/v1/snapshot/latest` | Latest daily metrics snapshot |
+| GET | `/api/v1/metrics/history?days=N` | Daily metrics history for charts |
+| GET | `/api/v1/workouts/progress?days=N` | Recent activities with classification |
+| GET | `/api/v1/analytics/cross-effects` | Cross-metric results from the correlation engine |
+| GET | `/api/v1/insights/latest` | Most recent AI insights |
+| POST | `/api/v1/chat` | Submit a question; returns `{"job_id": "..."}` |
+| GET | `/api/v1/chat/status/{job_id}` | Poll: `status` is `running`, `done` or `error`; `answer` holds the result when finished |
 | GET | `/api/v1/admin/migration-audit` | Database schema migration status |
 
-### Chat Flow (Async)
+Chat runs as a background job. The chat agent tries a multi-agent crew first, then a single agent, then a deterministic answer from the database. The frontend field expectations are documented in `docs/frontend_integration_contract.md` (last verified 2026-03-01, so check it against the code before relying on it).
 
-1. Frontend sends `POST /api/v1/chat` with `{"message": "..."}`
-2. Backend returns `{"job_id": "abc123"}` immediately
-3. Frontend polls `GET /api/v1/chat/status/abc123` every 3 seconds
-4. Backend runs agent analysis in a `BackgroundTask` — complexity routing decides multi-agent crew vs. single agent
-5. When done, poll returns `{"status": "done", "answer": "..."}`
-6. Fallback chain: multi-agent → simple agent → deterministic DB-only answer
+## Analytics
 
-### Deployment
+The correlation engine (`src/correlation_engine.py`) is deterministic. It computes results for nine benchmark windows ending at the reference date: the current week (Monday to reference date) and rolling windows of 7, 14, 21, 30, 60, 90, 180 and 365 days. The layers are Pearson correlations (same-day and lag-1), normality tests, AR(1) persistence, anomaly detection, conditioned AR(1), Markov state transitions with KL divergence (`src/analytics/markov_layer.py`), rolling-correlation stationarity, and multi-lag carryover. Results are reported per window, so you can see whether a relationship holds across periods or appears only in the short term.
 
-- **Backend**: Heroku (`web: uvicorn src.api:app --host 0.0.0.0 --port $PORT`)
-- **Frontend**: GitHub Pages (static HTML/JS)
-- **Database**: PostgreSQL on Heroku (`DATABASE_URL` auto-provisioned)
-- Connection string normalization: `postgres://` → `postgresql://` for psycopg2 compatibility
+The agents never compute statistics. They receive pre-computed results and interpret them. Five agents (statistical interpreter, health pattern analyst, performance and recovery, sleep and lifestyle, synthesizer) run as a CrewAI team. The synthesizer also reads past recommendations as long-term memory. Small samples are flagged as preliminary, for example Markov results with fewer than 20 transitions.
 
-### Automation Schedule
+For the math and the design rationale, see:
 
-| Task | Frequency | Platform | Purpose |
-|---|---|---|---|
-| **Daily Sync** | Daily (06:00 UTC) | GitHub Actions | Fetches recent Garmin data into PostgreSQL |
-| **Export Reminder** | Weekly (Sun 08:00 UTC) | GitHub Actions | Sends reminder email to trigger Garmin export |
-| **Bulk Import** | Daily (02:00 UTC) | GitHub Actions | Polls mailbox for fresh export link and imports |
+- `CORRELATION_ENGINE_DEEP_DIVE.md`: layer-by-layer description, entry points, and open fixes (section 10)
+- `why_the_math_mathing_and_why_agents_arent_hallucinating.md`: formulas, statistical tests, and guardrails
 
-### Garmin Auth & Local Mode
+## Tests
 
-Auth uses Garmin's official **Personal API**: create a key in Garmin Connect -> Settings -> Personal API and set `GARMIN_TOKEN=GCDC_...` in `.env`. The key is exchanged for a short-lived JWT automatically; if it is rejected, regenerate it. Training readiness/status are not exposed by this API (`tr_*` columns stay empty).
-
-Without a DB (`POSTGRES_CONNECTION_STRING`/`DATABASE_URL` unset, or `--local`), data is written to `data/` (`daily_metrics.csv`, `activities.csv`, `raw/<source>/*.json`):
-
-```bash
-cd src && python weekly_sync.py --fetch --local --start 2026-01-01 --end 2026-12-04
+```powershell
+python -m pytest -q
 ```
 
-### GitHub Actions Setup
+123 tests pass. They cover the Personal API client, the fetcher and upserts, the correlation math, the API contract, the weekly pipeline, the email notifier, and agent tools. The integration tests in `tests/integration/` may need a database.
 
-Required GitHub Secrets:
-- `POSTGRES_CONNECTION_STRING` / `DATABASE_URL`
-- `GARMIN_TOKEN` (Personal API key, `GCDC_...`)
-- `EMAIL_APP_PASSWORD`, `EMAIL_RECIPIENT`
+## Known limitations
 
-## 💾 Database Structure
+- Training readiness and training status are not provided by the Personal API. The `tr_*` columns are empty.
+- The Personal API key expires (30 days to 1 year). When it is rejected, the sync fails until you regenerate the key and update `GARMIN_TOKEN`.
+- Today's row is synced at 06:00 UTC, so it holds only morning values. The agents are warned about this, but treat same-day numbers as incomplete.
+- Correlations describe association, not cause. Short windows and small samples produce unstable results.
+- Without `GOOGLE_API_KEY` the pipeline runs without AI insights, and `weekly_summaries` gets no new entry.
+- `--local` mode skips the database, correlations and AI analysis. It only fetches and writes files.
+- The website's data contract was last verified on 2026-03-01.
 
-PostgreSQL tables designed for time-series health analysis:
+## Roadmap (planned, not built)
 
-| Table | Purpose |
-|---|---|
-| `daily_metrics` | Core table — RHR, HRV, Sleep Score, Body Battery, Stress, Readiness, VO2Max, etc. |
-| `activities` | Every workout — type, duration, intensity, physiological load |
-| `wellness_log` | Self-reported data — energy, soreness, caffeine, nutrition |
-| `matrix_summaries` | Pre-computed statistical context for the AI agents |
-| `agent_recommendations` | Parsed recommendations with target metrics & expected directions |
-| `weekly_summaries` | Aggregated weekly stats + full AI insight text |
+- Meal logging from photos, with an AI calorie and macro estimator. User-provided values override estimates.
+- A training and nutrition plan agent (weight loss, higher protein), using activity details from Garmin such as strength sets, reps and heart rate.
+- A redesigned website with Nutrition and Training plan sections.
 
-## 🤖 The AI Agent Team
+## Deployment
 
-Instead of a single generic LLM, the system employs **5 specialized AI agents** (CrewAI + Google Gemini 2.5 Flash), each with a distinct role:
+- **Scheduled sync:** `.github/workflows/daily_sync.yml` runs daily at 06:00 UTC. It runs the tests, then `python weekly_sync.py --days 2` from `src/`. It needs these repository secrets:
+  - `GARMIN_TOKEN`
+  - `POSTGRES_CONNECTION_STRING`
+  - `GOOGLE_API_KEY` (optional; AI step skipped without it)
+  - `EMAIL_APP_PASSWORD`, `EMAIL_RECIPIENT` (optional)
+- The database must be reachable from GitHub-hosted runners. A local PostgreSQL instance is not reachable from Actions, so use a hosted database for the scheduled sync.
+- **Bulk import:** `.github/workflows/daily_bulk_import.yml` (02:00 UTC) polls the mailbox for the Garmin data export and imports it. It uses the email secrets (`EMAIL_IMAP_USER`, `EMAIL_APP_PASSWORD`, `EMAIL_RECIPIENT`, `GARMIN_EMAIL`) and the database secret.
+- **Export reminder:** `.github/workflows/weekly_export_reminder.yml` (Sunday 08:00 UTC) sends the reminder email.
+- **API:** `Procfile` defines `web: uvicorn src.api:app --host 0.0.0.0 --port $PORT`. The database URL is read from `POSTGRES_CONNECTION_STRING` or `DATABASE_URL`; `postgres://` is normalized to `postgresql://`.
+- **Website:** `garmin/index.html` in the Portfolio repo, served at `liranattar.dev/garmin`.
 
-| # | Agent | Role | SQL? |
-|---|---|---|---|
-| 1 | **Statistical Interpreter** | Translates correlation matrices into plain English. Works purely on pre-computed math. | No |
-| 2 | **Health Pattern Analyst** | Detects day-by-day patterns, flags outliers and data quality issues. | Yes |
-| 3 | **Performance & Recovery** | Analyzes ACWR trajectory, training load, recovery capacity. | Yes |
-| 4 | **Sleep & Lifestyle** | Sleep architecture deep-dive, connects lifestyle ↔ biometrics. | Yes |
-| 5 | **Synthesizer** | Resolves conflicts, checks past recommendations (long-term memory), produces final insights. | Yes |
-
-**Key design decisions:**
-- Agents **never compute statistics** — all math is pre-computed by `CorrelationEngine`
-- SQL access is **read-only** — `INSERT/UPDATE/DELETE/DROP` are blocked at the tool level
-- 14 analytical rules are injected into every agent prompt (sample size, outlier checks, metric disambiguation, etc.)
-- Partial-day data guardrail: agents are warned that today's row (synced at 06:00 UTC) contains only morning values
-- `.ctx` property exposes analysis rules + physiological guide + DB schema hint for the chat agent path
-
-> [!IMPORTANT]
-> **The agents never compute statistics.** All math is performed by the deterministic `CorrelationEngine` *before* agents are invoked. Agents only interpret pre-validated results. See the [full technical explanation](why_the_math_mathing_and_why_agents_arent_hallucinating.md).
-
-## 📧 Email Notifications
-
-After each automated pipeline run, the system can send an HTML-formatted email with:
-- 🎯 **Recommendation cards** extracted from the Synthesizer's output
-- 📊 **Synthesizer analysis** summary (bottleneck + quick wins)
-- Color-coded badges (IMPROVE / DECLINE / STABLE) for each recommendation
-
-The email degrades gracefully — if `EMAIL_APP_PASSWORD` isn't set, the pipeline skips email with a log warning.
-
-## 🚀 Key Features
-
-* **Fully Automated:** Runs daily via GitHub Actions — zero manual intervention
-* **Live Web Dashboard:** Real-time metrics, history charts, and AI chat via GitHub Pages frontend
-* **Natural Language Chat:** Ask questions like *"How did my marathon training affect my sleep this month?"* and get answers grounded in your actual database — async processing with job polling
-* **Long-Term Memory:** The Synthesizer tracks past recommendations and adjusts advice based on outcomes
-* **Privacy Focused:** Personal data stays in your private database; only statistical summaries go to the LLM
-* **Bulk Import Automation:** Garmin Data Export → ZIP Download → DB Ingest → Production Merge
-* **Partial-Day Guardrail:** Agents are warned that today's data is incomplete (synced morning-only), preventing misinterpretation of accumulative metrics
-
-## 🛠️ Tech Stack
-
-| Technology | Purpose |
-|---|---|
-| **Python 3.12** | Core language |
-| **FastAPI + uvicorn** | REST API backend |
-| **PostgreSQL** | Time-series health database (Heroku) |
-| **CrewAI** | Agent orchestration framework |
-| **Google Gemini 2.5 Flash** | LLM for agent reasoning (low-cost, high-throughput) |
-| **GitHub Pages** | Static frontend hosting |
-| **GitHub Actions** | Automated daily/weekly pipelines |
-| **Gmail SMTP** | Email notifications |
-| **Heroku** | Backend hosting + managed PostgreSQL |
-
-## 📂 Project Structure
-
-```
-garmin_project/
-├── src/
-│   ├── api.py                  # FastAPI backend (10 REST endpoints)
-│   ├── correlation_engine.py   # Statistical engine (13 analysis layers)
-│   ├── enhanced_agents.py      # 5 AI agents + tools + memory
-│   ├── enhanced_fetcher.py     # Garmin API data fetcher
-│   ├── weekly_sync.py          # Pipeline orchestrator
-│   ├── email_notifier.py       # Email sender
-│   ├── enhanced_schema.py      # DB schema definitions
-│   ├── bulk_import.py          # ZIP/FIT file ingestion
-│   ├── garmin_merge.py         # DB merge logic
-│   ├── db_utils.py             # Shared DB connection helper
-│   ├── constants.py            # Shared constants (body-part categories)
-│   ├── routes/
-│   │   └── helpers.py          # DB query helpers, fallback chat
-│   └── pipeline/
-│       └── summary_builder.py  # Concise summary generation
-├── tests/                      # 109 pytest tests
-├── docs/
-│   ├── frontend_integration_contract.md
-│   ├── technical_report.md
-│   └── pipeline_health_contract.md
-├── gps_presentation_repo/
-│   └── garmin/index.html       # GitHub Pages frontend
-├── .github/workflows/
-│   ├── daily_sync.yml
-│   ├── daily_bulk_import.yml
-│   └── weekly_export_reminder.yml
-├── why_the_math_mathing_and_why_agents_arent_hallucinating.md
-├── Procfile                    # Heroku: uvicorn src.api:app
-├── requirements.txt
-└── .env                        # Credentials (not committed)
-```
-
----
-
-*This project is for educational and personal use, exploring the intersection of Data Engineering, Statistical Analysis, and Generative AI.*
+Never commit `.env`. Keep all keys and connection strings in `.env` (local) or GitHub secrets (Actions).
