@@ -1,0 +1,96 @@
+"""Process pending meals: analyze, persist items, never let one failure stop the batch."""
+from __future__ import annotations
+
+import logging
+from typing import Any, Dict, List, Optional
+
+from psycopg2.extras import Json
+
+from . import db, images
+from .analyzer import AnalysisError, VisionBackend, analyze_meal, default_backend
+
+log = logging.getLogger("nutrition.runner")
+_LOCK_KEY = 7_420_001  # pg advisory lock: one analyzer run at a time
+
+
+def _locked_items(cur, meal_id: int) -> List[dict]:
+    cur.execute("SELECT name, grams, kcal, protein_g, carbs_g, fat_g, fiber_g, water_ml "
+                "FROM meal_items WHERE meal_id = %s AND locked ORDER BY id", (meal_id,))
+    return [dict(r) for r in cur.fetchall()]
+
+
+def analyze_one(backend: VisionBackend, meal_id: int) -> str:
+    """Analyze one pending meal. Returns the final status ('estimated' or 'failed')."""
+    with db.cursor() as cur:
+        cur.execute("SELECT * FROM meals WHERE id = %s", (meal_id,))
+        meal = cur.fetchone()
+        cur.execute("SELECT path FROM meal_photos WHERE meal_id = %s ORDER BY taken_at, id", (meal_id,))
+        rels = [r["path"] for r in cur.fetchall()]
+        locked = _locked_items(cur, meal_id)
+    model = getattr(backend, "model", None)
+    try:
+        paths = [images.analysis_path(r) for r in rels]
+        paths = [p if p.exists() else images.photos_root() / r for p, r in zip(paths, rels)]
+        result = analyze_meal(
+            backend, paths, caption=meal["caption"], answer=meal["answer"],
+            prior_question=meal["clarifying_question"], locked_items=locked,
+            eaten_at=meal["eaten_at"].astimezone(images.local_tz()).strftime("%Y-%m-%d %H:%M"),
+        )
+    except Exception as e:  # per-meal isolation
+        log.warning("meal %s failed: %s", meal_id, e)
+        with db.cursor() as cur:
+            cur.execute("UPDATE meals SET status = 'failed', error = %s, model = %s, analyzed_at = NOW() "
+                        "WHERE id = %s AND status = 'pending'", (str(e)[:1000], model, meal_id))
+        return "failed"
+
+    raw: Dict[str, Any] = {"analysis": result.model_dump(), "backend": getattr(backend, "name", None),
+                           "meta": getattr(backend, "last_meta", None)}
+    with db.cursor() as cur:
+        cur.execute("SELECT status FROM meals WHERE id = %s FOR UPDATE", (meal_id,))
+        row = cur.fetchone()
+        if not row or row["status"] != "pending":
+            return row["status"] if row else "failed"
+        cur.execute("DELETE FROM meal_items WHERE meal_id = %s AND NOT locked", (meal_id,))
+        for it in result.items:
+            cur.execute(
+                """INSERT INTO meal_items (meal_id, name, grams, kcal, protein_g, carbs_g, fat_g, fiber_g,
+                   water_ml, confidence, source, locked, notes) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (meal_id, it.name, it.grams, it.kcal, it.protein_g, it.carbs_g, it.fat_g, it.fiber_g,
+                 it.water_ml, it.confidence, it.source, it.locked, it.notes),
+            )
+        question = meal["clarifying_question"] if meal["answer"] else result.clarifying_question
+        cur.execute(
+            """UPDATE meals SET status = 'estimated', error = NULL, model = %s, raw_json = %s,
+               clarifying_question = %s, meal_type = COALESCE(%s, meal_type), analyzed_at = NOW()
+               WHERE id = %s""",
+            (model, Json(raw), question, result.meal_type, meal_id),
+        )
+    return "estimated"
+
+
+def analyze_pending(backend: Optional[VisionBackend] = None) -> Dict[str, Any]:
+    """Process every pending meal, oldest first. Idempotent; safe against concurrent runs."""
+    backend = backend or default_backend()
+    conn = db.connect()
+    try:
+        with conn.cursor() as c:
+            c.execute("SELECT pg_try_advisory_lock(%s)", (_LOCK_KEY,))
+            if not c.fetchone()[0]:
+                return {"skipped": "another analyzer run is active", "estimated": 0, "failed": 0}
+        with db.cursor() as cur:
+            cur.execute("SELECT id FROM meals WHERE status = 'pending' ORDER BY eaten_at, id")
+            ids = [r["id"] for r in cur.fetchall()]
+        out = {"estimated": 0, "failed": 0, "meal_ids": ids}
+        for mid in ids:
+            status = analyze_one(backend, mid)
+            if status == "estimated":
+                out["estimated"] += 1
+            elif status == "failed":
+                out["failed"] += 1
+        return out
+    finally:
+        try:
+            with conn.cursor() as c:
+                c.execute("SELECT pg_advisory_unlock(%s)", (_LOCK_KEY,))
+        finally:
+            conn.close()

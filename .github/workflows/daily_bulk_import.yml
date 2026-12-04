@@ -1,8 +1,6 @@
+# Schedule removed: the home server now owns scheduling (see README, Server deployment). Manual run only.
 name: Daily Bulk Import Poller
 on:
-  schedule:
-    # Every day at 02:00 UTC
-    - cron: "0 2 * * *"
   workflow_dispatch:
 
 jobs:

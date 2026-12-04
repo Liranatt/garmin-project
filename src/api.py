@@ -17,6 +17,7 @@ import json
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import psycopg2.pool
 
@@ -38,6 +39,7 @@ from .routes.helpers import (
 )
 
 from .routes import strength as _strength
+from .routes import meals as _meals
 
 try:
     from .pipeline.migrations import schema_audit
@@ -73,6 +75,13 @@ async def _lifespan(application: FastAPI):
             maxconn = int(os.getenv("DB_POOL_MAX", "10"))
             _h._DB_POOL = psycopg2.pool.ThreadedConnectionPool(minconn, maxconn, cs)
             log.info("DB pool ready  (min=%s, max=%s)", minconn, maxconn)
+            try:
+                from .base_schema import ensure_nutrition_schema
+                from .nutrition import db as _ndb
+                with _ndb.cursor() as _cur:
+                    ensure_nutrition_schema(_cur)
+            except Exception:
+                log.exception("nutrition schema bootstrap failed")
     except Exception:
         log.exception("DB pool init failed – falling back to per-request connect")
 
@@ -114,9 +123,19 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+
+app.include_router(_meals.router)
+
+# Local convenience: serve the dashboard at /ui/ so one address works without
+# Caddy (on the server Caddy serves web/ and proxies /api).
+_WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+if _WEB_DIR.is_dir():
+    from fastapi.staticfiles import StaticFiles
+    app.mount("/ui", StaticFiles(directory=str(_WEB_DIR), html=True), name="ui")
 
 
 class ChatRequest(BaseModel):
@@ -199,6 +218,7 @@ def metrics_history(days: int = Query(default=60, ge=1, le=3650)) -> Dict[str, A
             "battery": _first_existing("daily_metrics", ["bb_peak", "bb_charged", "bb_low"]),
             "load": _first_existing("daily_metrics", ["daily_load_acute", "tr_acute_load", "bb_drained"]),
             "readiness": _first_existing("daily_metrics", ["training_readiness", "readiness"]),
+            "weight": _first_existing("daily_metrics", ["weight_kg"]),
         }
         select_cols = [c for c in field_map.values() if c]
         rows = _fetch_all(

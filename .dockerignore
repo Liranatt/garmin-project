@@ -1,0 +1,32 @@
+# secrets and state: never in an image
+.env
+.env.*
+!.env.example
+secrets/
+state/
+*.pem
+*.key
+# VCS / envs / caches
+.git
+.github
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+# data lives in a bind mount
+data/
+logs/
+*.dump
+# not needed at runtime
+tests/
+docs/
+gps_presentation_repo/
+mass_donwload_code_decoder/
+archive/
+web/
+ops/
+*.md
+*.code-workspace
+Dockerfile*
+docker-compose*.yml

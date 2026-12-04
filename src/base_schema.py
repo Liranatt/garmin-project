@@ -89,6 +89,99 @@ STRENGTH_SET_COLS = [
     "hr_avg", "hr_max", "hr_min", "hr_end", "hr_recovery", "volume_kg", "est_1rm_kg",
 ]
 
+# Meal logging from photos + daily check-in + single-row user profile.
+# (The legacy ``nutrition_log`` table is untouched.)  No semicolons inside literals:
+# the bootstrap splits on ";".
+NUTRITION_SCHEMA_SQL = """CREATE TABLE IF NOT EXISTS user_profile (
+    id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    height_cm DOUBLE PRECISION,
+    age INTEGER,
+    sex TEXT,
+    start_weight_kg DOUBLE PRECISION,
+    start_date DATE,
+    goal_weight_kg DOUBLE PRECISION,
+    goal_date DATE,
+    protein_target_g DOUBLE PRECISION,
+    kcal_target DOUBLE PRECISION,
+    notes TEXT,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS meals (
+    id BIGSERIAL PRIMARY KEY,
+    eaten_at TIMESTAMPTZ NOT NULL,
+    meal_type TEXT,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'estimated', 'confirmed', 'failed')),
+    caption TEXT,
+    clarifying_question TEXT,
+    answer TEXT,
+    model TEXT,
+    raw_json JSONB,
+    error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    analyzed_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_meals_eaten_at ON meals(eaten_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_meals_status ON meals(status);
+
+CREATE TABLE IF NOT EXISTS meal_photos (
+    id BIGSERIAL PRIMARY KEY,
+    meal_id BIGINT NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    sha256 TEXT NOT NULL UNIQUE,
+    taken_at TIMESTAMPTZ,
+    width INTEGER,
+    height INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_meal_photos_meal ON meal_photos(meal_id);
+
+CREATE TABLE IF NOT EXISTS meal_items (
+    id BIGSERIAL PRIMARY KEY,
+    meal_id BIGINT NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    grams DOUBLE PRECISION,
+    kcal DOUBLE PRECISION,
+    protein_g DOUBLE PRECISION,
+    carbs_g DOUBLE PRECISION,
+    fat_g DOUBLE PRECISION,
+    fiber_g DOUBLE PRECISION,
+    water_ml DOUBLE PRECISION,
+    confidence DOUBLE PRECISION,
+    source TEXT NOT NULL DEFAULT 'estimate'
+        CHECK (source IN ('estimate', 'label', 'recipe', 'weighed', 'user_edit')),
+    locked BOOLEAN NOT NULL DEFAULT FALSE,
+    notes TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_meal_items_meal ON meal_items(meal_id);
+
+CREATE TABLE IF NOT EXISTS meal_item_edits (
+    id BIGSERIAL PRIMARY KEY,
+    item_id BIGINT NOT NULL,
+    meal_id BIGINT,
+    field TEXT NOT NULL,
+    old TEXT,
+    new TEXT,
+    at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_meal_item_edits_item ON meal_item_edits(item_id);
+
+CREATE TABLE IF NOT EXISTS daily_checkin (
+    date DATE PRIMARY KEY,
+    sleep_hours DOUBLE PRECISION,
+    sleep_quality SMALLINT CHECK (sleep_quality BETWEEN 1 AND 5),
+    water_ml DOUBLE PRECISION,
+    waist_cm DOUBLE PRECISION,
+    neck_cm DOUBLE PRECISION,
+    notes TEXT
+)"""
+
+
 BASE_SCHEMA_SQL = (
     "CREATE TABLE IF NOT EXISTS daily_metrics (\n    "
     + ",\n    ".join(_DAILY_DEFS)
@@ -150,12 +243,21 @@ CREATE TABLE IF NOT EXISTS body_battery_events (
 CREATE INDEX IF NOT EXISTS idx_bb_events_date ON body_battery_events(date DESC);
 
 """ + STRENGTH_SETS_SQL
+    + ";\n\n" + NUTRITION_SCHEMA_SQL
 )
 
 
 def bootstrap_base_schema(cur) -> None:
     """Create daily_metrics / activities / body_battery_events (idempotent)."""
     for stmt in BASE_SCHEMA_SQL.split(";"):
+        stmt = stmt.strip()
+        if stmt:
+            cur.execute(stmt)
+
+
+def ensure_nutrition_schema(cur) -> None:
+    """Create the meal-logging tables if missing (idempotent)."""
+    for stmt in NUTRITION_SCHEMA_SQL.split(";"):
         stmt = stmt.strip()
         if stmt:
             cur.execute(stmt)

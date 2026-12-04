@@ -426,12 +426,15 @@ def _build_history_rows(rows: List[Dict[str, Any]], field_map: Dict[str, Optiona
         battery = _num(_pick_row_value(row, field_map["battery"] or ""))
         load = _num(_pick_row_value(row, field_map["load"] or ""))
         readiness = _num(_pick_row_value(row, field_map["readiness"] or ""))
+        weight = _num(_pick_row_value(row, field_map.get("weight") or ""))
 
         out.append(
             {
                 "date": date_val,
                 "timestamp": date_val,
                 "as_of": date_val,
+                "weight_kg": weight,
+                "weight": weight,
                 "resting_hr": rhr,
                 "restingHr": rhr,
                 "rhr": rhr,

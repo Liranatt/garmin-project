@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Installs (or refreshes) the health crontab lines. Idempotent: lines that run this project's nightly.sh
+# are replaced, every other line is left alone.
+#
+# The server's cron runs in UTC, so each job is listed twice (summer and winter offset) and nightly.sh --gate
+# lets only the run that falls on the wanted Israel hour continue:
+#   morning  06:30 Israel  ->  03:30 and 04:30 UTC
+#   meals    22:30 Israel  ->  19:30 and 20:30 UTC
+#   weekly   Sunday 07:00  ->  04:00 and 05:00 UTC, Sundays
+# Other projects: money 04:00/05:00 UTC, study 01:30 UTC. The weekly run shares 04:00/05:00 with money;
+# separate compose projects, so that is fine (the flock is per project too).
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+N="$(pwd)/ops/nightly.sh"
+MARK="# health-stack"
+
+NEW="30 3,4 * * * $N morning --gate 06 $MARK
+30 19,20 * * * $N meals --gate 22 $MARK
+0 4,5 * * 0 $N weekly --gate 07 $MARK"
+
+( crontab -l 2>/dev/null | grep -vF "$N" || true; echo "$NEW" ) | crontab -
+echo "Installed:"
+echo "$NEW"

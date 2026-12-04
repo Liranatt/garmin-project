@@ -1,0 +1,42 @@
+# Health dashboard (container health-web, 127.0.0.1:8098 on the server; reached remotely via Cloudflare Tunnel).
+#   /                      web/ (index.html), static
+#   /api/*  /health-check  reverse proxy to the FastAPI container
+# No password here: put Cloudflare Access in front of the tunnel (see README, Server deployment).
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		Cache-Control "no-store"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# A day of meal photos in one request needs room. Applies to every proxied request body.
+	request_body {
+		max_size 250MB
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000 {
+			# photo uploads + the LLM chat can take a while
+			transport http {
+				read_timeout 300s
+				write_timeout 300s
+			}
+		}
+	}
+	handle /health-check {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv
+		encode gzip
+		file_server
+	}
+}

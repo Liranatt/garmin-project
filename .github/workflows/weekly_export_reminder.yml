@@ -1,8 +1,6 @@
+# Schedule removed: the home server now owns scheduling (see README, Server deployment). Manual run only.
 name: Weekly Export Reminder
 on:
-  schedule:
-    # Every Sunday at 08:00 UTC
-    - cron: "0 8 * * 0"
   workflow_dispatch:
 
 jobs:

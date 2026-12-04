@@ -1,0 +1,150 @@
+# Personal health stack on the home server: its own compose project ("health"), separate from fin-briefing,
+# fin-linoy and study, and with its own PostgreSQL (nothing is installed on the host).
+#   db       postgres:18, named volume `pgdata`; 127.0.0.1:5433 only for debugging / restoring a dump
+#   api      FastAPI (uvicorn), internal only; the DB, GOOGLE_API_KEY and photos
+#   web      Caddy on 127.0.0.1:8098 (8095-8097 belong to the other projects): static dashboard from web/ +
+#            reverse proxy of /api/* and /health-check to api
+#   -- profile "jobs": one-shot containers started by ops/nightly.sh (nothing stays running) --
+#   sync     the collector: the only service that gets GARMIN_TOKEN        (no Claude)
+#   analyze  correlations + AI insights + email                            (no Garmin key)
+#   meals    meal-photo analysis with Claude Code (analyst image)          (DB + photos; no Garmin key)
+#   -- profile "tunnel" --
+#   tunnel   its own Cloudflare Tunnel; token in secrets/cloudflared.env
+#
+# Config comes from .env (read by compose for ${...}); each service lists exactly the variables it needs,
+# so e.g. GARMIN_TOKEN never reaches api or meals. DB settings are built here and override any
+# POSTGRES_* / DATABASE_URL left in .env from the old Heroku / Windows setup.
+name: health
+
+x-db-env: &db-env
+  POSTGRES_CONNECTION_STRING: postgresql://${HEALTH_DB_USER:-garmin}:${HEALTH_DB_PASSWORD:?run ops/setup.sh init (sets HEALTH_DB_PASSWORD in .env)}@db:5432/${HEALTH_DB_NAME:-garmin}
+  DATABASE_URL: postgresql://${HEALTH_DB_USER:-garmin}:${HEALTH_DB_PASSWORD}@db:5432/${HEALTH_DB_NAME:-garmin}
+  POSTGRES_SSLMODE: disable
+  TZ: Asia/Jerusalem
+
+x-job: &job
+  image: health-app:latest
+  user: "${HEALTH_UID:-1000}:${HEALTH_GID:-1000}"
+  profiles: ["jobs"]
+  working_dir: /app
+  depends_on:
+    db:
+      condition: service_healthy
+  volumes:
+    - ./data:/app/data
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${HEALTH_DB_USER:-garmin}
+      POSTGRES_PASSWORD: ${HEALTH_DB_PASSWORD:?run ops/setup.sh init (sets HEALTH_DB_PASSWORD in .env)}
+      POSTGRES_DB: ${HEALTH_DB_NAME:-garmin}
+      TZ: Asia/Jerusalem
+    volumes:
+      - pgdata:/var/lib/postgresql     # postgres 18 images keep PGDATA in a versioned subdirectory of this path
+    ports:
+      - "127.0.0.1:5433:5432"          # loopback only (debugging, pg_restore); drop this line if unwanted
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      target: app
+      args:
+        WITH_CREWAI: ${WITH_CREWAI:-0}   # 0 = slim image (default); 1 = with crewai (AI agents). See Dockerfile
+    image: health-app:latest
+    restart: unless-stopped
+    user: "${HEALTH_UID:-1000}:${HEALTH_GID:-1000}"
+    working_dir: /app
+    environment:
+      <<: *db-env
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-}
+      PHOTOS_DIR: /app/data/photos     # read-write: the api stores uploaded meal photos here
+      MEAL_TZ: ${MEAL_TZ:-Asia/Jerusalem}
+    volumes:
+      - ./data:/app/data               # CSV, raw FIT/JSON, photos (rw)
+    command: ["uvicorn", "src.api:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health-check', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 20s
+
+  web:
+    image: caddy:2.10.0-alpine
+    restart: unless-stopped
+    volumes:
+      - ./web/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./web:/srv:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "127.0.0.1:8098:80"
+    depends_on: [api]
+
+  sync:
+    <<: *job
+    environment:
+      <<: *db-env
+      GARMIN_TOKEN: ${GARMIN_TOKEN:-}
+      PIPELINE_STATUS_PATH: /app/data/pipeline_status.json
+    command: ["python", "src/weekly_sync.py", "--fetch", "--days", "3"]
+
+  analyze:
+    <<: *job
+    environment:
+      <<: *db-env
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
+      EMAIL_RECIPIENT: ${EMAIL_RECIPIENT:-}
+      PIPELINE_STATUS_PATH: /app/data/pipeline_status.json
+    command: ["python", "src/weekly_sync.py", "--analyze"]
+
+  meals:
+    <<: *job
+    build:
+      context: .
+      target: analyst
+      args:
+        WITH_CREWAI: ${WITH_CREWAI:-0}   # same as api, so the two images share their layers
+    image: health-analyst:latest
+    env_file:
+      - path: secrets/claude.env       # optional CLAUDE_CODE_OAUTH_TOKEN=... (otherwise the login in state/claude-home)
+        required: false
+    environment:
+      <<: *db-env
+      HOME: /home/node
+      PHOTOS_DIR: /app/data/photos
+      MEAL_TZ: ${MEAL_TZ:-Asia/Jerusalem}
+      MEAL_MODEL: ${MEAL_MODEL:-sonnet}
+      CLAUDE_BIN: ${CLAUDE_BIN:-}      # empty = `claude` from PATH (the image installs it in /usr/local/bin)
+    volumes:
+      - ./data/photos:/app/data/photos:ro   # photos only, read-only: no CSV/FIT data, no write access
+      - ./state/claude-home:/home/node # `claude auth login` state (ops/setup.sh claude)
+    command: ["python", "scripts/analyze_meals.py"]
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.7.1
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    env_file:
+      - path: secrets/cloudflared.env  # TUNNEL_TOKEN=... (ops/setup.sh tunnel)
+        required: true
+    depends_on: [web]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

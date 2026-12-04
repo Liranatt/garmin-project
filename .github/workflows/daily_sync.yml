@@ -1,13 +1,15 @@
-name: Daily Health Sync
+name: Tests
+# Scheduling moved to the home server (ops/nightly.sh via cron, see README "Server deployment").
+# This workflow only runs the test suite and uses no secrets.
 on:
-  schedule:
-    - cron: '0 6 * * *'  # Every Day 06:00 UTC
-  workflow_dispatch:       # Manual trigger from GitHub UI
+  push:
+  pull_request:
+  workflow_dispatch:
 
 jobs:
-  sync:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
@@ -22,40 +24,3 @@ jobs:
 
       - name: Run tests
         run: pytest -q
-
-      - name: Run daily sync pipeline
-        env:
-          POSTGRES_CONNECTION_STRING: ${{ secrets.POSTGRES_CONNECTION_STRING }}
-          GARMIN_TOKEN: ${{ secrets.GARMIN_TOKEN }}
-          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
-          EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
-          EMAIL_RECIPIENT: ${{ secrets.EMAIL_RECIPIENT }}
-          PIPELINE_STATUS_PATH: pipeline_status.json
-        working-directory: src
-        run: |
-          echo "Debugging Environment Variables:"
-          if [ -z "${POSTGRES_CONNECTION_STRING}" ]; then
-            echo "❌ POSTGRES_CONNECTION_STRING is EMPTY"
-          else
-            echo "✅ POSTGRES_CONNECTION_STRING is SET (length: ${#POSTGRES_CONNECTION_STRING})"
-          fi
-          python weekly_sync.py --days 2
-
-      - name: Show pipeline status
-        if: always()
-        working-directory: src
-        run: |
-          if [ -f pipeline_status.json ]; then
-            cat pipeline_status.json
-          else
-            echo "pipeline_status.json was not generated"
-          fi
-
-      - name: Upload pipeline status artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pipeline-status
-          path: src/pipeline_status.json
-          if-no-files-found: warn
-

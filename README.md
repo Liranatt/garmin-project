@@ -206,3 +206,102 @@ python -m pytest -q
 - **Website:** `garmin/index.html` in the Portfolio repo, served at `liranattar.dev/garmin`.
 
 Never commit `.env`. Keep all keys and connection strings in `.env` (local) or GitHub secrets (Actions).
+
+
+## Server deployment
+
+The whole stack runs on the home server (`liranserver.home`) with docker compose, as its own project `health`
+(separate from the money and study projects). It brings its own PostgreSQL 18; nothing is installed on the host.
+
+| Service | What it does | Port / profile |
+| --- | --- | --- |
+| `db` | postgres:18, volume `health_pgdata` | `127.0.0.1:5433` (debugging only) |
+| `api` | FastAPI (`src.api:app`) | internal only |
+| `web` | Caddy: serves `web/` (the dashboard), proxies `/api/*` and `/health-check` to `api`, 250 MB upload limit | `127.0.0.1:8098` |
+| `sync` | Garmin collector: `weekly_sync.py --fetch --days 3`. The only service with `GARMIN_TOKEN` | profile `jobs` |
+| `analyze` | `weekly_sync.py --analyze` (correlations, insights, email) | profile `jobs` |
+| `meals` | `scripts/analyze_meals.py` in the analyst image (Claude Code CLI). Gets the DB and photos, not the Garmin key | profile `jobs` |
+| `tunnel` | Cloudflare Tunnel (cloudflared) | profile `tunnel` |
+
+Images: `health-app` (python 3.12, requirements without streamlit/pytest) and `health-analyst` (the app image plus
+Node and `@anthropic-ai/claude-code`). The default is the **slim** image (`WITH_CREWAI=0`, no crewai): the AI insight
+step is skipped with a log line, and everything else still runs. To enable the AI agents, build with
+`WITH_CREWAI=1 docker compose --profile jobs build` (or set `WITH_CREWAI=1` in `.env` and rebuild); the full image is
+about 1.8 GB.
+Meal photos: `api` writes uploads to `data/photos` (read-write); `meals` gets only that folder, read-only, plus the
+Claude login in `state/claude-home`. `MEAL_TZ`, `MEAL_MODEL` and `CLAUDE_BIN` come from `.env` (see `.env.example`).
+Each service lists the `.env` variables it needs in `docker-compose.yml`; the database address is built there from
+`HEALTH_DB_*`, so any old `POSTGRES_*` / `DATABASE_URL` in `.env` is ignored by the containers.
+
+### First-time setup
+
+```bash
+git clone <repo> ~/health && cd ~/health
+ops/setup.sh init        # secrets/ (700), data/, logs/, state/; .env with a random HEALTH_DB_PASSWORD
+ops/setup.sh garmin      # paste GARMIN_TOKEN (hidden) into .env
+ops/setup.sh google      # optional: GOOGLE_API_KEY for AI insights
+ops/setup.sh claude      # meal analysis: Claude Code login (link + code) -> state/claude-home
+                         #   or: ops/setup.sh claude-token  (CLAUDE_CODE_OAUTH_TOKEN -> secrets/claude.env)
+ops/setup.sh up          # build, start db + api + web; dashboard at http://127.0.0.1:8098/
+ops/setup.sh cron        # install the schedule
+```
+
+To move the existing data from the Windows PC, do `ops/migrate_from_local.md` before the first scheduled run.
+Shell scripts need the execute bit: `chmod +x ops/*.sh` after cloning if git did not keep it.
+
+### Deploy an update
+
+```bash
+ops/deploy.sh            # git pull --ff-only, build both images, up -d db api web
+```
+
+The database volume and `data/` are not touched. The one-shot jobs use the new images on their next run.
+
+### Schedule (cron, server runs UTC)
+
+`ops/install_cron.sh` (called by `ops/setup.sh cron`) replaces only its own lines in the crontab, so it can be re-run.
+Each job is listed for both the summer and winter UTC offset and `nightly.sh --gate HH` lets only the run that falls on
+the right Israel hour continue:
+
+| Job | Israel time | Does |
+| --- | --- | --- |
+| `ops/nightly.sh morning` | daily 06:30 | `sync` (last 3 days), then `analyze` without the email |
+| `ops/nightly.sh meals` | daily 22:30 | meal-photo analysis |
+| `ops/nightly.sh weekly` | Sunday 07:00 | `sync` for 7 days, then `analyze` with the weekly email |
+
+Every step runs even if an earlier one failed, under a `flock`. Run any mode by hand: `ops/nightly.sh morning`.
+
+### Logs
+
+```bash
+ls logs/                                   # <date>-morning.log, -meals.log, -weekly.log (kept 60 days)
+grep -l '!! step failed' logs/*.log        # which runs had a failing step
+tail -n 40 logs/$(date +%F)-morning.log
+docker compose logs --tail 50 api          # the api
+cat data/pipeline_status.json              # last sync/analysis status
+```
+
+### Migrating data from the PC
+
+See [ops/migrate_from_local.md](ops/migrate_from_local.md): `pg_dump` of the local `garmin` database, `scp`,
+`pg_restore` into the compose `db`, plus `data/raw/fit` and `data/photos`.
+
+### Reaching it from outside (Cloudflare Tunnel + Access)
+
+Caddy listens on `127.0.0.1:8098` only. For remote access the stack has its own `tunnel` service:
+
+1. Cloudflare Zero Trust > Networks > Tunnels: create a tunnel (cloudflared), copy its token, and add a public hostname
+   (for example `health.<your-domain>`) with service `http://web:80`.
+2. `ops/setup.sh tunnel` pastes the token (hidden) into `secrets/cloudflared.env` and starts the tunnel.
+3. **Put Cloudflare Access in front of the hostname before using it** (Zero Trust > Access > Applications, an
+   allow policy for your own email). The dashboard has no login of its own, and it shows health data and accepts
+   photo uploads. The Access setup is deferred, so do not start the tunnel until it is done.
+
+Until then, reach the dashboard with an SSH tunnel: `ssh -L 8098:127.0.0.1:8098 liranserver.home`, then open
+`http://127.0.0.1:8098/`.
+
+### Scheduling moved off GitHub Actions
+
+`.github/workflows/daily_sync.yml` is now a `push` / `pull_request` test job (pytest, no secrets). The schedules were
+removed from `daily_bulk_import.yml` and `weekly_export_reminder.yml` too (manual `workflow_dispatch` only). Nothing on the
+server runs the bulk-import poller or the export reminder yet; add a `nightly.sh` mode for them if you still want them.

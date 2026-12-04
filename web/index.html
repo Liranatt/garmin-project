@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<title>My health — Liran Attar</title>
+<meta name="description" content="A personal health dashboard built on my Garmin data: daily recovery, training, statistical patterns, and an AI analyst." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+/* Design language borrowed from the study site: white/black sections, one mint accent, very large type, 22px cards with
+   no shadows, thin hairlines, pill chips, translucent fixed header with a mint-underlined nav, light + dark themes.
+   Logical properties (inline-start/end) are used throughout so the layout also flips for RTL. */
+:root {
+  --bg: #ffffff; --bg-2: #f5f6f6; --card: #ffffff; --sunk: #f2f4f4; --line: #e2e6e7;
+  --ink: #0a0c0d; --ink-2: #41484c; --ink-3: #697074;
+  --accent: #00866c; --accent-2: #00a98b; --accent-soft: #dcf7f0; --on-accent: #ffffff; --mint: #19e0b5;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #0fa77a; --s4: #e0a100; --s5: #7c5cff; --s6: #64748b;
+  --up: #087f55; --up-soft: #e0f6ec; --down: #d6334a; --down-soft: #fde8eb; --warn: #8a5d00; --warn-soft: #fff1d6;
+  --r: 22px;
+  --txt: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --num: "Inter", "Segoe UI", system-ui, sans-serif;
+  --hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='194' viewBox='0 0 112 194'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.06' stroke-width='1'%3E%3Cpath d='M56 0v32M56 32l28 16v32L56 96 28 80V48zM84 80l28 16M28 80L0 96M56 96v34M56 130l28 16v32l-28 16-28-16v-32z'/%3E%3C/g%3E%3C/svg%3E");
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #070808; --bg-2: #0d0f10; --card: #101213; --sunk: #171a1b; --line: #242829;
+    --ink: #f2f5f5; --ink-2: #b4bbbd; --ink-3: #8b9396;
+    --accent: #2ee6bf; --accent-2: #19e0b5; --accent-soft: #0d2a25; --on-accent: #00130f;
+    --up: #3fd394; --up-soft: #0f2c22; --down: #ff7a8a; --down-soft: #3a1820; --warn: #f5b942; --warn-soft: #332611;
+    --hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='194' viewBox='0 0 112 194'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.06' stroke-width='1'%3E%3Cpath d='M56 0v32M56 32l28 16v32L56 96 28 80V48zM84 80l28 16M28 80L0 96M56 96v34M56 130l28 16v32l-28 16-28-16v-32z'/%3E%3C/g%3E%3C/svg%3E");
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #070808; --bg-2: #0d0f10; --card: #101213; --sunk: #171a1b; --line: #242829;
+  --ink: #f2f5f5; --ink-2: #b4bbbd; --ink-3: #8b9396;
+  --accent: #2ee6bf; --accent-2: #19e0b5; --accent-soft: #0d2a25; --on-accent: #00130f;
+  --up: #3fd394; --up-soft: #0f2c22; --down: #ff7a8a; --down-soft: #3a1820; --warn: #f5b942; --warn-soft: #332611;
+  --hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='194' viewBox='0 0 112 194'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.06' stroke-width='1'%3E%3Cpath d='M56 0v32M56 32l28 16v32L56 96 28 80V48zM84 80l28 16M28 80L0 96M56 96v34M56 130l28 16v32l-28 16-28-16v-32z'/%3E%3C/g%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 84px; }
+body { margin: 0; color: var(--ink); font: 15px/1.55 var(--txt); background: var(--bg); min-height: 100vh; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+button, select, input, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: max(18px, env(safe-area-inset-left, 0px)); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+/* header */
+.top { position: fixed; inset: 0 0 auto; z-index: 50; min-height: 68px; display: flex; align-items: center; background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid transparent; transition: border-color .25s; }
+.top.scrolled { border-bottom-color: var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 18px; width: 100%; }
+.brand { display: flex; align-items: baseline; gap: 1px; border: 0; background: none; padding: 4px 0; font: 800 22px/1 var(--txt); letter-spacing: -.03em; color: var(--ink); cursor: pointer; white-space: nowrap; flex: none; }
+.brand b { color: var(--mint); font-weight: 800; }
+.back { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px var(--txt); color: var(--ink-2); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px; }
+.back:hover { color: var(--ink); border-color: var(--ink-3); text-decoration: none; }
+.nav { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; gap: clamp(12px, 1.8vw, 26px); overflow-x: auto; scrollbar-width: none; white-space: nowrap; margin-inline-start: clamp(4px, 1.5vw, 24px); }
+.nav::-webkit-scrollbar { display: none; }
+.nav a { flex: none; padding: 6px 0; font: 600 14px var(--txt); color: var(--ink-2); border-bottom: 2px solid transparent; }
+.nav a:hover, .nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--mint); text-decoration: none; }
+.nav a i { font: 700 10.5px var(--txt); font-style: normal; margin-inline-start: 6px; border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; color: var(--ink-3); }
+.api { flex: none; display: inline-flex; align-items: center; gap: 7px; font: 600 12px var(--txt); color: var(--ink-3); }
+.api i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.api.on i { background: var(--s3); box-shadow: 0 0 0 3px color-mix(in srgb, var(--s3) 25%, transparent); }
+.api.wait i { background: var(--s4); } .api.off i { background: var(--down); }
+.theme { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: transparent; display: grid; place-items: center; cursor: pointer; color: var(--ink-2); flex: none; }
+.theme:hover { color: var(--ink); border-color: var(--ink-3); }
+.theme svg { width: 17px; height: 17px; }
+@media (max-width: 760px) { .top .wrap { flex-wrap: wrap; row-gap: 0; padding-block: 6px 4px; } .nav { order: 9; flex-basis: 100%; margin: 0; } .api span { display: none; } .back span { display: none; } .back { padding: 5px 9px; } }
+
+/* layout */
+main { padding: 96px 0 100px; position: relative; }
+main::before { content: ""; position: absolute; inset: 0 0 auto; height: 520px; background: var(--hex); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); pointer-events: none; z-index: 0; }
+.view { position: relative; z-index: 1; }
+@media (max-width: 760px) { main { padding-top: 124px; } }
+.grid { display: grid; gap: 18px; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; min-width: 0; grid-column: span 12; }
+.card.flat { background: var(--sunk); border-color: transparent; }
+@media (min-width: 900px) { .s4 { grid-column: span 4; } .s5 { grid-column: span 5; } .s6 { grid-column: span 6; } .s7 { grid-column: span 7; } .s8 { grid-column: span 8; } }
+@media (max-width: 480px) { .card { padding: 16px; border-radius: 18px; } .grid { gap: 14px; } }
+.stackv { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.stackv > .card { grid-column: auto; }
+
+/* type */
+.eyebrow { font: 700 12px/1 var(--txt); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); display: inline-flex; align-items: center; gap: 8px; }
+.eyebrow::before { content: ""; width: 18px; height: 2px; background: var(--mint); border-radius: 2px; }
+h1 { font: 800 clamp(40px, 7.4vw, 84px)/1 var(--txt); letter-spacing: -.045em; margin: 14px 0 0; text-wrap: balance; }
+h2 { font: 700 20px/1.25 var(--txt); letter-spacing: -.015em; margin: 0; text-wrap: balance; }
+h3 { font: 700 15px/1.35 var(--txt); margin: 16px 0 6px; }
+h4 { font: 700 14px/1.4 var(--txt); margin: 12px 0 2px; }
+.lead { color: var(--ink-2); font-size: clamp(15px, 1.7vw, 18px); max-width: 680px; margin: 14px 0 0; }
+.lbl { color: var(--ink-3); font-size: 13px; font-weight: 600; }
+.muted { color: var(--ink-3); font-size: 13px; }
+.hero { padding: 18px 0 34px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 30px; }
+.hero .meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-bottom: 14px; flex-wrap: wrap; }
+.up { color: var(--up); } .down { color: var(--down); }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 3px 10px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.pill.up { background: var(--up-soft); } .pill.down { background: var(--down-soft); } .pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.soft { background: var(--sunk); color: var(--ink-2); font-weight: 600; } .pill.acc { background: var(--accent-soft); color: var(--accent); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* buttons, segmented control, chips */
+.btn { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 99px; padding: 10px 18px; font: 700 14px var(--txt); cursor: pointer; background: var(--ink); color: var(--bg); }
+.btn:hover { opacity: .88; } .btn:disabled { opacity: .45; cursor: default; }
+.btn.acc { background: var(--accent); color: var(--on-accent); }
+.btn.ghost { background: var(--sunk); color: var(--ink-2); }
+.seg { display: inline-flex; background: var(--sunk); border-radius: 99px; padding: 3px; flex-wrap: wrap; }
+.seg button { border: 0; background: none; padding: 5px 13px; border-radius: 99px; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(14,26,51,.14); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid transparent; border-radius: 99px; padding: 4px 12px; font-size: 13px; font-weight: 600; background: var(--sunk); color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+.chip[aria-pressed="false"] { opacity: .5; }
+.chip[aria-pressed="true"] { background: var(--card); border-color: var(--line); color: var(--ink); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+
+/* KPI tiles */
+.kpis { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px 14px; display: grid; gap: 4px; min-width: 0; }
+.kpi .big { font: 800 clamp(38px, 4.4vw, 54px)/1.02 var(--num); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.kpi .big small { font: 600 14px var(--txt); letter-spacing: 0; color: var(--ink-3); margin-inline-start: 6px; }
+.kpi .cap { color: var(--ink-3); font-size: 12.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 24px; }
+.kpi svg.spark { width: 100%; height: 34px; margin-top: 6px; overflow: visible; }
+.kpi.miss .big { color: var(--ink-3); }
+.kpis.sm .kpi { padding: 16px 18px; } .kpis.sm .big { font-size: 34px; }
+
+/* rows */
+.rows { display: grid; }
+.row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.badge { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font: 800 14px var(--num); color: #fff; }
+.row .n { font-weight: 700; overflow-wrap: anywhere; } .row .s { color: var(--ink-3); font-size: 13px; }
+.row .v { font: 700 16px var(--num); text-align: end; white-space: nowrap; } .row .c { font-size: 12px; color: var(--ink-3); text-align: end; }
+
+/* charts */
+.ch { position: relative; height: 340px; } .ch.sm { height: 260px; } .ch.xs { height: 120px; } .ch.lg { height: 380px; }
+@media (max-width: 600px) { .ch { height: 280px; } .ch.lg { height: 320px; } }
+.two { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* tables */
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: start; font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 0 10px 8px; white-space: nowrap; }
+td { padding: 9px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+td.n, th.n { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.heat th:first-child { padding-inline-start: 10px; }
+.heat td { text-align: center; font-variant-numeric: tabular-nums; border: 3px solid var(--card); border-radius: 10px; font-weight: 600; }
+.heat tbody th { text-align: start; color: var(--ink); font-size: 13px; padding: 0 10px; white-space: nowrap; }
+.tag { display: inline-block; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
+
+/* notes inside deep dive */
+.dd { scroll-margin-top: 90px; }
+.dd p { color: var(--ink-2); margin: 8px 0; max-width: 780px; }
+.formula { padding: 10px 0; overflow-x: auto; color: var(--ink); }
+.sep { border: 0; border-top: 1px solid var(--line); margin: 18px 0 12px; }
+.finding { padding: 10px 14px; border-radius: 14px; background: var(--sunk); margin-top: 8px; font-size: 14px; color: var(--ink-2); border-inline-start: 3px solid var(--mint); }
+.finding.warn { background: var(--warn-soft); border-inline-start-color: var(--s4); color: var(--ink); }
+.ar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 14px 0; }
+.ar { background: var(--sunk); border-radius: 16px; padding: 12px 14px; }
+.ar .k { font-size: 12px; font-weight: 600; color: var(--ink-3); } .ar .v { font: 800 28px/1.1 var(--num); letter-spacing: -.03em; } .ar .i { font-size: 12px; color: var(--ink-3); }
+
+/* empty / offline states */
+.empty { border: 1.5px dashed var(--line); border-radius: var(--r); padding: 34px 22px; text-align: center; display: grid; justify-items: center; gap: 8px; color: var(--ink-3); }
+.empty.tight { padding: 22px 16px; }
+.empty .ico { width: 52px; height: 52px; border-radius: 18px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.empty .ico svg { width: 24px; height: 24px; }
+.empty b { color: var(--ink); font-size: 16px; } .empty p { margin: 0; max-width: 460px; font-size: 14px; }
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 18px; border-radius: 18px; background: var(--down-soft); color: var(--ink); margin-bottom: 18px; border: 1px solid color-mix(in srgb, var(--down) 35%, transparent); }
+.banner b { color: var(--down); } .banner code { background: var(--card); border-radius: 8px; padding: 1px 7px; font-size: 12.5px; }
+.banner .btn { margin-inline-start: auto; padding: 6px 14px; font-size: 13px; }
+.note { padding: 14px 18px; border-radius: 18px; background: var(--accent-soft); color: var(--ink); font-size: 14px; }
+.skeleton { background: linear-gradient(90deg, var(--sunk), var(--bg-2), var(--sunk)); background-size: 200% 100%; animation: sk 1.4s infinite; border-radius: 12px; min-height: 18px; }
+@keyframes sk { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } html { scroll-behavior: auto; } }
+
+/* nutrition + plan placeholders */
+.rings { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.ringc { display: grid; justify-items: center; gap: 6px; padding: 14px 6px; text-align: center; }
+.ringc svg { width: 112px; height: 112px; }
+.ringc .t { stroke: var(--sunk); } .ringc .v { font: 800 22px var(--num); fill: var(--ink-3); }
+.ringc .k { font-weight: 700; } .ringc .u { font-size: 12.5px; color: var(--ink-3); }
+.slots { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.slot { border: 1.5px dashed var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 6px; min-height: 124px; align-content: start; }
+.slot b { font-size: 14px; } .slot .ph { height: 40px; border-radius: 12px; background: var(--sunk); display: grid; place-items: center; color: var(--ink-3); font-size: 12.5px; }
+.steps { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); counter-reset: st; }
+.step { border-radius: 18px; background: var(--sunk); padding: 16px 18px; counter-increment: st; }
+.step::before { content: counter(st); display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 800 13px var(--num); margin-bottom: 8px; }
+.step b { display: block; } .step span { color: var(--ink-3); font-size: 13.5px; }
+.week { display: grid; gap: 10px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (max-width: 900px) { .week { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } }
+.day { border: 1.5px dashed var(--line); border-radius: 18px; padding: 12px 12px 14px; min-height: 130px; display: grid; align-content: start; gap: 6px; }
+.day b { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); } .day span { font-size: 13px; color: var(--ink-3); }
+.sk-line { height: 12px; border-radius: 99px; background: var(--sunk); }
+.sk-cell { display: inline-block; width: 46px; height: 12px; border-radius: 99px; background: var(--sunk); vertical-align: middle; }
+.bars7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; align-items: end; height: 150px; padding-top: 10px; }
+.bars7 div { display: grid; gap: 6px; justify-items: center; align-content: end; height: 100%; font-size: 12px; color: var(--ink-3); }
+.bars7 i { display: block; width: 100%; max-width: 38px; height: 6px; border-radius: 99px; background: var(--sunk); }
+
+
+/* nutrition */
+.inp { border: 1px solid var(--line); background: var(--sunk); border-radius: 12px; padding: 8px 12px; width: 100%; min-width: 0; font: 500 14.5px var(--txt); }
+.inp:focus { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--card); }
+textarea.inp { resize: vertical; border-radius: 14px; }
+@media (max-width: 640px) { .inp { font-size: 16px; } }
+.dz { position: relative; display: grid; justify-items: center; gap: 4px; border: 1.5px dashed var(--line); border-radius: 18px; padding: 20px 14px; cursor: pointer; text-align: center; }
+.dz:hover, .dz:focus-within, .dz.over { border-color: var(--accent); background: var(--accent-soft); }
+.dz b { font-size: 15px; } .dz .ico2 { width: 44px; height: 44px; border-radius: 15px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; } .dz .ico2 svg { width: 22px; height: 22px; }
+.pv-list { display: grid; gap: 10px; margin-top: 14px; }
+.pv { display: grid; grid-template-columns: 64px minmax(0, 1fr) 38px; gap: 10px; align-items: center; }
+.pv img, .pv .ph { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; background: var(--sunk); display: grid; place-items: center; font-size: 11px; color: var(--ink-3); }
+.pv .fn { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+.iconbtn { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: transparent; display: grid; place-items: center; cursor: pointer; color: var(--ink-2); font-size: 20px; line-height: 1; padding: 0; }
+.iconbtn:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-3); } .iconbtn:disabled { opacity: .4; cursor: default; }
+.iconbtn svg { width: 16px; height: 16px; }
+.prog { height: 8px; border-radius: 99px; background: var(--sunk); overflow: hidden; margin-top: 12px; } .prog i { display: block; height: 100%; width: 0; background: var(--mint); transition: width .15s; }
+.daybar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .inp.dt { width: auto; border-radius: 99px; padding: 7px 14px; }
+.ringc.live .v { fill: var(--ink); } .ringc .a { stroke: var(--accent); transition: stroke-dasharray .4s; } .ringc .a.over { stroke: var(--s4); }
+.ringc .u b { color: var(--ink); font-weight: 700; }
+.bar { height: 6px; border-radius: 99px; background: var(--sunk); overflow: hidden; margin-top: 6px; } .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.meal { display: grid; gap: 12px; }
+.mh { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.mh .inp { width: auto; border-radius: 99px; padding: 6px 12px; } .mh .mtot { margin-inline-start: auto; font-size: 13px; color: var(--ink-3); text-align: end; }
+.thumbs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.thumbs button { flex: none; border: 0; padding: 0; background: none; border-radius: 14px; cursor: zoom-in; }
+.thumbs img { width: 84px; height: 84px; object-fit: cover; border-radius: 14px; display: block; background: var(--sunk); }
+.ith, .it { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(5, minmax(0, .8fr)) 70px; gap: 8px; align-items: center; }
+.ith { font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 0 2px; } .ith span { text-align: center; }
+.it { padding: 6px 0; border-top: 1px solid var(--line); }
+.it label span { display: none; font-size: 10.5px; font-weight: 600; color: var(--ink-3); text-align: center; }
+.it input.num-in { text-align: center; padding-inline: 6px; }
+.it .act { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.lock { display: none; color: var(--accent); width: 18px; height: 18px; } .it.locked .lock { display: block; } .lock svg { width: 16px; height: 16px; display: block; }
+.it .del { width: 32px; height: 32px; } .it .del.sure { background: var(--down-soft); color: var(--down); border-color: var(--down); width: auto; padding: 0 10px; font: 700 12px var(--txt); border-radius: 99px; }
+.it.new { background: var(--sunk); border-radius: 14px; padding: 8px; border-top: 0; margin-top: 6px; }
+.it.new .inp { background: var(--card); }
+@media (max-width: 640px) {
+  .ith { display: none; }
+  .it { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 10px 0; }
+  .it .nm { grid-column: 1 / 5; grid-row: 1; } .it .act { grid-column: 5; grid-row: 1; }
+  .it label span { display: block; } .it input.num-in { padding-inline: 2px; }
+  .it.new { padding: 10px 8px; }
+}
+.qbox { border-radius: 18px; background: var(--warn-soft); padding: 12px 14px; display: grid; gap: 8px; } .qbox p { margin: 0; } .qbox.done { background: var(--sunk); }
+.qrow { display: flex; gap: 8px; flex-wrap: wrap; } .qrow .inp { flex: 1 1 200px; width: auto; }
+.mact { display: flex; flex-wrap: wrap; gap: 8px; }
+.ci { display: grid; gap: 14px 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.ci .f { display: grid; gap: 6px; align-content: start; } .ci .f.wide { grid-column: 1 / -1; }
+.inline { display: flex; gap: 8px; align-items: center; } .inline .inp { flex: 1 1 90px; } .inline .btn { padding: 9px 14px; flex: none; }
+.scale { display: flex; gap: 8px; }
+.scale button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--sunk); color: var(--ink-2); font: 700 15px var(--num); cursor: pointer; }
+.scale button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.lb { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.88); display: grid; place-items: center; padding: 16px; cursor: zoom-out; }
+.lb img { max-width: 100%; max-height: 90vh; border-radius: 16px; object-fit: contain; }
+.lb .lbx { position: absolute; top: 14px; inset-inline-end: 14px; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.4); color: #fff; font-size: 22px; cursor: pointer; }
+.toast { position: fixed; z-index: 90; inset-inline: 0; bottom: max(18px, env(safe-area-inset-bottom)); margin-inline: auto; width: fit-content; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 99px; font: 600 14px var(--txt); }
+.toast.bad { background: var(--down); color: #fff; }
+.sumline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+
+/* strength */
+.sel { border: 1px solid var(--line); background: var(--sunk); border-radius: 99px; padding: 6px 14px; font: 600 13px var(--txt); color: var(--ink); max-width: 100%; }
+.ss { border-top: 1px solid var(--line); }
+.ss:first-child { border-top: 0; }
+.ss-h { width: 100%; display: grid; grid-template-columns: 96px 54px 64px 86px 64px minmax(0, 1fr) 18px; gap: 10px 12px; align-items: center; padding: 13px 2px; border: 0; background: none; text-align: start; cursor: pointer; }
+.ss-h:hover .ss-d { color: var(--accent); }
+.ss-d { font-weight: 700; } .ss-m { font: 600 14px var(--num); font-variant-numeric: tabular-nums; } .ss-m small { display: block; font: 500 11.5px var(--txt); color: var(--ink-3); }
+.ss-c { display: flex; flex-wrap: wrap; gap: 5px; }
+.xchip { border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 600; background: var(--sunk); color: var(--ink-2); white-space: nowrap; }
+.ss-h .car { width: 14px; height: 14px; color: var(--ink-3); transition: transform .2s; } .ss-h[aria-expanded="true"] .car { transform: rotate(90deg); }
+@media (max-width: 760px) { .ss-h { grid-template-columns: 1fr 1fr 1fr 18px; } .ss-c { grid-column: 1 / -1; order: 9; } }
+.ss-b { padding: 0 2px 16px; display: grid; gap: 14px; }
+.exg { background: var(--sunk); border-radius: 18px; padding: 12px 14px 8px; }
+.exg h4 { margin: 0 0 4px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; } .exg h4 span { font-weight: 500; color: var(--ink-3); font-size: 12.5px; }
+.exg table { font-size: 13.5px; } .exg td { border-top-color: var(--line); padding: 6px 8px; } .exg th { padding: 0 8px 6px; }
+.hrb { display: inline-block; width: 54px; height: 6px; border-radius: 99px; background: var(--line); vertical-align: middle; position: relative; margin-inline-end: 8px; overflow: hidden; }
+.hrb i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--s2); }
+.rec { color: var(--up); font-weight: 600; }
+.skm { display: grid; gap: 10px; } .skm .skeleton { height: 46px; }
+
+/* chat */
+.chat-log { display: grid; gap: 10px; max-height: 480px; overflow-y: auto; padding: 4px 2px 12px; align-content: start; }
+.msg { padding: 11px 15px; border-radius: 18px; max-width: min(720px, 92%); overflow-wrap: anywhere; font-size: 14.5px; }
+.msg.system { background: var(--sunk); color: var(--ink-3); font-size: 13.5px; max-width: 100%; }
+.msg.user { background: var(--ink); color: var(--bg); justify-self: end; border-end-end-radius: 6px; }
+.msg.bot { background: var(--sunk); justify-self: start; border-end-start-radius: 6px; }
+.msg.bot h4 { margin-top: 10px; } .msg.bot h4:first-child { margin-top: 0; }
+.msg.off { background: var(--warn-soft); color: var(--ink); }
+.msg .fb { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
+.chat-form { display: grid; gap: 10px; margin-top: 8px; }
+.chat-form textarea { width: 100%; min-height: 70px; resize: vertical; border: 1px solid var(--line); background: var(--sunk); border-radius: 16px; padding: 12px 14px; font: 500 15px var(--txt); }
+.chat-form textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--card); }
+.chat-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.insight { padding: 14px 16px; border-radius: 18px; background: var(--sunk); display: grid; gap: 6px; }
+.insight details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 13px; }
+.insight .body { white-space: pre-line; font-size: 14px; color: var(--ink-2); margin-top: 6px; }
+footer { position: relative; z-index: 1; border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--ink-3); font-size: 13px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: space-between; }
+footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<a class="sr" href="#main">Skip to content</a>
+<header class="top" id="top">
+  <div class="wrap">
+    <button class="brand" id="brand" aria-label="Back to Today">health<b>/</b></button>
+    <nav class="nav" id="nav" aria-label="Sections">
+      <a href="#today" data-v="today">Today</a>
+      <a href="#trends" data-v="trends">Trends</a>
+      <a href="#training" data-v="training">Training</a>
+      <a href="#patterns" data-v="patterns">Patterns</a>
+      <a href="#ask" data-v="ask">Ask</a>
+      <a href="#nutrition" data-v="nutrition">Nutrition</a>
+      <a href="#plan" data-v="plan">Training plan<i>soon</i></a>
+    </nav>
+    <span class="api" id="apiStat" title="API status"><i></i><span>checking</span></span>
+    <a class="back" href="../" aria-label="Back to portfolio"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Portfolio</span></a>
+    <button class="theme" id="theme" aria-label="Toggle color theme" title="Toggle color theme"></button>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="wrap">
+
+<div id="offlineBanner" class="banner" hidden>
+  <div><b>Can't reach the health API.</b> <span id="offlineMsg"></span></div>
+  <button class="btn" id="retryBtn" type="button">Retry</button>
+</div>
+
+<!-- TODAY -->
+<section class="view" id="v-today" hidden>
+  <div class="hero">
+    <div>
+      <span class="eyebrow">Today</span>
+      <h1 id="todayTitle">&nbsp;</h1>
+      <p class="lead" id="todayLead">Loading the latest numbers from my Garmin.</p>
+    </div>
+    <div class="meta" id="todayMeta"></div>
+  </div>
+  <div class="kpis" id="kpis"><div class="skeleton" style="height:150px"></div><div class="skeleton" style="height:150px"></div><div class="skeleton" style="height:150px"></div></div>
+  <div class="grid" style="margin-top:18px">
+    <div class="card s7">
+      <div class="head"><h2>Last 30 days</h2><a href="#trends" class="muted">All trends &rarr;</a></div>
+      <div class="chips" id="miniToggles" style="margin-bottom:10px"></div>
+      <div class="ch sm"><canvas id="miniChart"></canvas></div>
+    </div>
+    <div class="card s5">
+      <div class="head"><h2>Recent workouts</h2><a href="#training" class="muted">Training &rarr;</a></div>
+      <div class="rows" id="recentWorkouts"></div>
+    </div>
+  </div>
+</section>
+
+<!-- TRENDS -->
+<section class="view" id="v-trends" hidden>
+  <div class="hero">
+    <div><span class="eyebrow">Trends</span><h1>Recovery over time</h1>
+    <p class="lead">Resting heart rate, HRV, sleep, stress and body battery, with a 7-day average behind every line.</p></div>
+    <div class="seg" data-range aria-label="Time window"></div>
+  </div>
+  <div class="stackv">
+    <div class="card">
+      <div class="head"><h2>Daily metrics</h2><span class="muted" id="trendsSpan"></span></div>
+      <div class="chips" id="metricToggles" style="margin-bottom:10px"></div>
+      <div class="ch lg"><canvas id="timelineChart"></canvas></div>
+      <div id="trendsEmpty"></div>
+    </div>
+    <div class="card">
+      <div class="head"><h2>Averages in this window</h2></div>
+      <div class="kpis sm" id="trendKpis"></div>
+    </div>
+  </div>
+</section>
+
+<!-- TRAINING -->
+<section class="view" id="v-training" hidden>
+  <div class="hero">
+    <div><span class="eyebrow">Training</span><h1>What I've done</h1>
+    <p class="lead">Every workout synced from Garmin: volume by week, sport mix, and the full log.</p></div>
+    <div class="seg" data-range aria-label="Time window"></div>
+  </div>
+  <div class="stackv">
+    <div class="kpis sm" id="trainKpis"></div>
+    <div id="trainNotes"></div>
+    <div class="card"><div class="head"><h2>Weekly volume</h2><span class="muted">hours per week, by sport</span></div><div class="ch"><canvas id="weeklyChart"></canvas></div></div>
+    <div class="two">
+      <div class="card"><div class="head"><h2>Sport mix</h2><span class="muted">sessions</span></div><div class="ch sm"><canvas id="activityChart"></canvas></div></div>
+      <div class="card"><div class="head"><h2>Duration vs distance</h2><span class="muted">sessions with GPS distance</span></div><div class="ch sm"><canvas id="scatterChart"></canvas></div></div>
+    </div>
+    <div class="stackv" id="strengthWrap"></div>
+    <div class="card">
+      <div class="head"><h2>Workout log</h2><div class="chips" id="sportFilter"></div></div>
+      <div class="scroll" id="workoutTableWrap"></div>
+    </div>
+  </div>
+</section>
+
+<!-- PATTERNS -->
+<section class="view" id="v-patterns" hidden>
+  <div class="hero">
+    <div><span class="eyebrow">Patterns</span><h1>What moves what</h1>
+    <p class="lead">Correlations between training and next-day recovery, plus a statistical deep dive: persistence, state transitions and volatility.</p></div>
+    <div class="seg" data-range aria-label="Time window"></div>
+  </div>
+  <div class="stackv">
+    <div class="card dd" id="crossCard">
+      <span class="eyebrow">Training &rarr; next-day recovery</span>
+      <div class="head" style="margin-top:10px"><h2>Does training change how I recover?</h2></div>
+      <p class="lbl" style="margin:0 0 10px">Correlation between doing each sport on a day and the next day's metric, from the backend's correlation engine.</p>
+      <div id="crossBody"></div>
+    </div>
+    <div class="card dd" id="pearsonCard">
+      <span class="eyebrow">Correlation analysis</span>
+      <div class="head" style="margin-top:10px"><h2>How do health metrics move together?</h2></div>
+      <p><strong>Pearson correlation</strong> says whether two metrics rise and fall together (+1), oppose each other (&minus;1), or are unrelated (0).</p>
+      <div class="formula" id="pearsonFormula"></div>
+      <div class="scroll" id="pearsonHeatmap"></div>
+      <div class="ch" style="margin-top:18px"><canvas id="pearsonTimeSeriesChart"></canvas></div>
+      <div id="pearsonFindings"></div><div id="pearsonCaveats"></div>
+    </div>
+    <div class="card dd" id="arCard">
+      <span class="eyebrow">Persistence</span>
+      <div class="head" style="margin-top:10px"><h2>How sticky is each metric day to day?</h2></div>
+      <p>An <strong>AR(1) coefficient</strong> measures how much today's value carries into tomorrow. Near 1 = very sticky; near 0 = every day is independent.</p>
+      <div class="formula" id="arFormula"></div>
+      <div id="arCoefficients" class="ar-grid"></div>
+      <div class="ch"><canvas id="arScatterChart"></canvas></div>
+      <p style="margin-top:18px"><strong>Daily change:</strong> high persistence means small jumps; low persistence means large swings.</p>
+      <div class="ch"><canvas id="arDeltaChart"></canvas></div>
+      <div id="arFindings"></div><div id="arCaveats"></div>
+    </div>
+    <div class="card dd" id="markovCard">
+      <span class="eyebrow">State transitions</span>
+      <div class="head" style="margin-top:10px"><h2>Recovery state over time</h2></div>
+      <p>Each day's body battery peak is a state: <strong>Low</strong> (&lt;30), <strong>Moderate</strong> (30&ndash;54), <strong>Good</strong> (55&ndash;74), <strong>High</strong> (&ge;75). The matrix shows the chance of moving from one state to another.</p>
+      <div class="ch xs"><canvas id="markovTimeline"></canvas></div>
+      <div class="formula" id="markovFormula"></div>
+      <div class="scroll" id="markovMatrix"></div>
+      <div id="markovFindings"></div>
+    </div>
+    <div class="card dd" id="distributionCard">
+      <span class="eyebrow">Distribution &amp; volatility</span>
+      <div class="head" style="margin-top:10px"><h2>How spread out are the daily values?</h2></div>
+      <p>Averages hide variability. Whiskers show the full range, the solid bar the interquartile spread, and <strong>CV</strong> the relative volatility.</p>
+      <div class="ch sm"><canvas id="distributionChart"></canvas></div>
+      <p style="margin-top:18px"><strong>The actual daily values</strong> for the four most volatile metrics.</p>
+      <div class="ch"><canvas id="distributionSparklines"></canvas></div>
+      <div class="scroll" id="distributionTable" style="margin-top:14px"></div>
+      <div id="distributionFindings"></div><div id="distributionCaveats"></div>
+    </div>
+    <div class="card dd" id="effectsCard">
+      <span class="eyebrow">Workout effects</span>
+      <div class="head" style="margin-top:10px"><h2>How does training affect next-day recovery?</h2></div>
+      <p>Next-day metrics on <strong>workout days</strong> versus <strong>rest days</strong>.</p>
+      <div class="ch sm"><canvas id="effectsChart"></canvas></div>
+      <p style="margin-top:18px"><strong>Day by day:</strong> green bars follow a workout day, gray bars follow a rest day.</p>
+      <div class="ch"><canvas id="effectsTimelineChart"></canvas></div>
+      <div class="scroll" id="effectsContent" style="margin-top:14px"></div>
+      <div id="effectsFindings"></div><div id="effectsCaveats"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ASK -->
+<section class="view" id="v-ask" hidden>
+  <div class="hero">
+    <div><span class="eyebrow">Ask</span><h1>Ask my data</h1>
+    <p class="lead">An AI analyst that queries my health database and answers in three layers: the facts, the drivers, the mechanics. It can take 30&ndash;90 seconds.</p></div>
+    <div class="meta"><span class="pill soft" id="agentPill">AI agent</span></div>
+  </div>
+  <div class="grid">
+    <div class="card s8">
+      <div class="suggest" id="suggest"></div>
+      <div id="chatLog" class="chat-log"><div class="msg system">Ask about sleep, training effects, correlations or recovery patterns.</div></div>
+      <form id="chatForm" class="chat-form">
+        <textarea id="chatInput" placeholder="e.g. How did running affect my next-day HRV?" aria-label="Your question"></textarea>
+        <div class="chat-actions">
+          <button class="btn acc" type="submit" id="sendBtn">Send</button>
+          <button class="btn ghost" type="button" id="clearChatBtn">Clear</button>
+        </div>
+      </form>
+    </div>
+    <div class="card s4">
+      <div class="head"><h2>Weekly insights</h2></div>
+      <div id="insightsList" class="stackv" style="gap:10px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- NUTRITION -->
+<section class="view" id="v-nutrition" hidden>
+  <div class="hero">
+    <div><span class="eyebrow">Nutrition</span><h1>Meals, from a photo</h1>
+    <p class="lead">Upload the day's meal photos, review the estimates, and log a quick check-in.</p></div>
+    <div class="meta" id="nProfile"></div>
+  </div>
+  <div id="nOffline" hidden></div>
+  <div class="stackv" id="nMain">
+    <div class="card" id="nUploadCard">
+      <div class="head"><h2>Add meal photos</h2><span class="muted">Photos taken within 20 min of each other become one meal</span></div>
+      <label class="dz" id="nDz"><input type="file" id="nFile" class="sr" accept="image/*" multiple />
+        <span class="ico2" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+        <b>Choose photos</b><span class="muted">Tap to pick one or more meal pictures</span></label>
+      <div class="pv-list" id="nPreviews"></div>
+      <div id="nUpBar" hidden><div class="prog" aria-hidden="true"><i id="nProg"></i></div><div class="muted" id="nProgTxt" role="status"></div></div>
+      <div class="chat-actions" id="nUpActions" style="margin-top:12px" hidden>
+        <button class="btn acc" type="button" id="nUploadBtn">Upload</button>
+        <button class="btn ghost" type="button" id="nClearBtn">Clear</button>
+      </div>
+      <div id="nResult"></div>
+      <p class="muted" style="margin:12px 0 0">Photos forwarded through WhatsApp lose their original time, so they are filed at the time you upload them. Add a caption (a portion or an ingredient) to sharpen the estimate.</p>
+    </div>
+
+    <div class="card">
+      <div class="head"><h2>Day</h2>
+        <div class="daybar">
+          <button class="iconbtn" type="button" id="nPrev" aria-label="Previous day">&lsaquo;</button>
+          <input class="inp dt" type="date" id="nDate" aria-label="Day" />
+          <button class="iconbtn" type="button" id="nNext" aria-label="Next day">&rsaquo;</button>
+          <button class="btn ghost" type="button" id="nToday">Today</button>
+        </div>
+      </div>
+      <div class="muted" id="nDayLbl" style="margin:-6px 0 12px"></div>
+      <div id="nTotals"></div>
+    </div>
+
+    <div class="stackv" id="nMeals"></div>
+
+    <div class="card" id="nCheckinCard">
+      <div class="head"><h2>Daily check-in</h2><span class="muted" id="nCiDate"></span></div>
+      <div class="ci">
+        <label class="f"><span class="lbl">Sleep last night (hours)</span><input class="inp" id="ciSleep" type="number" step="0.25" min="0" max="24" inputmode="decimal" placeholder="7.5" /></label>
+        <div class="f"><span class="lbl" id="ciQLbl">Sleep quality</span><div class="scale" id="ciQ" role="group" aria-labelledby="ciQLbl"></div></div>
+        <div class="f"><label class="lbl" for="ciWater">Water (ml)</label><div class="inline"><input class="inp" id="ciWater" type="number" step="50" min="0" inputmode="numeric" placeholder="0" /><button class="btn ghost" type="button" data-water="250">+250</button><button class="btn ghost" type="button" data-water="500">+500</button></div></div>
+        <label class="f"><span class="lbl">Waist (cm) <small class="muted">weekly</small></span><input class="inp" id="ciWaist" type="number" step="0.1" min="0" inputmode="decimal" /></label>
+        <label class="f"><span class="lbl">Neck (cm) <small class="muted">weekly</small></span><input class="inp" id="ciNeck" type="number" step="0.1" min="0" inputmode="decimal" /></label>
+        <label class="f wide"><span class="lbl">Notes</span><textarea class="inp" id="ciNotes" rows="2" placeholder="Anything worth remembering about today"></textarea></label>
+      </div>
+      <div class="chat-actions" style="margin-top:14px"><button class="btn acc" type="button" id="ciSave">Save check-in</button></div>
+    </div>
+
+    <div class="card">
+      <div class="head"><h2>Last 14 days</h2><span class="muted" id="nSumTxt"></span></div>
+      <div class="ch sm" id="nChartWrap"><canvas id="nChart"></canvas></div>
+      <div id="nChartEmpty"></div>
+    </div>
+  </div>
+</section>
+
+<div class="lb" id="lb" hidden><button class="lbx" type="button" aria-label="Close photo">&times;</button><img id="lbImg" alt="Meal photo, full size" /></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- PLAN -->
+<section class="view" id="v-plan" hidden>
+  <div class="hero">
+    <div><span class="eyebrow">Training plan</span><h1>The week ahead</h1>
+    <p class="lead">A weekly plan, with strength sessions broken down into exercises, sets, reps and heart rate.</p></div>
+    <div class="meta"><span class="pill warn">Coming soon</span><span class="pill soft">No plan yet</span></div>
+  </div>
+  <div class="stackv">
+    <div class="card">
+      <div class="head"><h2>This week</h2><span class="muted">Nothing planned</span></div>
+      <div class="week">
+        <div class="day"><b>Mon</b><span>No session planned</span></div>
+        <div class="day"><b>Tue</b><span>No session planned</span></div>
+        <div class="day"><b>Wed</b><span>No session planned</span></div>
+        <div class="day"><b>Thu</b><span>No session planned</span></div>
+        <div class="day"><b>Fri</b><span>No session planned</span></div>
+        <div class="day"><b>Sat</b><span>No session planned</span></div>
+        <div class="day"><b>Sun</b><span>No session planned</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="head"><h2>Strength: last session per exercise</h2><span class="muted">From recorded Garmin sessions</span></div>
+      <div class="scroll" id="planLast"></div>
+      <p class="muted" style="margin:14px 0 0" id="planHist">Sessions will appear here once a plan is added.</p>
+    </div>
+  </div>
+</section>
+
+</div>
+</main>
+<footer><div class="wrap"><span>My health &middot; Liran Attar &middot; data from Garmin Connect</span><span><a href="https://github.com/Liranatt/garmin-project" target="_blank" rel="noopener noreferrer">Source</a> &middot; API <code id="apiBaseLabel"></code></span></div></footer>
+
+<script>
+(function () {
+"use strict";
+
+/* ─── API base ───────────────────────────────── */
+// Served by the home-server Caddy (docker compose, 127.0.0.1:8098 or the Cloudflare Tunnel): the API is same-origin
+// under /api/*, so the default base is ''. Only a dev server on another localhost port (e.g. :5500) or file:// uses :8000.
+const isLocalHost = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname) || location.protocol === "file:";
+const isOwnServer = location.port === "8098";
+function resolveApiBase() {
+  let o = null;
+  try { o = new URLSearchParams(location.search).get("api"); } catch (e) {}
+  if (o) { try { const u = new URL(o); if (u.protocol === "http:" || u.protocol === "https:") return u.origin + u.pathname.replace(/\/+$/, ""); } catch (e) {} }
+  return isLocalHost && !isOwnServer ? "http://localhost:8000" : "";
+}
+const API_BASE = resolveApiBase();
+
+/* ─── constants ──────────────────────────────── */
+const METRICS = [
+  { key: "restingHr", label: "Resting HR",  unit: "bpm", color: "#eb6834", higherBetter: false, snap: ["resting_hr", "rhr"] },
+  { key: "hrv",       label: "HRV",         unit: "ms",  color: "#0fa77a", higherBetter: true,  snap: ["hrv", "hrv_ms"] },
+  { key: "sleep",     label: "Sleep score", unit: "/100", color: "#2a78d6", higherBetter: true, snap: ["sleep_score", "sleep"] },
+  { key: "stress",    label: "Stress",      unit: "/100", color: "#e0a100", higherBetter: false, snap: ["stress", "stress_score"] },
+  { key: "battery",   label: "Body battery", unit: "peak", color: "#7c5cff", higherBetter: true, snap: ["battery", "body_battery"] },
+  { key: "readiness", label: "Readiness",   unit: "",    color: "#64748b", higherBetter: true,  snap: ["training_readiness", "readiness"] },
+];
+const SPORT_COLORS = { running: "#0fa77a", cycling: "#2a78d6", "road biking": "#2a78d6", "indoor cycling": "#5aa0ec", walking: "#e0a100", "strength training": "#eb6834", basketball: "#7c5cff", "lap swimming": "#19b6d9", swimming: "#19b6d9", hiking: "#6aa84f", pilates: "#c77dba", yoga: "#c77dba", mobility: "#c77dba", "indoor cardio": "#ff7eb3", other: "#64748b" };
+const EVENTS = [{ date: "2026-02-28", label: "Reserve duty" }];
+const OUTCOME_LABEL = { sleep: "Sleep", stress: "Stress", hrv: "HRV", rhr: "Resting HR" };
+const SUGGESTIONS = ["How did my sleep trend this month?", "How did running affect my next-day HRV?", "What was my best recovery week and why?", "Does strength training raise my resting HR?"];
+
+const state = { snap: null, history: [], workouts: [], wsummary: null, cross: null, insights: [], range: 90, active: new Set(["restingHr", "hrv", "sleep", "battery"]), sport: "all", showAllWorkouts: false, apiOk: null };
+
+/* ─── helpers ────────────────────────────────── */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const num = (v) => { if (v === null || v === undefined || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+const first = (o, keys) => { for (const k of keys) { const v = o && o[k]; if (v !== undefined && v !== null && v !== "") return v; } return null; };
+const fmt = (v, d = 1, fb = "—") => { if (v == null || !Number.isFinite(v)) return fb; return Number.isInteger(v) ? String(v) : v.toFixed(d); };
+const avg = (a) => { const c = a.filter((v) => v != null); return c.length ? c.reduce((x, y) => x + y, 0) / c.length : null; };
+const median = (a) => { const s = a.filter((v) => v != null).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const sd = (a) => { const c = a.filter((v) => v != null); if (c.length < 2) return null; const m = avg(c); return Math.sqrt(c.reduce((s, v) => s + (v - m) ** 2, 0) / (c.length - 1)); };
+const pct = (a, p) => { const s = a.filter((v) => v != null).sort((x, y) => x - y); if (!s.length) return null; const i = (p / 100) * (s.length - 1), lo = Math.floor(i), hi = Math.ceil(i); return lo === hi ? s[lo] : s[lo] + (s[hi] - s[lo]) * (i - lo); };
+const dateStr = (v) => { if (!v) return ""; const s = String(v); const m = s.match(/^\d{4}-\d{2}-\d{2}/); if (m) return m[0]; const t = Date.parse(s); return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : ""; };
+const shortDate = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const longDate = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const rolling = (vals, w = 7) => vals.map((_, i) => { const sl = vals.slice(Math.max(0, i - w + 1), i + 1).filter((v) => v != null); return sl.length ? sl.reduce((a, b) => a + b, 0) / sl.length : null; });
+const cssv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const prettySport = (t) => String(t || "other").replace(/_/g, " ");
+const sportColor = (t) => SPORT_COLORS[prettySport(t).toLowerCase()] || SPORT_COLORS.other;
+const mdef = (k) => METRICS.find((m) => m.key === k);
+function pearson(a, b) {
+  const xs = [], ys = []; for (let i = 0; i < a.length; i++) if (a[i] != null && b[i] != null) { xs.push(a[i]); ys.push(b[i]); }
+  if (xs.length < 5) return null;
+  const mx = avg(xs), my = avg(ys); let nu = 0, dx = 0, dy = 0;
+  for (let i = 0; i < xs.length; i++) { const x = xs[i] - mx, y = ys[i] - my; nu += x * y; dx += x * x; dy += y * y; }
+  return dx === 0 || dy === 0 ? null : nu / Math.sqrt(dx * dy);
+}
+const ICONS = {
+  utensils: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 0 1 0 9zM2 2l20 20"/></svg>',
+  dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>',
+};
+function emptyBlock(title, text, icon = "chart", tight = true) {
+  return `<div class="empty ${tight ? "tight" : ""}"><div class="ico">${ICONS[icon] || ICONS.chart}</div><b>${esc(title)}</b><p>${esc(text)}</p></div>`;
+}
+
+/* ─── fetch ──────────────────────────────────── */
+async function getJson(path, ms = 20000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const res = await fetch(API_BASE + path, { headers: { Accept: "application/json" }, mode: "cors", signal: ctl.signal });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const txt = await res.text(); return txt ? JSON.parse(txt) : {};
+  } finally { clearTimeout(t); }
+}
+async function postJson(path, body) {
+  const res = await fetch(API_BASE + path, { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body), mode: "cors" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const txt = await res.text(); return txt ? JSON.parse(txt) : {};
+}
+
+/* ─── normalizers ────────────────────────────── */
+function normalizeHistory(p) {
+  const rows = Array.isArray(p) ? p : Array.isArray(p && p.data) ? p.data : Array.isArray(p && p.history) ? p.history : [];
+  return rows.map((r) => ({
+    date: dateStr(first(r, ["date", "timestamp", "as_of"])),
+    restingHr: num(first(r, ["resting_hr", "restingHr", "rhr"])), hrv: num(first(r, ["hrv", "hrv_last_night", "hrv_ms", "rmssd"])),
+    sleep: num(first(r, ["sleep_score", "sleepScore", "sleep"])), stress: num(first(r, ["stress", "stress_level", "stress_score", "avg_stress"])),
+    battery: num(first(r, ["battery", "body_battery", "bb_peak"])), readiness: num(first(r, ["training_readiness", "readiness", "readiness_score"])),
+    load: num(first(r, ["training_load", "daily_load_acute", "load", "acute_load"])),
+    weight: num(first(r, ["weight_kg", "weight", "body_weight_kg"])),
+  })).filter((r) => r.date && [r.restingHr, r.hrv, r.sleep, r.stress, r.battery, r.readiness, r.load].some((v) => v !== null)).sort((a, b) => a.date.localeCompare(b.date));
+}
+function normalizeWorkouts(p) {
+  const rows = Array.isArray(p && p.data) ? p.data : Array.isArray(p) ? p : [];
+  return rows.map((r) => {
+    const s = num(first(r, ["duration_sec", "durationSec"])), m = num(first(r, ["distance_m", "distanceM"]));
+    return { date: dateStr(first(r, ["date", "timestamp"])), name: first(r, ["activity_name", "activityName"]) || "Workout",
+      type: prettySport(first(r, ["activity_type", "activityType", "sport_type", "sportType"]) || "other").toLowerCase(),
+      durMin: num(first(r, ["duration_min", "durationMin"])) ?? (s ? s / 60 : null), distKm: num(first(r, ["distance_km", "distanceKm"])) ?? (m ? m / 1000 : null),
+      avgHr: num(first(r, ["average_hr", "avg_hr", "avgHr"])), load: num(first(r, ["training_load", "trainingLoad"])) };
+  }).filter((r) => r.date).sort((a, b) => a.date.localeCompare(b.date));
+}
+function normalizeInsights(p) {
+  const raw = Array.isArray(p) ? p : Array.isArray(p && p.insights) ? p.insights : Array.isArray(p && p.data) ? p.data : (p && (p.insight || p.message || p.text)) ? [p] : [];
+  return raw.slice(0, 12);
+}
+function cleanText(t) { return String(t || "").replace(/\r/g, "").replace(/```[\s\S]*?```/g, "\n").replace(/^\s*\|.*\|\s*$/gm, "").replace(/^\s*[-=]{3,}\s*$/gm, "").replace(/\n{3,}/g, "\n\n").trim(); }
+
+/* ─── windows ────────────────────────────────── */
+function lastDataDate() { const h = state.history; return h.length ? h[h.length - 1].date : new Date().toISOString().slice(0, 10); }
+function cutoff() { if (!isFinite(state.range)) return "0000-00-00"; const d = new Date(lastDataDate() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - state.range + 1); return d.toISOString().slice(0, 10); }
+const histWin = () => { const c = cutoff(); return state.history.filter((r) => r.date >= c); };
+const workWin = () => { const c = cutoff(); return state.workouts.filter((r) => r.date >= c); };
+const hasData = (key) => state.history.some((r) => r[key] != null);
+const availMetrics = () => METRICS.filter((m) => hasData(m.key));
+
+/* ─── charts ─────────────────────────────────── */
+const charts = {};
+function destroyView(v) { (charts[v] || []).forEach((c) => { try { c.destroy(); } catch (e) {} }); charts[v] = []; }
+function mk(view, id, cfg) {
+  const cv = $(id); if (!cv) return null;
+  if (typeof Chart === "undefined") { cv.parentElement.innerHTML = emptyBlock("Charts unavailable", "The chart library could not be loaded. Check your connection and reload.", "chart"); return null; }
+  const c = new Chart(cv.getContext("2d"), cfg); (charts[view] = charts[view] || []).push(c); return c;
+}
+function chartBase(extra = {}) {
+  return Object.assign({ responsive: true, maintainAspectRatio: false, animation: { duration: 350 } }, extra);
+}
+function axes(o = {}) {
+  const tick = cssv("--ink-3"), grid = cssv("--line");
+  return { x: Object.assign({ ticks: { color: tick, font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 }, grid: { display: false }, border: { color: grid } }, o.x),
+           y: Object.assign({ ticks: { color: tick, font: { size: 11 } }, grid: { color: grid }, border: { display: false } }, o.y) };
+}
+function tooltipOpts(cb = {}) { return { backgroundColor: "rgba(10,12,13,.94)", titleColor: "#fff", bodyColor: "#e8eeee", borderColor: "rgba(255,255,255,.1)", borderWidth: 1, padding: 10, cornerRadius: 12, boxPadding: 4, callbacks: cb }; }
+function legendOpts(show = true) { return { display: show, labels: { color: cssv("--ink-2"), font: { size: 12 }, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 14 } }; }
+function titleOpts(t) { return { display: !!t, text: t, color: cssv("--ink-3"), font: { size: 12, weight: "600" }, padding: { bottom: 8 } }; }
+function eventPlugin(labels) {
+  const hits = EVENTS.map((e) => ({ ...e, idx: labels.indexOf(e.date) })).filter((e) => e.idx >= 0);
+  if (!hits.length) return [];
+  return [{ id: "events", afterDraw(chart) {
+    const meta = chart.getDatasetMeta(0); const c = chart.ctx; const col = cssv("--ink-3");
+    hits.forEach((e) => { const pt = meta.data[e.idx]; if (!pt) return; c.save(); c.strokeStyle = col; c.globalAlpha = .55; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(pt.x, chart.chartArea.top); c.lineTo(pt.x, chart.chartArea.bottom); c.stroke(); c.globalAlpha = .9; c.fillStyle = col; c.font = "600 10px Inter, sans-serif"; c.fillText(e.label, pt.x + 5, chart.chartArea.top + 11); c.restore(); });
+  } }];
+}
+function lineChart(view, id, rows, active, o = {}) {
+  const labels = rows.map((r) => r.date); const ds = [];
+  availMetrics().forEach((m) => {
+    const vals = rows.map((r) => r[m.key]); if (!vals.some((v) => v != null)) return; const on = active.has(m.key);
+    ds.push({ label: m.label, data: vals, borderColor: m.color, backgroundColor: m.color + "22", borderWidth: 2, pointRadius: rows.length > 120 ? 0 : 2, pointHoverRadius: 5, tension: .3, spanGaps: true, hidden: !on, _k: m.key });
+    if (o.rolling !== false) ds.push({ label: m.label + " (7d avg)", data: rolling(vals), borderColor: m.color + "99", borderWidth: 1.5, borderDash: [6, 3], pointRadius: 0, tension: .4, spanGaps: true, hidden: !on, _k: m.key, _r: true });
+  });
+  return mk(view, id, { type: "line", data: { labels, datasets: ds }, plugins: eventPlugin(labels), options: chartBase({ interaction: { mode: "index", intersect: false },
+    plugins: { legend: { display: false }, tooltip: Object.assign(tooltipOpts({ title: (it) => shortDate(it[0].label), label: (it) => ` ${it.dataset.label}: ${fmt(it.raw)}` }), { filter: (it) => !it.dataset._r }) },
+    scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }) });
+}
+function toggles(containerId, rerender) {
+  const box = $(containerId); if (!box) return;
+  box.innerHTML = availMetrics().map((m) => `<button type="button" class="chip" data-m="${m.key}" aria-pressed="${state.active.has(m.key)}"><span class="dot" style="background:${m.color}"></span>${esc(m.label)}</button>`).join("");
+  box.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
+    const k = b.dataset.m; if (state.active.has(k)) { if (state.active.size > 1) state.active.delete(k); } else state.active.add(k);
+    document.querySelectorAll(".chip[data-m]").forEach((x) => x.setAttribute("aria-pressed", String(state.active.has(x.dataset.m))));
+    ["today", "trends"].forEach((v) => (charts[v] || []).forEach((c) => { if (c.config.type === "line" && c.data.datasets.some((d) => d._k)) { c.data.datasets.forEach((d) => { if (d._k) d.hidden = !state.active.has(d._k); }); c.update(); } }));
+  }));
+}
+
+/* ─── TODAY ──────────────────────────────────── */
+function spark(vals, color) {
+  const pts = vals.map((v, i) => [i, v]).filter((p) => p[1] != null); if (pts.length < 2) return "";
+  const mn = Math.min(...pts.map((p) => p[1])), mx = Math.max(...pts.map((p) => p[1])), rg = mx - mn || 1, n = vals.length - 1 || 1;
+  const X = (i) => (i / n * 100).toFixed(1), Y = (v) => (28 - ((v - mn) / rg) * 24).toFixed(1);
+  let d = "", pen = false; vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + X(i) + " " + Y(v); pen = true; });
+  const last = pts[pts.length - 1];
+  return `<svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function deltaPill(m, cur, prev) {
+  if (cur == null || prev == null) return "";
+  const d = cur - prev; if (Math.abs(d) < 0.05 * Math.max(1, Math.abs(prev)) * 0.2 || Math.abs(d) < 0.5) return `<span class="pill soft">steady</span>`;
+  const good = m.higherBetter ? d > 0 : d < 0;
+  return `<span class="pill ${good ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(Math.abs(d) < 10 ? 1 : 0)}</span>`;
+}
+function renderToday() {
+  const h = state.history, snap = state.snap || {};
+  const today = new Date().toISOString().slice(0, 10);
+  const latest = dateStr(first(snap, ["date", "as_of", "timestamp"])) || (h.length ? h[h.length - 1].date : "");
+  $("todayTitle").textContent = latest ? longDate(latest) : "No data yet";
+  const nDays = h.length; const spanTxt = nDays ? `${shortDate(h[0].date)} ${h[0].date.slice(0, 4)} to ${shortDate(h[nDays - 1].date)} ${h[nDays - 1].date.slice(0, 4)}` : "";
+  const age = latest ? Math.round((Date.parse(today) - Date.parse(latest)) / 864e5) : null;
+  $("todayLead").textContent = nDays ? "My latest Garmin numbers, each compared with the week before." : "Once the API is reachable, my latest Garmin numbers show up here.";
+  $("todayMeta").innerHTML = (nDays ? `<span class="pill soft">${nDays} days of data</span><span class="pill soft">${esc(spanTxt)}</span>` : "") + (age != null && age > 2 ? `<span class="pill warn">last sync ${age} days ago</span>` : "");
+  const box = $("kpis");
+  const ms = availMetrics();
+  if (!ms.length) { box.innerHTML = `<div style="grid-column:1/-1">${emptyBlock("No health data yet", "Nothing came back from the history endpoint. Once the backend has synced a few days, the tiles appear here.", "chart", false)}</div>`; }
+  else {
+    const lastDate = h.length ? h[h.length - 1].date : null;
+    box.innerHTML = ms.map((m) => {
+      let v = num(first(snap, m.snap)), when = "today";
+      if (v == null) { for (let i = h.length - 1; i >= 0 && i > h.length - 22; i--) if (h[i][m.key] != null) { v = h[i][m.key]; when = h[i].date; break; } if (when !== "today" && v == null) when = ""; }
+      const series = h.map((r) => r[m.key]); const w1 = series.slice(-7), w0 = series.slice(-14, -7); const a1 = avg(w1), a0 = avg(w0);
+      const recent = series.slice(-30);
+      const capWhen = v == null ? "no reading yet" : when === "today" ? (latest ? "latest " + shortDate(latest) : "latest") : "last reading " + shortDate(when);
+      return `<div class="kpi ${v == null ? "miss" : ""}"><div class="lbl">${esc(m.label)}</div><div class="big num">${v == null ? "—" : esc(fmt(v, 0))}<small>${esc(m.unit)}</small></div>
+        <div class="cap"><span>${esc(capWhen)}</span></div>
+        <div class="cap"><span>7d avg ${esc(fmt(a1))}</span>${deltaPill(m, a1, a0)}</div>${spark(recent, m.color)}</div>`;
+    }).join("");
+  }
+  toggles("miniToggles");
+  const rows = h.slice(-30); destroyView("today");
+  if (rows.length < 2) $("miniChart").parentElement.innerHTML = emptyBlock("Not enough data", "At least two days of metrics are needed to draw the chart.");
+  else lineChart("today", "miniChart", rows, state.active, { rolling: false });
+  const w = state.workouts.slice(-6).reverse();
+  $("recentWorkouts").innerHTML = w.length ? w.map((r) => `<div class="row"><div class="badge" style="background:${sportColor(r.type)}">${esc(r.type.charAt(0).toUpperCase())}</div><div><div class="n">${esc(r.name)}</div><div class="s">${esc(shortDate(r.date))} &middot; ${esc(r.type)}</div></div><div><div class="v">${r.durMin != null ? esc(fmt(r.durMin, 0)) + " min" : "—"}</div><div class="c">${r.avgHr != null ? esc(fmt(r.avgHr, 0)) + " bpm" : r.distKm ? esc(fmt(r.distKm)) + " km" : ""}</div></div></div>`).join("")
+    : emptyBlock("No workouts yet", "Synced Garmin activities will be listed here.", "dumbbell");
+}
+
+/* ─── TRENDS ─────────────────────────────────── */
+function renderTrends() {
+  destroyView("trends"); const rows = histWin();
+  toggles("metricToggles");
+  $("trendsSpan").textContent = rows.length ? `${shortDate(rows[0].date)} to ${shortDate(rows[rows.length - 1].date)} · ${rows.length} days` : "";
+  if (rows.length < 2) { $("trendsEmpty").innerHTML = emptyBlock("No data in this window", "Pick a longer window or check the API connection."); $("timelineChart").parentElement.style.display = "none"; }
+  else { $("trendsEmpty").innerHTML = ""; $("timelineChart").parentElement.style.display = ""; lineChart("trends", "timelineChart", rows, state.active); }
+  $("trendKpis").innerHTML = availMetrics().map((m) => { const v = avg(rows.map((r) => r[m.key])); return `<div class="kpi"><div class="lbl">Avg ${esc(m.label.toLowerCase())}</div><div class="big num">${esc(fmt(v))}<small>${esc(m.unit)}</small></div></div>`; }).join("") || "";
+}
+
+/* ─── TRAINING ───────────────────────────────── */
+function weekKey(d) { const t = new Date(d + "T00:00:00Z"); const day = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - day); return t.toISOString().slice(0, 10); }
+function renderTraining() {
+  destroyView("training"); stChart = null; const w = workWin(); renderStrength();
+  const hrs = w.reduce((s, r) => s + (r.durMin || 0), 0) / 60, km = w.reduce((s, r) => s + (r.distKm || 0), 0);
+  const hrs_ = w.filter((r) => r.avgHr != null);
+  $("trainKpis").innerHTML = [["Sessions", String(w.length), ""], ["Time trained", fmt(hrs), "h"], ["Distance", fmt(km), "km"], ["Avg heart rate", fmt(avg(hrs_.map((r) => r.avgHr)), 0), "bpm"]]
+    .map((k) => `<div class="kpi"><div class="lbl">${k[0]}</div><div class="big num">${esc(k[1])}<small>${k[2]}</small></div></div>`).join("");
+  const sm = state.wsummary || {}; const notes = [sm.strength_proxy_trend && sm.strength_proxy_trend.note, sm.running_trend && sm.running_trend.note].filter(Boolean);
+  $("trainNotes").innerHTML = notes.length ? `<div class="note">${notes.map((n) => `<div>${esc(n)}</div>`).join("")}</div>` : "";
+  const blank = (id, t, x) => { const el = $(id); if (el) el.parentElement.innerHTML = emptyBlock(t, x, "dumbbell"); };
+  if (!w.length) { ["weeklyChart", "activityChart", "scatterChart"].forEach((id) => { const el = $(id); if (el) { el.parentElement.style.display = "none"; if (!el.parentElement.nextElementSibling) el.parentElement.insertAdjacentHTML("afterend", emptyBlock("No workouts in this window", "Pick a longer window.", "dumbbell")); } }); $("sportFilter").innerHTML = ""; $("workoutTableWrap").innerHTML = emptyBlock("No workouts found", "Nothing in this window.", "dumbbell"); return; }
+  ["weeklyChart", "activityChart", "scatterChart"].forEach((id) => { const p = $(id).parentElement; p.style.display = ""; if (p.nextElementSibling && p.nextElementSibling.classList.contains("empty")) p.nextElementSibling.remove(); });
+  // weekly stacked volume
+  const counts = {}; w.forEach((r) => { counts[r.type] = (counts[r.type] || 0) + 1; }); const types = Object.entries(counts).sort((a, b) => b[1] - a[1]).map((t) => t[0]);
+  const top = types.slice(0, 5), hasOther = types.length > 5;
+  const weeks = []; const wk = {}; const c0 = new Date(weekKey(w[0].date) + "T00:00:00Z"), c1 = new Date(weekKey(w[w.length - 1].date) + "T00:00:00Z");
+  for (let t = new Date(c0); t <= c1; t.setUTCDate(t.getUTCDate() + 7)) { const k = t.toISOString().slice(0, 10); weeks.push(k); wk[k] = {}; }
+  w.forEach((r) => { const k = weekKey(r.date); const t = top.includes(r.type) ? r.type : "other"; wk[k][t] = (wk[k][t] || 0) + (r.durMin || 0) / 60; });
+  const stackTypes = top.concat(hasOther ? ["other"] : []);
+  mk("training", "weeklyChart", { type: "bar", data: { labels: weeks, datasets: stackTypes.map((t) => ({ label: t, data: weeks.map((k) => +(wk[k][t] || 0).toFixed(2)), backgroundColor: sportColor(t), borderRadius: 3, borderSkipped: false })) },
+    options: chartBase({ plugins: { legend: legendOpts(), tooltip: tooltipOpts({ title: (it) => "Week of " + shortDate(it[0].label), label: (it) => ` ${it.dataset.label}: ${it.raw.toFixed(1)} h` }) },
+      scales: axes({ x: { stacked: true, ticks: { callback: function (v) { return shortDate(weeks[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 12, maxRotation: 0 } }, y: { stacked: true, title: { display: true, text: "hours", color: cssv("--ink-3") } } }) }) });
+  mk("training", "activityChart", { type: "doughnut", data: { labels: types, datasets: [{ data: types.map((t) => counts[t]), backgroundColor: types.map(sportColor), borderColor: cssv("--card"), borderWidth: 2, hoverOffset: 6 }] },
+    options: chartBase({ cutout: "62%", plugins: { legend: Object.assign(legendOpts(), { position: "right" }), tooltip: tooltipOpts() } }) });
+  const sc = w.filter((r) => r.durMin != null && r.distKm != null && r.distKm > 0);
+  if (sc.length) mk("training", "scatterChart", { type: "scatter", data: { datasets: [{ data: sc.map((r) => ({ x: r.durMin, y: r.distKm, r })), backgroundColor: sc.map((r) => sportColor(r.type) + "cc"), pointRadius: 5, pointHoverRadius: 8 }] },
+    options: chartBase({ plugins: { legend: { display: false }, tooltip: tooltipOpts({ label: (it) => { const r = it.raw.r; return ` ${r.name} · ${shortDate(r.date)}: ${fmt(r.durMin, 0)} min, ${fmt(r.distKm)} km`; } }) },
+      scales: axes({ x: { title: { display: true, text: "minutes", color: cssv("--ink-3") }, grid: { color: cssv("--line") } }, y: { title: { display: true, text: "km", color: cssv("--ink-3") } } }) }) });
+  else blank("scatterChart", "No distance data", "None of these sessions recorded a GPS distance.");
+  // sport filter + table
+  const sf = $("sportFilter"); sf.innerHTML = ["all"].concat(types).map((t) => `<button type="button" class="chip" data-s="${esc(t)}" aria-pressed="${state.sport === t}">${t !== "all" ? `<span class="dot" style="background:${sportColor(t)}"></span>` : ""}${esc(t === "all" ? "All" : t)}</button>`).join("");
+  if (state.sport !== "all" && !types.includes(state.sport)) { state.sport = "all"; sf.querySelector('[data-s="all"]').setAttribute("aria-pressed", "true"); }
+  sf.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => { state.sport = b.dataset.s; sf.querySelectorAll(".chip").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.s === state.sport))); renderWorkoutTable(); }));
+  renderWorkoutTable();
+}
+function renderWorkoutTable() {
+  let w = [...workWin()].reverse(); if (state.sport !== "all") w = w.filter((r) => r.type === state.sport);
+  const total = w.length; const shown = state.showAllWorkouts ? w : w.slice(0, 20);
+  const rows = shown.map((r) => `<tr><td class="n">${esc(r.date)}</td><td>${esc(r.name)}</td><td><span class="tag" style="background:${sportColor(r.type)}22;color:${sportColor(r.type)}">${esc(r.type)}</span></td><td class="n">${esc(fmt(r.durMin, 0))}</td><td class="n">${r.distKm ? esc(fmt(r.distKm)) : "—"}</td><td class="n">${esc(fmt(r.avgHr, 0))}</td><td class="n">${esc(fmt(r.load, 0))}</td></tr>`).join("");
+  $("workoutTableWrap").innerHTML = total ? `<table><thead><tr><th class="n">Date</th><th>Activity</th><th>Type</th><th class="n">Min</th><th class="n">Km</th><th class="n">Avg HR</th><th class="n">Load</th></tr></thead><tbody>${rows}</tbody></table>${total > 20 ? `<div style="margin-top:12px"><button class="btn ghost" id="moreW" type="button">${state.showAllWorkouts ? "Show fewer" : "Show all " + total}</button></div>` : ""}` : emptyBlock("No workouts for this sport", "Try another filter.");
+  const mb = $("moreW"); if (mb) mb.addEventListener("click", () => { state.showAllWorkouts = !state.showAllWorkouts; renderWorkoutTable(); });
+}
+
+
+/* ─── STRENGTH ───────────────────────────────── */
+const st = { rows: null, err: false, p: null, sets: {}, prog: {}, open: new Set(), ex: null, shown: 8 };
+let stChart = null;
+const CAR = '<svg class="car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+const exName = (k) => { const t = String(k || "unknown").replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+function loadStrength() {
+  if (!st.p) st.p = getJson("/api/v1/strength/sessions?days=3650").then((r) => { st.rows = (Array.isArray(r) ? r : (r.data || [])).map((x) => Object.assign({}, x, { date: dateStr(x.date) })).sort((a, b) => b.date.localeCompare(a.date)); st.err = false; })
+    .catch(() => { st.err = true; st.rows = []; });
+  return st.p;
+}
+function strengthRefresh() { if (current === "training") renderStrength(); if (current === "plan") renderPlanLast(); }
+function exerciseList() {
+  const c = {}; (st.rows || []).forEach((s) => (s.exercises || []).forEach((e) => { c[e.exercise] = (c[e.exercise] || 0) + 1; }));
+  return Object.entries(c).sort((a, b) => (a[0] === "unknown") - (b[0] === "unknown") || b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+function strengthEmpty(title, text) { return emptyBlock(title, text, "dumbbell"); }
+function dropStChart() { if (stChart) { try { stChart.destroy(); } catch (e) {} if (charts.training) charts.training = charts.training.filter((c) => c !== stChart); stChart = null; } }
+function renderStrength() {
+  const box = $("strengthWrap"); if (!box) return;
+  dropStChart();
+  const head = (sub) => `<div class="head"><h2>Strength</h2><span class="muted">${sub}</span></div>`;
+  if (!state.apiOk) { box.innerHTML = `<div class="card">${head("Sessions, sets and heart rate")}${strengthEmpty("Strength detail unavailable", "The health API is offline, so exercises and sets can't be loaded. Retry once it is back.")}</div>`; return; }
+  if (st.rows === null) { box.innerHTML = `<div class="card">${head("Loading…")}<div class="skm"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></div>`; loadStrength().then(strengthRefresh); return; }
+  if (st.err) { box.innerHTML = `<div class="card">${head("Sessions, sets and heart rate")}${strengthEmpty("Couldn't load strength data", "The strength endpoints didn't respond. Retry in a moment.")}<div style="text-align:center;margin-top:12px"><button class="btn ghost" id="stRetry" type="button">Retry</button></div></div>`; $("stRetry").addEventListener("click", () => { st.p = null; st.rows = null; renderStrength(); }); return; }
+  if (!st.rows.length) { box.innerHTML = `<div class="card">${head("Sessions, sets and heart rate")}${strengthEmpty("No strength sessions yet", "Once a strength workout with logged sets syncs from Garmin, its exercises, sets and heart rate show up here.")}</div>`; return; }
+  const c = cutoff(); const all = st.rows.filter((s) => s.date >= c);
+  const shown = all.slice(0, st.shown);
+  const sess = shown.map((s) => {
+    const ex = (s.exercises || []).slice().sort((a, b) => (b.volume_kg || 0) - (a.volume_kg || 0) || b.sets - a.sets);
+    const chips = ex.slice(0, 4).map((e) => `<span class="xchip">${esc(exName(e.exercise))}</span>`).join("") + (ex.length > 4 ? `<span class="xchip">+${ex.length - 4}</span>` : "");
+    const open = st.open.has(s.activity_id);
+    return `<div class="ss" data-id="${s.activity_id}"><button type="button" class="ss-h" aria-expanded="${open}"><span class="ss-d">${esc(longDate(s.date))}</span><span class="ss-m">${esc(fmt(s.duration_min, 0))}<small>min</small></span><span class="ss-m">${esc(fmt(s.total_sets, 0))}<small>sets</small></span><span class="ss-m">${s.total_volume_kg ? esc(Math.round(s.total_volume_kg).toLocaleString("en-US")) : "—"}<small>kg volume</small></span><span class="ss-m">${esc(fmt(s.avg_hr || s.session_avg_hr, 0))}<small>avg bpm</small></span><span class="ss-c">${chips}</span>${CAR}</button><div class="ss-b" ${open ? "" : "hidden"}></div></div>`;
+  }).join("");
+  const list = all.length ? `<div>${sess}</div>${all.length > st.shown ? `<div style="margin-top:12px"><button class="btn ghost" id="stMore" type="button">Show more (${all.length - st.shown} older)</button></div>` : ""}` : strengthEmpty("No strength sessions in this window", "Pick a longer window.");
+  const exs = exerciseList(); if (!st.ex || !exs.some((e) => e[0] === st.ex)) st.ex = exs.length ? exs[0][0] : null;
+  box.innerHTML = `<div class="card">${head(`${all.length} session${all.length === 1 ? "" : "s"} · tap one for its sets`)}${list}</div>
+  <div class="card"><div class="head"><h2>Exercise progress</h2><select class="sel" id="exPick" aria-label="Exercise">${exs.map((e) => `<option value="${esc(e[0])}" ${e[0] === st.ex ? "selected" : ""}>${esc(exName(e[0]))} (${e[1]})</option>`).join("")}</select></div><div id="exProg"></div></div>`;
+  box.querySelectorAll(".ss").forEach((el) => { el.querySelector(".ss-h").addEventListener("click", () => toggleSession(el)); if (st.open.has(Number(el.dataset.id))) fillSession(el); });
+  const mb = $("stMore"); if (mb) mb.addEventListener("click", () => { st.shown += 20; renderStrength(); });
+  $("exPick").addEventListener("change", (e) => { st.ex = e.target.value; renderProgress(); });
+  renderProgress();
+}
+function toggleSession(el) {
+  const id = Number(el.dataset.id), btn = el.querySelector(".ss-h"), body = el.querySelector(".ss-b");
+  if (st.open.has(id)) { st.open.delete(id); btn.setAttribute("aria-expanded", "false"); body.hidden = true; return; }
+  st.open.add(id); btn.setAttribute("aria-expanded", "true"); body.hidden = false; fillSession(el);
+}
+async function fillSession(el) {
+  const id = Number(el.dataset.id), body = el.querySelector(".ss-b");
+  if (!st.sets[id]) {
+    body.innerHTML = `<div class="skm"><div class="skeleton"></div><div class="skeleton"></div></div>`;
+    try { const r = await getJson("/api/v1/strength/sets?activity_id=" + id); st.sets[id] = Array.isArray(r) ? r : (r.data || []); }
+    catch (e) { body.innerHTML = strengthEmpty("Couldn't load sets", "This session's sets didn't load. Collapse and reopen to try again."); return; }
+  }
+  body.innerHTML = setsHtml(st.sets[id]);
+}
+function setsHtml(sets) {
+  const act = sets.filter((s) => s.set_type === "active"); if (!act.length) return strengthEmpty("No sets recorded", "This session has no logged working sets.");
+  const hrs = sets.map((s) => s.hr_avg).filter((v) => v != null); const lo = hrs.length ? Math.min(...hrs) - 5 : 0, hi = hrs.length ? Math.max(...hrs, lo + 1) : 1;
+  const groups = new Map();
+  sets.forEach((s, i) => { if (s.set_type !== "active") return; const k = s.exercise || "unknown"; if (!groups.has(k)) groups.set(k, []); const nx = sets[i + 1]; groups.get(k).push({ s, rest: nx && nx.set_type === "rest" ? nx : null }); });
+  return Array.from(groups.entries()).map(([k, rows]) => {
+    const vol = rows.reduce((a, r) => a + (r.s.volume_kg || 0), 0);
+    const trs = rows.map((r, i) => { const s = r.s, w = num(s.weight_kg);
+      const load = s.reps == null ? "—" : (w ? `${s.reps} × ${fmt(w)} kg` : `${s.reps} reps`);
+      const hb = s.hr_avg == null ? "" : `<span class="hrb" title="Avg ${fmt(s.hr_avg, 0)} bpm"><i style="width:${Math.max(6, Math.min(100, ((s.hr_avg - lo) / (hi - lo)) * 100)).toFixed(0)}%"></i></span>`;
+      const rest = r.rest ? `${fmt(r.rest.duration_sec, 0)}s${r.rest.hr_recovery != null ? ` <span class="rec">−${fmt(r.rest.hr_recovery, 0)} bpm</span>` : ""}` : "—";
+      return `<tr><td class="n">${i + 1}</td><td class="n">${esc(load)}</td><td class="n">${esc(fmt(s.duration_sec, 0))}s</td><td class="n">${hb}${esc(fmt(s.hr_avg, 0))}</td><td class="n">${esc(fmt(s.hr_max, 0))}</td><td class="n">${rest}</td></tr>`; }).join("");
+    return `<div class="exg"><h4>${esc(exName(k))}<span>${rows.length} set${rows.length === 1 ? "" : "s"}${vol ? " · " + Math.round(vol).toLocaleString("en-US") + " kg volume" : ""}</span></h4><div class="scroll"><table><thead><tr><th class="n">Set</th><th class="n">Reps × weight</th><th class="n">Time</th><th class="n">Avg HR</th><th class="n">Max HR</th><th class="n">Rest · HR recovery</th></tr></thead><tbody>${trs}</tbody></table></div></div>`;
+  }).join("");
+}
+function getProgress(ex) {
+  if (!st.prog[ex]) st.prog[ex] = getJson("/api/v1/strength/progress?days=3650&exercise=" + encodeURIComponent(ex)).then((r) => (Array.isArray(r) ? r : (r.data || [])).map((x) => Object.assign({}, x, { date: dateStr(x.date) })).sort((a, b) => a.date.localeCompare(b.date))).catch(() => { delete st.prog[ex]; return null; });
+  return st.prog[ex];
+}
+const isBW = (rows) => !rows.some((r) => r.top_weight_kg > 0);
+async function renderProgress() {
+  const el = $("exProg"); if (!el || !st.ex) return; const ex = st.ex;
+  dropStChart();
+  el.innerHTML = `<div class="skeleton" style="height:260px"></div>`;
+  const rows = await getProgress(ex); if (st.ex !== ex || $("exProg") !== el) return;
+  if (!rows) { el.innerHTML = strengthEmpty("Couldn't load progress", "Pick the exercise again to retry."); return; }
+  if (!rows.length) { el.innerHTML = strengthEmpty("No history for this exercise", "Nothing recorded yet."); return; }
+  const bw = isBW(rows), labels = rows.map((r) => r.date);
+  const best = bw ? Math.max(...rows.map((r) => r.top_set_reps || 0)) : Math.max(...rows.map((r) => r.top_weight_kg || 0)), e1 = Math.max(0, ...rows.map((r) => r.best_est_1rm_kg || 0));
+  const kp = bw ? [["Sessions", rows.length, ""], ["Best set", best, "reps"], ["Total reps", rows.reduce((a, r) => a + (r.reps || 0), 0), ""]] : [["Sessions", rows.length, ""], ["Heaviest set", fmt(best), "kg"], ["Best est. 1RM", e1 ? fmt(e1) : "—", e1 ? "kg" : ""]];
+  el.innerHTML = `<div class="kpis sm" style="margin-bottom:14px">${kp.map((k) => `<div class="kpi"><div class="lbl">${k[0]}</div><div class="big num">${esc(k[1])}<small>${k[2]}</small></div></div>`).join("")}</div>${rows.length < 2 ? `<p class="muted">Only one session so far. A trend appears after the next one.</p>` : ""}<div class="ch"><canvas id="exChart"></canvas></div>${bw ? `<p class="muted" style="margin:10px 0 0">Bodyweight exercise: showing reps instead of weight.</p>` : ""}`;
+  const tick = { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 };
+  const ds = bw
+    ? [{ type: "line", label: "Top set (reps)", data: rows.map((r) => r.top_set_reps), borderColor: cssv("--accent-2"), backgroundColor: cssv("--accent-2"), borderWidth: 2.5, pointRadius: 3, tension: .25, yAxisID: "y", order: 1 },
+       { type: "bar", label: "Total reps", data: rows.map((r) => r.reps), backgroundColor: cssv("--s6") + "55", borderRadius: 4, yAxisID: "y1", order: 2 }]
+    : [{ type: "line", label: "Top-set weight (kg)", data: rows.map((r) => r.top_weight_kg), borderColor: cssv("--accent-2"), backgroundColor: cssv("--accent-2"), borderWidth: 2.5, pointRadius: 3, tension: .25, yAxisID: "y", order: 1 },
+       { type: "line", label: "Est. 1RM (kg)", data: rows.map((r) => r.best_est_1rm_kg), borderColor: cssv("--s1"), backgroundColor: cssv("--s1"), borderWidth: 2, borderDash: [6, 3], pointRadius: 2, tension: .25, spanGaps: true, yAxisID: "y", order: 1 },
+       { type: "bar", label: "Volume (kg)", data: rows.map((r) => r.volume_kg), backgroundColor: cssv("--s6") + "55", borderRadius: 4, yAxisID: "y1", order: 2 }];
+  const ax = axes({ x: { ticks: tick }, y: { beginAtZero: true, title: { display: true, text: bw ? "reps" : "kg", color: cssv("--ink-3") } } });
+  ax.y1 = { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { color: cssv("--ink-3"), font: { size: 11 } }, border: { display: false }, title: { display: true, text: bw ? "total reps" : "volume kg", color: cssv("--ink-3") } };
+  stChart = mk("training", "exChart", { type: "bar", data: { labels, datasets: ds }, options: chartBase({ interaction: { mode: "index", intersect: false }, plugins: { legend: legendOpts(), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label), label: (it) => ` ${it.dataset.label}: ${fmt(it.raw)}` }) }, scales: ax }) });
+}
+async function renderPlanLast() {
+  const el = $("planLast"); if (!el) return;
+  if (!state.apiOk) { el.innerHTML = strengthEmpty("Strength history unavailable", "The health API is offline. Retry once it is back."); return; }
+  if (st.rows === null) { el.innerHTML = `<div class="skm"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>`; loadStrength().then(strengthRefresh); return; }
+  if (st.err || !st.rows.length) { el.innerHTML = strengthEmpty(st.err ? "Couldn't load strength data" : "No strength history yet", st.err ? "The strength endpoints didn't respond." : "Exercises appear here after a strength session syncs from Garmin."); return; }
+  const exs = exerciseList().map((e) => e[0]);
+  el.innerHTML = `<div class="skm"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>`;
+  const progs = await Promise.all(exs.map(getProgress)); if ($("planLast") !== el || current !== "plan") return;
+  const tr = exs.map((k, i) => { const r = progs[i]; if (!r || !r.length) return ""; const l = r[r.length - 1], bw = isBW(r), e1 = Math.max(0, ...r.map((x) => x.best_est_1rm_kg || 0));
+    return `<tr><td>${esc(exName(k))}</td><td class="n">${esc(shortDate(l.date))}</td><td class="n">${!(l.top_weight_kg > 0) ? esc("Bodyweight × " + (l.top_set_reps || "—")) : esc(fmt(l.top_weight_kg) + " kg × " + (l.top_set_reps || "—"))}</td><td class="n">${esc(l.sets)}</td><td class="n">${e1 ? esc(fmt(e1) + " kg") : "—"}</td><td class="n">${r.length}</td></tr>`; }).join("");
+  el.innerHTML = `<table><thead><tr><th>Exercise</th><th class="n">Last done</th><th class="n">Last top set</th><th class="n">Sets</th><th class="n">Best est. 1RM</th><th class="n">Sessions</th></tr></thead><tbody>${tr}</tbody></table>`;
+}
+
+/* ─── PATTERNS ───────────────────────────────── */
+function formulas() {
+  const set = (id, tex, plain) => { const el = $(id); if (!el) return; try { if (typeof katex === "undefined") throw 0; katex.render(tex, el, { displayMode: true, throwOnError: false }); } catch (e) { el.textContent = plain; } };
+  set("pearsonFormula", "r = \\frac{\\sum(x_i - \\bar{x})(y_i - \\bar{y})}{\\sqrt{\\sum(x_i - \\bar{x})^2 \\cdot \\sum(y_i - \\bar{y})^2}}", "r = Σ(x−x̄)(y−ȳ) / √(Σ(x−x̄)² · Σ(y−ȳ)²)");
+  set("arFormula", "X_t = \\varphi \\cdot X_{t-1} + \\varepsilon_t", "X(t) = φ · X(t−1) + ε(t)");
+  set("markovFormula", "P(S_{t+1}=j \\mid S_t=i) = \\frac{n_{ij}}{\\sum_k n_{ik}}", "P(S(t+1)=j | S(t)=i) = n(ij) / Σ n(ik)");
+}
+const finding = (html, warn) => `<div class="finding ${warn ? "warn" : ""}">${html}</div>`;
+function heatBg(v, diag) { if (diag) return "background:var(--sunk);color:var(--ink-3)"; if (v == null) return "background:var(--sunk);color:var(--ink-3)"; const a = (0.1 + Math.abs(v) * 0.55).toFixed(2); return v >= 0 ? `background:rgba(0,169,139,${a})` : `background:rgba(214,51,74,${a})`; }
+function renderPatterns() {
+  destroyView("patterns"); formulas(); renderCross();
+  const h = histWin();
+  const guard = (id, fn) => { try { fn(); } catch (e) { console.warn("render " + id, e); $(id).innerHTML = emptyBlock("Couldn't render this analysis", "Not enough clean data in this window."); } };
+  const need = h.length >= 5;
+  ["pearsonCard", "arCard", "markovCard", "distributionCard", "effectsCard"].forEach((id) => { $(id).style.display = need ? "" : "none"; });
+  const msg = $("patternsEmpty") || (() => { const d = document.createElement("div"); d.id = "patternsEmpty"; $("crossCard").parentElement.appendChild(d); return d; })();
+  msg.innerHTML = need ? "" : emptyBlock("Not enough days for the deep dive", "The statistical analyses need at least five days of data in the selected window.");
+  if (!need) return;
+  guard("pearsonHeatmap", () => pearsonView(h)); guard("arCoefficients", () => arView(h)); guard("markovMatrix", () => markovView(h)); guard("distributionTable", () => distView(h)); guard("effectsContent", () => effectsView(h));
+}
+function renderCross() {
+  const box = $("crossBody"); const c = state.cross;
+  const eff = c && Array.isArray(c.pearson_effects) ? c.pearson_effects : [];
+  if (!eff.length) { box.innerHTML = emptyBlock(c ? "No cross-effects yet" : "Cross-effects unavailable", c ? "The engine needs more paired days of training and recovery data." : "The correlation endpoint did not respond.", "chart"); return; }
+  const sports = [...new Set(eff.map((e) => e.sport))]; const outs = [...new Set(eff.map((e) => e.outcome))];
+  const get = (s, o) => eff.find((e) => e.sport === s && e.outcome === o);
+  const head = outs.map((o) => `<th class="n">${esc(OUTCOME_LABEL[o] || o)}</th>`).join("");
+  const body = sports.map((s) => `<tr><th>${esc(prettySport(s))}</th>${outs.map((o) => { const e = get(s, o); return e ? `<td style="${heatBg(e.r)}" title="n = ${esc(e.n)} · ${esc(e.interpretation)}">${e.r > 0 ? "+" : ""}${Number(e.r).toFixed(2)}</td>` : `<td style="${heatBg(null)}">—</td>`; }).join("")}</tr>`).join("");
+  const lines = String(c.summary || "").split(";").map((s) => s.trim()).filter(Boolean).slice(0, 5);
+  box.innerHTML = `<div class="scroll"><table class="heat"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <p class="muted" style="margin:10px 0 0">Green = the next-day metric is higher after that sport; red = lower. Hover a cell for the sample size. Small samples (n &lt; 15) are noisy.</p>
+    ${lines.length ? `<hr class="sep"><h4>Strongest links</h4>${lines.map((l) => finding(esc(l))).join("")}` : ""}`;
+}
+function pearsonView(h) {
+  const ms = availMetrics().filter((m) => h.some((r) => r[m.key] != null)); const mat = ms.map((a) => ms.map((b) => a.key === b.key ? 1 : pearson(h.map((r) => r[a.key]), h.map((r) => r[b.key]))));
+  if (ms.length < 2) { $("pearsonHeatmap").innerHTML = emptyBlock("Not enough metrics", "At least two metrics are needed."); return; }
+  $("pearsonHeatmap").innerHTML = `<table class="heat"><thead><tr><th></th>${ms.map((m) => `<th class="n">${esc(m.label)}</th>`).join("")}</tr></thead><tbody>${ms.map((m, i) => `<tr><th>${esc(m.label)}</th>${ms.map((_, j) => `<td style="${heatBg(mat[i][j], i === j)}">${mat[i][j] == null ? "—" : mat[i][j].toFixed(2)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const notable = []; for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) if (mat[i][j] != null) notable.push({ a: ms[i], b: ms[j], r: mat[i][j] });
+  notable.sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
+  $("pearsonFindings").innerHTML = notable.length ? `<hr class="sep">` + notable.slice(0, 3).map((n) => finding(`<strong>${esc(n.a.label)}</strong> and <strong>${esc(n.b.label)}</strong> ${n.r >= 0 ? "move together" : "move in opposite directions"} (${Math.abs(n.r) >= .7 ? "strong" : Math.abs(n.r) >= .4 ? "moderate" : "weak"}, r = ${n.r.toFixed(2)}).`)).join("") : "";
+  if (notable.length) {
+    const t = notable[0]; const labels = h.map((r) => r.date);
+    mk("patterns", "pearsonTimeSeriesChart", { type: "line", data: { labels, datasets: [
+      { label: t.a.label, data: h.map((r) => r[t.a.key]), borderColor: t.a.color, backgroundColor: t.a.color + "22", borderWidth: 2, pointRadius: h.length > 120 ? 0 : 3, tension: .3, spanGaps: true, yAxisID: "y" },
+      { label: t.b.label, data: h.map((r) => r[t.b.key]), borderColor: t.b.color, backgroundColor: t.b.color + "22", borderWidth: 2, pointRadius: h.length > 120 ? 0 : 3, tension: .3, spanGaps: true, yAxisID: "y1" }] },
+      options: chartBase({ interaction: { mode: "index", intersect: false }, plugins: { legend: legendOpts(), title: titleOpts(`${t.a.label} vs ${t.b.label}: r = ${t.r.toFixed(2)}`), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) },
+        scales: Object.assign(axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }), { y1: { position: "right", grid: { drawOnChartArea: false }, ticks: { color: cssv("--ink-3"), font: { size: 11 } }, border: { display: false } } }) }) });
+    const n = h.filter((r) => r[t.a.key] != null && r[t.b.key] != null).length; const cv = [`Based on <strong>${n} paired days</strong>.`];
+    if (n < 30) cv.push("Small sample: correlations with N &lt; 30 can be unstable.");
+    if (Math.abs(t.r) >= .7) cv.push("A strong signal, but correlation is not causation."); else if (Math.abs(t.r) < .3) cv.push("Weak correlation: this may be noise.");
+    $("pearsonCaveats").innerHTML = finding(`<strong>Data quality.</strong> ${cv.join(" ")}`, true);
+  }
+}
+function arView(h) {
+  const res = []; availMetrics().forEach((m) => { const v = h.map((r) => r[m.key]); const a = [], b = []; for (let i = 0; i < v.length - 1; i++) if (v[i] != null && v[i + 1] != null) { a.push(v[i]); b.push(v[i + 1]); } const r = pearson(a, b); if (r !== null) res.push({ ...m, ar1: r, today: a, tomorrow: b }); });
+  res.sort((a, b) => Math.abs(b.ar1) - Math.abs(a.ar1));
+  if (!res.length) { $("arCoefficients").innerHTML = emptyBlock("Not enough consecutive days", "Persistence needs runs of consecutive daily readings."); return; }
+  $("arCoefficients").innerHTML = res.map((r) => { const a = Math.abs(r.ar1); return `<div class="ar"><div class="k">${esc(r.label)}</div><div class="v" style="color:${a >= .7 ? "var(--accent)" : a >= .4 ? "var(--warn)" : "var(--ink-3)"}">${r.ar1.toFixed(2)}</div><div class="i">${a >= .7 ? "High persistence" : a >= .4 ? "Moderate" : "Low persistence"}</div></div>`; }).join("");
+  mk("patterns", "arScatterChart", { type: "scatter", data: { datasets: res.slice(0, 2).map((m) => ({ label: `${m.label} (φ = ${m.ar1.toFixed(2)})`, data: m.today.map((t, i) => ({ x: t, y: m.tomorrow[i] })), backgroundColor: m.color + "66", borderColor: m.color, pointRadius: 4, pointHoverRadius: 6 })) },
+    options: chartBase({ plugins: { legend: legendOpts(), title: titleOpts("Today vs tomorrow"), tooltip: tooltipOpts({ label: (c) => `Today ${fmt(c.raw.x)} → tomorrow ${fmt(c.raw.y)}` }) }, scales: axes({ x: { title: { display: true, text: "today", color: cssv("--ink-3") }, grid: { color: cssv("--line") } }, y: { title: { display: true, text: "tomorrow", color: cssv("--ink-3") } } }) }) });
+  const most = res[0], least = res[res.length - 1]; const labels = h.map((r) => r.date).slice(1); const dl = (m) => h.slice(0, -1).map((r, i) => (r[m.key] != null && h[i + 1][m.key] != null) ? Math.abs(h[i + 1][m.key] - r[m.key]) : null);
+  mk("patterns", "arDeltaChart", { type: "bar", data: { labels, datasets: [{ label: `${most.label}: daily |Δ|`, data: dl(most), backgroundColor: most.color + "99" }].concat(most.key !== least.key ? [{ label: `${least.label}: daily |Δ|`, data: dl(least), backgroundColor: least.color + "99" }] : []) },
+    options: chartBase({ plugins: { legend: legendOpts(), title: titleOpts("Absolute day-over-day change (most vs least persistent)"), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }) });
+  $("arFindings").innerHTML = `<hr class="sep">` + finding(`<strong>${esc(most.label)}</strong> is the most persistent (φ = ${most.ar1.toFixed(2)}) and changes slowly. <strong>${esc(least.label)}</strong> is the least (φ = ${least.ar1.toFixed(2)}) and can shift overnight.`);
+  const cv = [`Based on <strong>${most.today.length} consecutive-day pairs</strong>.`]; if (res.some((r) => r.ar1 < 0)) cv.push("A negative AR(1) means the metric tends to reverse day to day, which can be over-correction or sensor noise.");
+  $("arCaveats").innerHTML = finding(`<strong>Data quality.</strong> ${cv.join(" ")}`, true);
+}
+function markovView(h) {
+  const v = h.filter((r) => r.battery != null); if (v.length < 5) { $("markovMatrix").innerHTML = emptyBlock("Not enough body battery data", "Needs at least five days with a body battery reading."); $("markovTimeline").parentElement.style.display = "none"; return; }
+  $("markovTimeline").parentElement.style.display = "";
+  const states = ["Low", "Moderate", "Good", "High"], cols = ["#d6334a", "#e0a100", "#2a9d8f", "#0fa77a"]; const cls = (x) => x < 30 ? 0 : x < 55 ? 1 : x < 75 ? 2 : 3;
+  const tl = v.map((r) => ({ date: r.date, s: cls(r.battery), v: r.battery })); const cnt = states.map(() => states.map(() => 0)); for (let i = 0; i < tl.length - 1; i++) cnt[tl[i].s][tl[i + 1].s]++;
+  const probs = cnt.map((row) => { const t = row.reduce((a, b) => a + b, 0); return t ? row.map((x) => x / t) : row.map(() => 0); });
+  mk("patterns", "markovTimeline", { type: "bar", data: { labels: tl.map((d) => d.date), datasets: [{ data: tl.map(() => 1), backgroundColor: tl.map((d) => cols[d.s]), borderWidth: 0, barPercentage: 1, categoryPercentage: 1 }] },
+    options: chartBase({ plugins: { legend: { display: false }, title: titleOpts("Body battery state by day"), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label), label: (it) => { const d = tl[it.dataIndex]; return ` ${states[d.s]} (${d.v})`; } }) }, scales: { x: { display: false }, y: { display: false } } }) });
+  $("markovMatrix").innerHTML = `<table class="heat"><thead><tr><th>From \\ to</th>${states.map((s) => `<th class="n">${s}</th>`).join("")}</tr></thead><tbody>${states.map((s, i) => { const tot = cnt[i].reduce((a, b) => a + b, 0); return `<tr><th>${s}</th>${probs[i].map((p, j) => `<td style="background:rgba(0,169,139,${(0.08 + p * 0.6).toFixed(2)})" title="${cnt[i][j]} of ${tot}">${tot ? Math.round(p * 100) + "%" : "—"}</td>`).join("")}</tr>`; }).join("")}</tbody></table>`;
+  const top = states.map((s, i) => ({ s, p: probs[i][i] })).filter((d) => d.p > .4).sort((a, b) => b.p - a.p).slice(0, 2);
+  $("markovFindings").innerHTML = top.length ? `<hr class="sep">` + finding(`Most stable states: ${top.map((d) => `<strong>${d.s}</strong> (${Math.round(d.p * 100)}% stays)`).join(" and ")}.`) : "";
+}
+function distView(h) {
+  const ds = availMetrics().map((m) => { const v = h.map((r) => r[m.key]).filter((x) => x != null); if (!v.length) return null; const a = avg(v), s = sd(v); return { ...m, min: Math.min(...v), max: Math.max(...v), med: median(v), avg: a, sd: s, cv: (a && s) ? s / Math.abs(a) * 100 : null, q1: pct(v, 25), q3: pct(v, 75), n: v.length }; }).filter(Boolean);
+  if (!ds.length) { $("distributionTable").innerHTML = emptyBlock("No data", "Nothing to summarize in this window."); return; }
+  mk("patterns", "distributionChart", { type: "bar", data: { labels: ds.map((d) => d.label), datasets: [{ label: "Range (min–max)", data: ds.map((d) => [d.min, d.max]), backgroundColor: cssv("--sunk"), borderColor: cssv("--line"), borderWidth: 1, barPercentage: .5 }, { label: "IQR (Q1–Q3)", data: ds.map((d) => [d.q1, d.q3]), backgroundColor: ds.map((d) => d.color + "99"), borderColor: ds.map((d) => d.color), borderWidth: 1.5, barPercentage: .5 }] },
+    options: chartBase({ indexAxis: "y", plugins: { legend: legendOpts(), tooltip: tooltipOpts({ label: (c) => { const d = ds[c.dataIndex]; return c.datasetIndex === 0 ? ` Range ${fmt(d.min)} – ${fmt(d.max)}` : ` IQR ${fmt(d.q1)} – ${fmt(d.q3)} (median ${fmt(d.med)})`; } }) }, scales: axes({ x: { grid: { color: cssv("--line") } }, y: { grid: { display: false } } }) }) });
+  const labels = h.map((r) => r.date); const vol = [...ds].filter((d) => d.cv != null).sort((a, b) => b.cv - a.cv);
+  mk("patterns", "distributionSparklines", { type: "line", data: { labels, datasets: vol.slice(0, 4).map((d) => ({ label: d.label, data: h.map((r) => r[d.key]), borderColor: d.color, borderWidth: 1.6, pointRadius: h.length > 120 ? 0 : 2, tension: .3, spanGaps: true })) },
+    options: chartBase({ interaction: { mode: "index", intersect: false }, plugins: { legend: legendOpts(), title: titleOpts("Daily values over time"), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }), plugins: eventPlugin(labels) });
+  $("distributionTable").innerHTML = `<table><thead><tr><th>Metric</th><th class="n">Min</th><th class="n">Q1</th><th class="n">Median</th><th class="n">Q3</th><th class="n">Max</th><th class="n">Mean</th><th class="n">SD</th><th class="n">CV</th><th class="n">N</th></tr></thead><tbody>${ds.map((d) => `<tr><td><span class="dot" style="background:${d.color};margin-inline-end:8px"></span>${esc(d.label)}</td><td class="n">${fmt(d.min)}</td><td class="n">${fmt(d.q1)}</td><td class="n"><strong>${fmt(d.med)}</strong></td><td class="n">${fmt(d.q3)}</td><td class="n">${fmt(d.max)}</td><td class="n">${fmt(d.avg)}</td><td class="n">${d.sd ? d.sd.toFixed(1) : "—"}</td><td class="n" style="font-weight:700;color:${d.cv && d.cv > 30 ? "var(--warn)" : "var(--accent)"}">${d.cv ? d.cv.toFixed(1) + "%" : "—"}</td><td class="n">${d.n}</td></tr>`).join("")}</tbody></table>`;
+  if (vol.length > 1) $("distributionFindings").innerHTML = `<hr class="sep">` + finding(`<strong>${esc(vol[0].label)}</strong> is the most volatile (CV = ${vol[0].cv.toFixed(1)}%), <strong>${esc(vol[vol.length - 1].label)}</strong> the most stable (CV = ${vol[vol.length - 1].cv.toFixed(1)}%).`);
+  const minN = Math.min(...ds.map((d) => d.n)); const cv = [`Each metric has <strong>${minN}&ndash;${Math.max(...ds.map((d) => d.n))} valid days</strong>.`]; if (minN < 20) cv.push("Some metrics have few data points, so quartiles may be unreliable.");
+  $("distributionCaveats").innerHTML = finding(`<strong>When to trust it.</strong> ${cv.join(" ")}`, true);
+}
+function effectsView(h) {
+  const wd = new Set(workWin().map((r) => r.date)); const eff = [];
+  availMetrics().forEach((m) => { const aw = [], ar = []; for (let i = 0; i < h.length - 1; i++) { const nv = h[i + 1][m.key]; if (nv == null) continue; (wd.has(h[i].date) ? aw : ar).push(nv); } if (aw.length >= 3 && ar.length >= 3) eff.push({ ...m, aw: avg(aw), ar: avg(ar), diff: avg(aw) - avg(ar), nw: aw.length, nr: ar.length }); });
+  if (!eff.length) { $("effectsContent").innerHTML = emptyBlock("Not enough paired days", "Needs at least three workout days and three rest days with a next-day reading."); ["effectsChart", "effectsTimelineChart"].forEach((id) => { $(id).parentElement.style.display = "none"; }); return; }
+  ["effectsChart", "effectsTimelineChart"].forEach((id) => { $(id).parentElement.style.display = ""; });
+  mk("patterns", "effectsChart", { type: "bar", data: { labels: eff.map((e) => e.label), datasets: [{ label: "After workout", data: eff.map((e) => e.aw), backgroundColor: "#0fa77acc", borderRadius: 4 }, { label: "After rest", data: eff.map((e) => e.ar), backgroundColor: cssv("--ink-3") + "66", borderRadius: 4 }] }, options: chartBase({ plugins: { legend: legendOpts(), tooltip: tooltipOpts() }, scales: axes() }) });
+  const tm = [...eff].sort((a, b) => Math.abs(b.diff) / (b.aw || 1) - Math.abs(a.diff) / (a.aw || 1))[0]; const labels = h.map((r) => r.date).slice(1); const vals = [], bg = [];
+  for (let i = 0; i < h.length - 1; i++) { vals.push(h[i + 1][tm.key]); bg.push(wd.has(h[i].date) ? "#0fa77acc" : cssv("--ink-3") + "55"); }
+  mk("patterns", "effectsTimelineChart", { type: "bar", data: { labels, datasets: [{ label: "Next-day " + tm.label, data: vals, backgroundColor: bg, borderRadius: 2 }] }, options: chartBase({ plugins: { legend: { display: false }, title: titleOpts(`Next-day ${tm.label}: green = after a workout, gray = after rest`), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }) });
+  $("effectsContent").innerHTML = `<table><thead><tr><th>Metric</th><th class="n">After workout</th><th class="n">After rest</th><th class="n">Diff</th><th class="n">N (w / r)</th></tr></thead><tbody>${eff.map((e) => { const good = (e.higherBetter && e.diff > 0) || (!e.higherBetter && e.diff < 0); return `<tr><td>${esc(e.label)}</td><td class="n">${fmt(e.aw)}</td><td class="n">${fmt(e.ar)}</td><td class="n" style="font-weight:700;color:${Math.abs(e.diff) < .05 ? "inherit" : good ? "var(--up)" : "var(--down)"}">${e.diff >= 0 ? "+" : ""}${e.diff.toFixed(1)}</td><td class="n" style="color:var(--ink-3)">${e.nw} / ${e.nr}</td></tr>`; }).join("")}</tbody></table>`;
+  const costly = eff.filter((e) => (e.higherBetter && e.diff < -1) || (!e.higherBetter && e.diff > 1)), bene = eff.filter((e) => (e.higherBetter && e.diff > 1) || (!e.higherBetter && e.diff < -1)); const parts = [];
+  if (costly.length) parts.push(`Training shows a next-day cost in <strong>${costly.map((e) => esc(e.label)).join(", ")}</strong>.`); if (bene.length) parts.push(`<strong>${bene.map((e) => esc(e.label)).join(", ")}</strong> tend${bene.length > 1 ? "" : "s"} to improve after workout days.`); if (!parts.length) parts.push("Workout and rest days show similar next-day recovery.");
+  $("effectsFindings").innerHTML = `<hr class="sep">` + finding(parts.join(" "));
+  const cv = [`Based on <strong>${eff[0].nw} workout days</strong> and <strong>${eff[0].nr} rest days</strong>.`]; if (eff[0].nw < 8 || eff[0].nr < 8) cv.push("Small sample, so single outliers move the averages."); cv.push("A simple before/after comparison: it ignores intensity, time of day and cumulative fatigue.");
+  $("effectsCaveats").innerHTML = finding(`<strong>Limitations.</strong> ${cv.join(" ")}`, true);
+}
+
+/* ─── ASK ────────────────────────────────────── */
+function md(text) {
+  const t = esc(cleanText(text)); return t.split(/\n{2,}/).map((p) => { p = p.trim(); if (/^###\s/.test(p)) { const [hd, ...rest] = p.split("\n"); return `<h4>${hd.replace(/^###\s*/, "")}</h4>` + (rest.length ? `<div>${rest.join("<br>").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</div>` : ""); } return `<div>${p.replace(/\n/g, "<br>").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</div>`; }).join("");
+}
+function addMsg(cls, html) { const n = document.createElement("div"); n.className = "msg " + cls; n.innerHTML = html; const log = $("chatLog"); log.appendChild(n); log.scrollTop = log.scrollHeight; return n; }
+function setAgent(kind) { const p = $("agentPill"); p.className = "pill " + (kind === "off" ? "warn" : kind === "on" ? "up" : "soft"); p.textContent = kind === "off" ? "Agent offline" : kind === "on" ? "Agent online" : "AI agent"; }
+async function sendChat(message) {
+  addMsg("user", esc(message)); const pend = addMsg("bot", "Analyzing (typically 30–90 seconds)…");
+  try {
+    const r = await postJson("/api/v1/chat", { message }); let res = r;
+    if (r.job_id) { res = null; for (let i = 0; i < 80; i++) { await new Promise((ok) => setTimeout(ok, 2500)); let s; try { s = await getJson("/api/v1/chat/status/" + r.job_id); } catch (e) { continue; } if (s.status === "processing" || s.status === "running") continue; res = s; break; } }
+    if (!res) { pend.textContent = "The agent is taking too long. Try again in a minute."; return; }
+    const reply = first(res, ["answer", "response", "message", "text", "output"]);
+    if (res.error || res.status === "failed" || res.status === "error") {
+      setAgent("off"); pend.className = "msg bot off";
+      pend.innerHTML = `<strong>The AI agent is offline.</strong> The server has no model configured, so it can't run the full analysis.${reply ? `<div class="fb">${esc(cleanText(reply))}</div>` : ""}`; return;
+    }
+    setAgent("on"); pend.innerHTML = reply ? md(reply) : "No response.";
+  } catch (e) { pend.className = "msg bot off"; pend.innerHTML = `<strong>Can't reach the API.</strong> ${esc(e.message)}. Check that the backend is running at <code>${esc(API_BASE || location.origin)}</code>.`; }
+  finally { $("chatLog").scrollTop = $("chatLog").scrollHeight; }
+}
+function initChat() {
+  const form = $("chatForm"), input = $("chatInput"), btn = $("sendBtn");
+  $("suggest").innerHTML = SUGGESTIONS.map((s) => `<button type="button" class="chip" aria-pressed="true">${esc(s)}</button>`).join("");
+  $("suggest").querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => { input.value = c.textContent; input.focus(); }));
+  form.addEventListener("submit", async (e) => { e.preventDefault(); const m = input.value.trim(); if (!m) return; input.value = ""; btn.disabled = true; await sendChat(m); btn.disabled = false; input.focus(); });
+  $("clearChatBtn").addEventListener("click", () => { $("chatLog").innerHTML = '<div class="msg system">Chat cleared.</div>'; });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+}
+function renderAsk() {
+  const items = state.insights; const box = $("insightsList");
+  if (!items.length) { box.innerHTML = emptyBlock("No weekly insights yet", "The weekly analysis pipeline writes its summary here when the AI agent has run.", "chart"); return; }
+  box.innerHTML = items.map((it) => { const full = cleanText(typeof it === "string" ? it : first(it, ["insight", "message", "text", "summary", "content"]) || ""); const ag = typeof it === "string" ? "agent" : first(it, ["agent", "agent_name", "source", "role"]) || "agent"; const tm = typeof it === "string" ? "" : first(it, ["timestamp", "created_at", "date", "time"]) || "";
+    const short = full.replace(/\s+/g, " ").slice(0, 180); return `<article class="insight"><div><span class="pill acc">${esc(String(ag).replace(/_/g, " "))}</span> <span class="muted">${esc(tm)}</span></div><div>${esc(short)}${full.length > 180 ? "…" : ""}</div>${full.length > 190 ? `<details><summary>Show full analysis</summary><div class="body">${esc(full)}</div></details>` : ""}</article>`; }).join("");
+}
+
+/* ─── NUTRITION ──────────────────────────────── */
+const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack", "drink", "other"];
+const STATUS_PILL = { pending: "warn", estimated: "acc", confirmed: "up", failed: "down" };
+const NI = {
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+};
+const localISO = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const shiftDate = (s, n) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const inVal = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : String(Math.round(Number(v) * 10) / 10));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const nut = { date: localISO(new Date()), day: null, dayErr: null, profile: null, summary: null, files: [], fid: 0, uploading: false, result: null, analyzing: false, astat: null, inited: false, tok: 0, ciQ: null };
+
+async function send(method, path, body) {
+  const opt = { method, headers: { Accept: "application/json" }, mode: "cors" };
+  if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const res = await fetch(API_BASE + path, opt); const txt = await res.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!res.ok) { const d = j && j.detail; throw new Error(typeof d === "string" ? d : (Array.isArray(d) && d[0] && d[0].msg) || "HTTP " + res.status); }
+  return j || {};
+}
+let toastT;
+function toast(msg, bad) { const el = $("toast"); el.textContent = msg; el.className = "toast" + (bad ? " bad" : ""); el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, bad ? 6000 : 2600); }
+function retryBlock(title, text, act) { return emptyBlock(title, text, "cloud") + `<div style="text-align:center;margin-top:10px"><button class="btn ghost" type="button" data-act="${act}">Retry</button></div>`; }
+
+/* upload */
+function renderPreviews() {
+  const box = $("nPreviews");
+  box.innerHTML = nut.files.map((f) => `<div class="pv" data-fid="${f.id}"><img src="${esc(f.url)}" alt="" onerror="this.outerHTML='<div class=&quot;ph&quot;>no preview</div>'" /><div><div class="fn">${esc(f.file.name)}</div><input class="inp" type="text" data-cap maxlength="300" value="${esc(f.caption)}" placeholder="${esc(CAP_HINTS[f.id % CAP_HINTS.length])}" aria-label="Caption for ${esc(f.file.name)}" /></div><button class="iconbtn" type="button" data-rm="${f.id}" aria-label="Remove ${esc(f.file.name)}">${NI.x}</button></div>`).join("");
+  $("nUpActions").hidden = !nut.files.length;
+  $("nUploadBtn").textContent = nut.files.length ? `Upload ${nut.files.length} photo${nut.files.length > 1 ? "s" : ""}` : "Upload";
+  $("nUploadBtn").disabled = nut.uploading;
+}
+const CAP_HINTS = ["2 tbsp olive oil", "200 g rice", "half portion"];
+function addFiles(list) {
+  const room = 60 - nut.files.length; const arr = Array.from(list).filter((f) => !f.type || f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name)).slice(0, Math.max(0, room));
+  arr.forEach((file) => nut.files.push({ id: nut.fid++, file, url: URL.createObjectURL(file), caption: "" }));
+  if (Array.from(list).length > arr.length) toast("Only image files are added (max 60 per upload).", true);
+  renderPreviews();
+}
+function clearFiles() { nut.files.forEach((f) => URL.revokeObjectURL(f.url)); nut.files = []; renderPreviews(); }
+function uploadFiles() {
+  if (nut.uploading || !nut.files.length) return;
+  const fd = new FormData(); nut.files.forEach((f) => { fd.append("files[]", f.file, f.file.name); fd.append("captions[]", f.caption.trim()); });
+  nut.uploading = true; renderPreviews(); $("nUpBar").hidden = false; $("nProg").style.width = "0"; $("nProgTxt").textContent = "Uploading…";
+  const xhr = new XMLHttpRequest(); xhr.open("POST", API_BASE + "/api/v1/meals/upload");
+  const fail = (m) => { nut.uploading = false; renderPreviews(); $("nUpBar").hidden = true; toast("Upload failed: " + m, true); };
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) { const p = Math.round((e.loaded / e.total) * 100); $("nProg").style.width = p + "%"; $("nProgTxt").textContent = p < 100 ? `Uploading… ${p}%` : "Processing photos…"; } };
+  xhr.onerror = () => fail("can't reach the server"); xhr.ontimeout = () => fail("timed out"); xhr.timeout = 180000;
+  xhr.onload = () => {
+    let j = null; try { j = JSON.parse(xhr.responseText); } catch (e) {}
+    if (xhr.status < 200 || xhr.status >= 300) { const d = j && j.detail; return fail(typeof d === "string" ? d : "HTTP " + xhr.status); }
+    nut.uploading = false; $("nUpBar").hidden = true; nut.result = j; clearFiles(); renderResult();
+    const ms = (j.meals || []).slice().sort((a, b) => String(a.eaten_at).localeCompare(String(b.eaten_at)));
+    if (ms.length) nut.date = dateStr(ms[ms.length - 1].eaten_at) || nut.date;
+    loadDay(); loadSummary();
+  };
+  xhr.send(fd);
+}
+function renderResult() {
+  const r = nut.result, box = $("nResult"); if (!r) { box.innerHTML = ""; return; }
+  const meals = r.meals || [], pend = meals.filter((m) => m.status === "pending").length, skipped = r.skipped || [];
+  box.innerHTML = `<div class="note" style="margin-top:14px"><b>${r.added_photos} photo${r.added_photos === 1 ? "" : "s"} added</b> in ${meals.length} meal${meals.length === 1 ? "" : "s"}${r.duplicates ? ` &middot; ${r.duplicates} duplicate${r.duplicates === 1 ? "" : "s"} ignored` : ""}${skipped.length ? ` &middot; ${skipped.length} skipped (${esc(skipped.map((s) => s.file + ": " + s.reason).join("; "))})` : ""}.
+    <div class="sumline"><button class="btn acc" type="button" data-analyze ${pend ? "" : "hidden"}>Analyze now</button><span class="muted" data-anstat></span></div></div>`;
+  setAnalyzeUI();
+}
+
+/* analysis */
+function setAnalyzeUI() {
+  const st = nut.astat || {}; let msg = "";
+  if (nut.analyzing) msg = st.pending ? `Analyzing ${st.pending} meal${st.pending === 1 ? "" : "s"}, about 10 s each…` : "Analyzing…";
+  else if (st.finished_at) {
+    if (st.skipped) msg = "Another analyzer run is already active; try again in a minute.";
+    else if (st.last_error) msg = "Analysis error: " + st.last_error;
+    else msg = `Done: ${st.estimated} estimated${st.failed ? `, ${st.failed} failed` : ""}.`;
+  }
+  document.querySelectorAll("[data-analyze]").forEach((b) => { b.disabled = nut.analyzing; b.textContent = nut.analyzing ? "Analyzing…" : "Analyze now"; });
+  document.querySelectorAll("[data-anstat]").forEach((s) => { s.textContent = msg; });
+}
+async function startAnalyze() {
+  if (nut.analyzing) return; nut.analyzing = true; nut.astat = { pending: (nut.day && nut.day.pending_meals) || (nut.result && (nut.result.meals || []).length) || 0 }; setAnalyzeUI();
+  try { await send("POST", "/api/v1/meals/analyze-pending"); } catch (e) { nut.analyzing = false; setAnalyzeUI(); toast("Couldn't start analysis: " + e.message, true); return; }
+  pollAnalyze();
+}
+async function pollAnalyze() {
+  let errs = 0;
+  for (;;) {
+    await wait(2000);
+    try { nut.astat = await getJson("/api/v1/meals/analyze-status"); errs = 0; } catch (e) { if (++errs >= 5) { nut.analyzing = false; setAnalyzeUI(); toast("Lost contact with the API while analyzing.", true); return; } continue; }
+    if (!nut.astat.running) break; setAnalyzeUI();
+  }
+  nut.analyzing = false; setAnalyzeUI();
+  await loadDay(); loadSummary();
+  toast(nut.astat.last_error ? "Analysis error: " + nut.astat.last_error : `Analysis done: ${nut.astat.estimated} estimated${nut.astat.failed ? ", " + nut.astat.failed + " failed" : ""}`, !!nut.astat.last_error);
+}
+async function resumeAnalyze() {
+  try { const st = await getJson("/api/v1/meals/analyze-status"); nut.astat = st; if (st.running && !nut.analyzing) { nut.analyzing = true; setAnalyzeUI(); pollAnalyze(); } } catch (e) {}
+}
+
+/* profile */
+async function loadProfile() {
+  try { nut.profile = await getJson("/api/v1/profile"); } catch (e) { nut.profile = null; }
+  const p = nut.profile; const box = $("nProfile"); if (!p) { box.innerHTML = ""; return; }
+  const pills = [];
+  if (p.goal_weight_kg != null) pills.push(`<span class="pill acc">Goal ${esc(fmt(Number(p.goal_weight_kg)))} kg${p.goal_date ? " by " + esc(shortDate(dateStr(p.goal_date)) + " " + dateStr(p.goal_date).slice(0, 4)) : ""}</span>`);
+  pills.push(`<span class="pill soft">Protein ${p.protein_target_g != null ? esc(fmt(Number(p.protein_target_g), 0)) + " g" : "target not set"}</span>`);
+  pills.push(`<span class="pill soft">${p.kcal_target != null ? esc(fmt(Number(p.kcal_target), 0)) + " kcal" : "Calories: after baseline"}</span>`);
+  box.innerHTML = pills.join("");
+  if (nut.day) renderTotals();
+}
+
+/* day */
+const dayUrl = () => "/api/v1/nutrition/day?date=" + nut.date;
+function renderDayBar() {
+  const today = localISO(new Date()); $("nDate").value = nut.date; $("nDate").max = today; $("nNext").disabled = nut.date >= today; $("nToday").hidden = nut.date === today;
+  $("nDayLbl").textContent = (nut.date === today ? "Today · " : "") + longDate(nut.date); $("nCiDate").textContent = "for " + longDate(nut.date);
+}
+async function loadDay() {
+  const tok = ++nut.tok; renderDayBar();
+  if (!nut.day || nut.day.date !== nut.date) { $("nTotals").innerHTML = '<div class="skeleton" style="height:130px"></div>'; $("nMeals").innerHTML = ""; }
+  try { const d = await getJson(dayUrl()); if (tok !== nut.tok) return; nut.day = d; nut.dayErr = null; } catch (e) { if (tok !== nut.tok) return; nut.dayErr = e; }
+  renderTotals(); renderMeals(); loadCheckin(tok);
+}
+async function softDay() {
+  try { const d = await getJson(dayUrl()); if (!nut.day || d.date !== nut.day.date) return; Object.assign(nut.day, { totals: d.totals, locked_kcal_share: d.locked_kcal_share, open_questions: d.open_questions, pending_meals: d.pending_meals, checkin: d.checkin }); renderTotals(); } catch (e) {}
+  loadSummary();
+}
+function ringHtml(label, val, target, unit) {
+  const C = 2 * Math.PI * 46, p = target > 0 ? val / target : 0, over = p > 1;
+  return `<div class="ringc live"><svg viewBox="0 0 112 112" role="img" aria-label="${esc(label)} ${Math.round(p * 100)} percent of target"><circle class="t" cx="56" cy="56" r="46" fill="none" stroke-width="10"/><circle class="a ${over ? "over" : ""}" cx="56" cy="56" r="46" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C * Math.min(p, 1)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 56 56)"/><text class="v" x="56" y="63" text-anchor="middle">${Math.round(p * 100)}%</text></svg><div class="k">${esc(label)}</div><div class="u"><b>${esc(fmt(val, 0))}</b> of ${esc(fmt(target, 0))} ${unit}</div></div>`;
+}
+function renderTotals() {
+  const box = $("nTotals"), d = nut.day, p = nut.profile || {};
+  if (nut.dayErr) { box.innerHTML = retryBlock("Couldn't load this day", "The nutrition endpoint didn't respond (" + nut.dayErr.message + ").", "reload"); return; }
+  if (!d) return;
+  if (!d.meals.length) { box.innerHTML = emptyBlock("Nothing logged for " + longDate(nut.date), "Upload meal photos above and they show up here as pending meals.", "utensils"); return; }
+  const t = d.totals, ci = d.checkin || {}; const water = ci.water_ml != null ? Number(ci.water_ml) : t.water_ml;
+  const kcal = p.kcal_target != null ? ringHtml("Calories", t.kcal, Number(p.kcal_target), "kcal") : `<div class="ringc"><div class="kpi" style="width:100%"><div class="lbl">Calories</div><div class="big num">${esc(fmt(t.kcal, 0))}<small>kcal</small></div><div class="cap">Baseline period — no calorie target yet</div></div></div>`;
+  const prot = p.protein_target_g != null && Number(p.protein_target_g) > 0 ? ringHtml("Protein", t.protein_g, Number(p.protein_target_g), "g") : `<div class="ringc"><div class="kpi" style="width:100%"><div class="lbl">Protein</div><div class="big num">${esc(fmt(t.protein_g, 0))}<small>g</small></div><div class="cap">no protein target set</div></div></div>`;
+  const small = [["Carbs", t.carbs_g, "g"], ["Fat", t.fat_g, "g"], ["Fiber", t.fiber_g, "g"], ["Water", water, "ml"]].map((k) => `<div class="kpi"><div class="lbl">${k[0]}${k[0] === "Water" ? `<span class="muted"> · ${ci.water_ml != null ? "check-in" : "from meals"}</span>` : ""}</div><div class="big num">${esc(fmt(Number(k[1] || 0), 0))}<small>${k[2]}</small></div></div>`).join("");
+  const share = d.locked_kcal_share, pend = d.pending_meals || 0, oq = (d.open_questions || []).length;
+  box.innerHTML = `<div class="rings">${kcal}${prot}</div><div class="kpis sm" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${small}</div>
+    <div class="sumline">${share != null ? `<span class="pill acc">${Math.round(share * 100)}% of kcal verified by you</span>` : `<span class="pill soft">No verified calories yet</span>`}${oq ? `<span class="pill warn">${oq} question${oq > 1 ? "s" : ""} to answer</span>` : ""}</div>
+    ${share != null ? `<div class="bar" aria-hidden="true"><i style="width:${Math.round(share * 100)}%"></i></div>` : ""}
+    ${pend ? `<div class="note" style="margin-top:14px"><b>${pend} meal${pend > 1 ? "s" : ""} waiting for analysis</b> — totals leave them out until then. <div class="sumline"><button class="btn acc" type="button" data-analyze>Analyze now</button><span class="muted" data-anstat></span></div></div>` : ""}`;
+  setAnalyzeUI();
+}
+
+/* meals */
+function itemRow(it) {
+  const n = (f, l) => `<label><span>${l}</span><input class="inp num-in" type="number" step="any" min="0" inputmode="decimal" data-f="${f}" value="${esc(inVal(it[f]))}" aria-label="${esc(it.name)} ${l}" /></label>`;
+  return `<div class="it ${it.locked ? "locked" : ""}" data-id="${it.id}"><input class="inp nm" type="text" data-f="name" value="${esc(it.name)}" aria-label="Item name"${it.confidence != null ? ` title="Model confidence ${Math.round(it.confidence * 100)}%"` : ""} />${n("grams", "g")}${n("kcal", "kcal")}${n("protein_g", "protein")}${n("carbs_g", "carbs")}${n("fat_g", "fat")}<div class="act"><span class="lock" title="Edited by you, so it is locked and the analyzer won't overwrite it" role="img" aria-label="Locked, edited by you">${NI.lock}</span><button class="iconbtn del" type="button" data-act="del" data-item="${it.id}" aria-label="Delete ${esc(it.name)}">${NI.trash}</button></div></div>`;
+}
+function newRow() {
+  const n = (f, l) => `<label><span>${l}</span><input class="inp num-in" type="number" step="any" min="0" inputmode="decimal" data-n="${f}" placeholder="${l}" aria-label="New item ${l}" /></label>`;
+  return `<div class="it new"><input class="inp nm" type="text" data-n="name" placeholder="Add an item…" maxlength="120" aria-label="New item name" />${n("grams", "g")}${n("kcal", "kcal")}${n("protein_g", "protein")}${n("carbs_g", "carbs")}${n("fat_g", "fat")}<div class="act"><button class="iconbtn" type="button" data-act="add" aria-label="Add item">${NI.plus}</button></div></div>`;
+}
+const totLine = (t) => `${esc(fmt(t.kcal, 0))} kcal · P ${esc(fmt(t.protein_g, 0))} · C ${esc(fmt(t.carbs_g, 0))} · F ${esc(fmt(t.fat_g, 0))}`;
+function mealCard(m) {
+  const photos = (m.photos || []).map((p, i) => `<button type="button" data-thumb="${esc(API_BASE + p.full_url)}" aria-label="View photo ${i + 1} full size"><img src="${esc(API_BASE + p.thumb_url)}" alt="Meal photo ${i + 1}" loading="lazy" /></button>`).join("");
+  const types = (m.meal_type ? "" : '<option value="" selected disabled>type…</option>') + MEAL_TYPES.map((t) => `<option value="${t}"${m.meal_type === t ? " selected" : ""}>${t}</option>`).join("");
+  let q = "";
+  if (m.clarifying_question) q = m.answer ? `<div class="qbox done"><b>Question</b><p>${esc(m.clarifying_question)}</p><p class="muted">Your answer: ${esc(m.answer)}</p></div>`
+    : `<div class="qbox"><b>The analyzer asks</b><p>${esc(m.clarifying_question)}</p><div class="qrow"><input class="inp" type="text" data-q maxlength="2000" placeholder="Your answer" aria-label="Answer to the question" /><button class="btn acc" type="button" data-act="answer">Answer</button></div></div>`;
+  const state = m.status === "pending" ? `<p class="muted" style="margin:0">Waiting for analysis. Edits you make now are kept as locked items.</p>` : m.status === "failed" ? `<div class="finding warn">Analysis failed${m.error ? ": " + esc(m.error) : ""}. Re-analyze to retry.</div>` : "";
+  const items = (m.items || []);
+  return `<article class="card meal" data-meal="${m.id}"><div class="mh"><input class="inp" type="time" data-mf="time" value="${esc(String(m.eaten_at).slice(11, 16))}" aria-label="Time eaten" /><select class="inp" data-mf="meal_type" aria-label="Meal type">${types}</select><span class="pill ${STATUS_PILL[m.status] || "soft"} st">${esc(m.status)}</span><span class="mtot">${totLine(m.totals || {})}</span></div>
+    ${photos ? `<div class="thumbs">${photos}</div>` : ""}
+    <input class="inp" type="text" data-mf="caption" maxlength="300" value="${esc(m.caption || "")}" placeholder="Caption, e.g. 200 g rice" aria-label="Caption" />
+    ${state}
+    <div class="items"><div class="ith"><span style="text-align:start">Item</span><span>g</span><span>kcal</span><span>protein</span><span>carbs</span><span>fat</span><span></span></div>${items.map(itemRow).join("")}${newRow()}</div>
+    ${q}
+    <div class="mact"><button class="btn acc" type="button" data-act="confirm" ${m.status === "estimated" ? "" : "disabled"}>${m.status === "confirmed" ? "Confirmed" : "Confirm"}</button><button class="btn ghost" type="button" data-act="reanalyze" ${m.status === "pending" ? "disabled" : ""}>Re-analyze</button></div></article>`;
+}
+function renderMeals() { const d = nut.day; $("nMeals").innerHTML = d && !nut.dayErr ? d.meals.map(mealCard).join("") : ""; }
+function paintMeal(m, force) {
+  const card = document.querySelector(`#nMeals .meal[data-meal="${m.id}"]`); if (!card) return;
+  const ae = document.activeElement, focused = card.contains(ae) && ae.matches("input,select,textarea");
+  const rows = card.querySelectorAll(".it:not(.new)"); const same = rows.length === m.items.length && m.items.every((it) => card.querySelector(`.it[data-id="${it.id}"]`));
+  if (force || !focused || !same) { card.outerHTML = mealCard(m); return; }
+  m.items.forEach((it) => { const row = card.querySelector(`.it[data-id="${it.id}"]`); row.classList.toggle("locked", !!it.locked); row.querySelectorAll("[data-f]").forEach((i) => { if (i !== ae) i.value = i.dataset.f === "name" ? it.name : inVal(it[i.dataset.f]); }); });
+  const st = card.querySelector(".st"); st.textContent = m.status; st.className = "pill " + (STATUS_PILL[m.status] || "soft") + " st";
+  card.querySelector(".mtot").innerHTML = totLine(m.totals || {});
+  const cf = card.querySelector('[data-act="confirm"]'); cf.disabled = m.status !== "estimated"; cf.textContent = m.status === "confirmed" ? "Confirmed" : "Confirm";
+}
+function setMeal(m, force) { const i = nut.day.meals.findIndex((x) => x.id === m.id); if (i >= 0) nut.day.meals[i] = m; paintMeal(m, force); softDay(); }
+async function refreshMeal(id, force) { try { setMeal(await getJson("/api/v1/meals/" + id), force); } catch (e) { toast("Couldn't refresh the meal: " + e.message, true); } }
+const mealOf = (id) => (nut.day && nut.day.meals.find((m) => m.id === id)) || null;
+
+async function patchItem(mid, row, input) {
+  const f = input.dataset.f, raw = input.value.trim(), iid = Number(row.dataset.id), m = mealOf(mid), it = m && m.items.find((x) => x.id === iid);
+  const revert = () => { if (it) input.value = f === "name" ? it.name : inVal(it[f]); };
+  let v = raw; if (f !== "name") { v = Number(raw); if (raw === "" || !Number.isFinite(v) || v < 0) { toast("Enter a number of 0 or more.", true); revert(); return; } } else if (!raw) { toast("An item needs a name.", true); revert(); return; }
+  if (it && String(f === "name" ? it.name : inVal(it[f])) === String(f === "name" ? v : inVal(v))) return;
+  try { await send("PATCH", `/api/v1/meals/${mid}/items/${iid}`, { [f]: v }); await refreshMeal(mid); } catch (e) { toast("Couldn't save: " + e.message, true); revert(); }
+}
+async function addItem(row) {
+  const card = row.closest(".meal"), mid = Number(card.dataset.meal), body = {};
+  const name = row.querySelector('[data-n="name"]').value.trim(); if (!name) { toast("Give the item a name first.", true); row.querySelector('[data-n="name"]').focus(); return; }
+  body.name = name; row.querySelectorAll("[data-n]:not([data-n=name])").forEach((i) => { if (i.value.trim() !== "") body[i.dataset.n] = Number(i.value); });
+  try { await send("POST", `/api/v1/meals/${mid}/items`, body); await refreshMeal(mid, true); toast("Item added"); } catch (e) { toast("Couldn't add: " + e.message, true); }
+}
+async function mealAction(btn) {
+  const card = btn.closest(".meal"), mid = Number(card.dataset.meal), act = btn.dataset.act;
+  try {
+    if (act === "confirm") { setMeal(await send("POST", `/api/v1/meals/${mid}/confirm`), true); toast("Meal confirmed"); }
+    else if (act === "reanalyze") { setMeal(await send("POST", `/api/v1/meals/${mid}/reanalyze`), true); toast("Queued. Tap Analyze now to run it."); }
+    else if (act === "answer") { const i = card.querySelector("[data-q]"), a = i.value.trim(); if (!a) { i.focus(); return; } setMeal(await send("POST", `/api/v1/meals/${mid}/answer`, { answer: a }), true); toast("Answer saved. Tap Analyze now to re-estimate."); }
+    else if (act === "add") await addItem(btn.closest(".it"));
+    else if (act === "del") {
+      if (!btn.classList.contains("sure")) { btn.classList.add("sure"); btn.textContent = "Sure?"; setTimeout(() => { if (btn.isConnected) { btn.classList.remove("sure"); btn.innerHTML = NI.trash; } }, 3000); return; }
+      await send("DELETE", `/api/v1/meals/${mid}/items/${btn.dataset.item}`); await refreshMeal(mid, true);
+    }
+  } catch (e) { toast("Couldn't do that: " + e.message, true); }
+}
+async function patchMeal(mid, input) {
+  const m = mealOf(mid), f = input.dataset.mf; let body;
+  if (f === "time") { if (!input.value) return; body = { eaten_at: `${dateStr(m.eaten_at)}T${input.value}:00` }; } else body = { [f]: input.value };
+  try { const r = await send("PATCH", `/api/v1/meals/${mid}`, body); if (f === "time" && dateStr(r.eaten_at) !== nut.date) { toast("Moved to " + longDate(dateStr(r.eaten_at))); loadDay(); return; } setMeal(r); } catch (e) { toast("Couldn't save: " + e.message, true); }
+}
+function openPhoto(url) { $("lbImg").src = url; $("lb").hidden = false; }
+function closePhoto() { $("lb").hidden = true; $("lbImg").removeAttribute("src"); }
+
+/* check-in */
+function paintQ() { $("ciQ").innerHTML = [1, 2, 3, 4, 5].map((n) => `<button type="button" data-q="${n}" aria-pressed="${nut.ciQ === n}" aria-label="Sleep quality ${n} of 5">${n}</button>`).join(""); }
+async function loadCheckin(tok) {
+  let c = null; try { c = await getJson("/api/v1/checkin?date=" + nut.date); } catch (e) { toast("Couldn't load the check-in: " + e.message, true); }
+  if (tok !== undefined && tok !== nut.tok) return; c = c || {};
+  $("ciSleep").value = inVal(c.sleep_hours); $("ciWater").value = inVal(c.water_ml); $("ciWaist").value = inVal(c.waist_cm); $("ciNeck").value = inVal(c.neck_cm); $("ciNotes").value = c.notes || "";
+  nut.ciQ = c.sleep_quality != null ? Number(c.sleep_quality) : null; paintQ();
+}
+async function saveCheckin() {
+  const nv = (id) => { const s = $(id).value.trim(); return s === "" ? null : Number(s); };
+  const body = { date: nut.date, sleep_hours: nv("ciSleep"), sleep_quality: nut.ciQ, water_ml: nv("ciWater"), waist_cm: nv("ciWaist"), neck_cm: nv("ciNeck"), notes: $("ciNotes").value.trim() || null };
+  if (body.sleep_hours != null && (body.sleep_hours < 0 || body.sleep_hours > 24)) { toast("Sleep hours must be between 0 and 24.", true); return; }
+  const b = $("ciSave"); b.disabled = true;
+  try { await send("POST", "/api/v1/checkin", body); toast("Check-in saved"); softDay(); } catch (e) { toast("Couldn't save the check-in: " + e.message, true); } finally { b.disabled = false; }
+}
+
+/* 14-day chart */
+async function loadSummary() {
+  try { nut.summary = await getJson("/api/v1/nutrition/summary?days=14"); } catch (e) { nut.summary = null; $("nSumTxt").textContent = ""; destroyView("nutrition"); $("nChartWrap").style.display = "none"; $("nChartEmpty").innerHTML = retryBlock("Couldn't load the 14-day summary", e.message, "reloadsum"); return; }
+  const s = nut.summary, days = s.days || []; destroyView("nutrition");
+  const a = s.averages || {};
+  $("nSumTxt").textContent = s.days_logged ? `${s.days_logged} day${s.days_logged > 1 ? "s" : ""} logged · avg ${fmt(a.kcal, 0)} kcal, ${fmt(a.protein_g, 0)} g protein` : "";
+  if (!s.days_logged) { $("nChartWrap").style.display = "none"; $("nChartEmpty").innerHTML = emptyBlock("No logged days yet", "Calories and protein per day appear here after the first analyzed meal.", "chart"); return; }
+  $("nChartWrap").style.display = ""; $("nChartEmpty").innerHTML = "";
+  const labels = days.map((d) => d.date), tg = s.targets || {};
+  const wmap = {}; state.history.forEach((r) => { if (r.weight != null) wmap[r.date] = r.weight; });
+  const weights = labels.map((d) => (wmap[d] != null ? wmap[d] : null)), hasW = weights.some((v) => v != null);
+  const ds = [
+    { type: "bar", label: "Calories (kcal)", data: days.map((d) => d.kcal), backgroundColor: cssv("--s1") + "cc", borderRadius: 5, yAxisID: "y", order: 3 },
+    { type: "line", label: "Protein (g)", data: days.map((d) => d.protein_g), borderColor: cssv("--s2"), backgroundColor: cssv("--s2"), borderWidth: 2.5, pointRadius: 3, tension: .3, spanGaps: true, yAxisID: "y1", order: 1 },
+  ];
+  if (tg.kcal_target != null) ds.push({ type: "line", label: "Calorie target", data: labels.map(() => Number(tg.kcal_target)), borderColor: cssv("--s1"), borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, yAxisID: "y", order: 2 });
+  if (tg.protein_target_g != null) ds.push({ type: "line", label: "Protein target", data: labels.map(() => Number(tg.protein_target_g)), borderColor: cssv("--s2"), borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, yAxisID: "y1", order: 2 });
+  if (hasW) ds.push({ type: "line", label: "Weight (kg)", data: weights, borderColor: cssv("--s6"), backgroundColor: cssv("--s6"), borderWidth: 2, borderDash: [2, 3], pointRadius: 3, spanGaps: true, yAxisID: "y2", order: 0 });
+  const ax = axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 7, maxRotation: 0 } }, y: { beginAtZero: true, title: { display: true, text: "kcal", color: cssv("--ink-3") } } });
+  ax.y1 = { position: "right", beginAtZero: true, grid: { display: false }, border: { display: false }, ticks: { color: cssv("--ink-3"), font: { size: 11 } }, title: { display: true, text: "protein g", color: cssv("--ink-3") } };
+  if (hasW) ax.y2 = { position: "right", display: false, grid: { display: false } };
+  mk("nutrition", "nChart", { data: { labels, datasets: ds }, options: chartBase({ interaction: { mode: "index", intersect: false }, plugins: { legend: legendOpts(), tooltip: tooltipOpts({ title: (it) => longDate(it[0].label), label: (it) => it.raw == null ? null : ` ${it.dataset.label}: ${fmt(it.raw, 0)}` }) }, scales: ax }) });
+}
+
+/* init + render */
+function initNutrition() {
+  if (nut.inited) return; nut.inited = true;
+  const v = $("v-nutrition");
+  $("nFile").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+  const dz = $("nDz"); ["dragenter", "dragover"].forEach((t) => dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.add("over"); })); ["dragleave", "drop"].forEach((t) => dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.remove("over"); })); dz.addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+  $("nPreviews").addEventListener("input", (e) => { if (e.target.matches("[data-cap]")) { const f = nut.files.find((x) => x.id === Number(e.target.closest(".pv").dataset.fid)); if (f) f.caption = e.target.value; } });
+  $("nPreviews").addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (!b) return; const i = nut.files.findIndex((x) => x.id === Number(b.dataset.rm)); if (i >= 0) { URL.revokeObjectURL(nut.files[i].url); nut.files.splice(i, 1); renderPreviews(); } });
+  $("nUploadBtn").addEventListener("click", uploadFiles); $("nClearBtn").addEventListener("click", clearFiles);
+  const go = (d) => { nut.date = d; loadDay(); };
+  $("nPrev").addEventListener("click", () => go(shiftDate(nut.date, -1))); $("nNext").addEventListener("click", () => go(shiftDate(nut.date, 1))); $("nToday").addEventListener("click", () => go(localISO(new Date())));
+  $("nDate").addEventListener("change", (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) go(e.target.value); });
+  v.addEventListener("click", (e) => {
+    if (e.target.closest("[data-analyze]")) startAnalyze();
+    const r = e.target.closest("[data-act]"); if (r && r.dataset.act === "reload") loadDay(); else if (r && r.dataset.act === "reloadsum") loadSummary();
+  });
+  const meals = $("nMeals");
+  meals.addEventListener("click", (e) => { const t = e.target.closest("[data-thumb]"); if (t) { openPhoto(t.dataset.thumb); return; } const b = e.target.closest("[data-act]"); if (b && b.closest(".meal")) mealAction(b); });
+  meals.addEventListener("change", (e) => {
+    const t = e.target, card = t.closest(".meal"); if (!card) return; const mid = Number(card.dataset.meal);
+    if (t.dataset.mf) patchMeal(mid, t); else if (t.dataset.f) { const row = t.closest(".it"); if (row && !row.classList.contains("new")) patchItem(mid, row, t); }
+  });
+  meals.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.matches("input.inp")) return; e.preventDefault();
+    const row = e.target.closest(".it.new"); if (row) addItem(row); else if (e.target.matches("[data-q]")) e.target.closest(".meal").querySelector('[data-act="answer"]').click(); else e.target.blur();
+  });
+  $("ciQ").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (!b) return; const n = Number(b.dataset.q); nut.ciQ = nut.ciQ === n ? null : n; paintQ(); });
+  v.addEventListener("click", (e) => { const b = e.target.closest("[data-water]"); if (b) { $("ciWater").value = String((Number($("ciWater").value) || 0) + Number(b.dataset.water)); } });
+  $("ciSave").addEventListener("click", saveCheckin);
+  $("lb").addEventListener("click", closePhoto); document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("lb").hidden) closePhoto(); });
+}
+function renderNutrition() {
+  initNutrition();
+  const off = $("nOffline"), main = $("nMain");
+  if (!state.apiOk) { main.hidden = true; off.hidden = false; off.innerHTML = emptyBlock("Nutrition needs the health API", "The API isn't reachable right now, so meals can't be uploaded or loaded. Retry once it is back.", "cloud", false) + '<div style="text-align:center;margin-top:12px"><button class="btn acc" type="button" id="nRetry">Retry</button></div>'; $("nRetry").addEventListener("click", () => $("retryBtn").click()); return; }
+  off.hidden = true; main.hidden = false;
+  renderPreviews(); renderResult(); paintQ(); renderDayBar();
+  loadProfile(); loadDay(); loadSummary(); resumeAnalyze();
+}
+
+/* ─── PLAN ───────────────────────────────────── */
+function renderPlan() {
+  renderPlanLast();
+  const n = state.workouts.filter((r) => r.type === "strength training").length;
+  $("planHist").textContent = n ? `${n} strength sessions are already recorded from Garmin (see Training). The table above is built from them. A plan with targets will show here once it is connected.` : "Sessions will appear here once a plan is added.";
+}
+
+/* ─── router ─────────────────────────────────── */
+const VIEWS = { today: renderToday, trends: renderTrends, training: renderTraining, patterns: renderPatterns, ask: renderAsk, nutrition: renderNutrition, plan: renderPlan };
+const RANGE_VIEWS = ["trends", "training", "patterns"];
+const rendered = new Set(); let current = "today"; let loaded = false;
+function show(name) {
+  if (!VIEWS[name]) name = "today"; current = name;
+  Object.keys(VIEWS).forEach((v) => { $("v-" + v).hidden = v !== name; });
+  document.querySelectorAll(".nav a").forEach((a) => { if (a.dataset.v === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  const a = document.querySelector('.nav a[aria-current="page"]'); if (a && a.scrollIntoView) { try { a.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) {} }
+  if (loaded && !rendered.has(name)) { rendered.add(name); VIEWS[name](); }
+  else (charts[name] || []).forEach((c) => { try { c.resize(); } catch (e) {} });
+  document.title = (name === "today" ? "My health" : name.charAt(0).toUpperCase() + name.slice(1) + " · My health") + " — Liran Attar";
+  window.scrollTo(0, 0);
+}
+function route() { show((location.hash || "#today").slice(1).split("?")[0]); }
+function invalidate(views) { views.forEach((v) => { rendered.delete(v); destroyView(v); }); if (loaded && !rendered.has(current)) { rendered.add(current); VIEWS[current](); } }
+function initRange() {
+  const opts = [["30d", 30], ["90d", 90], ["180d", 180], ["All", Infinity]];
+  document.querySelectorAll("[data-range]").forEach((seg) => {
+    seg.innerHTML = opts.map((o) => `<button type="button" data-r="${o[1]}" aria-pressed="${o[1] === state.range}">${o[0]}</button>`).join("");
+    seg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { state.range = Number(b.dataset.r); document.querySelectorAll("[data-range] button").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.r) === state.range))); invalidate(RANGE_VIEWS); }));
+  });
+}
+
+/* ─── theme ──────────────────────────────────── */
+const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+function isDark() { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
+function paintTheme() { $("theme").innerHTML = isDark() ? SUN : MOON; }
+function rerenderAll() { if (typeof Chart !== "undefined") Chart.defaults.color = cssv("--ink-3"); const cur = current; Object.keys(VIEWS).forEach((v) => { destroyView(v); rendered.delete(v); }); if (loaded) { rendered.add(cur); VIEWS[cur](); } }
+function initTheme() {
+  try { const s = localStorage.getItem("health-theme"); if (s) document.documentElement.dataset.theme = s; } catch (e) {}
+  paintTheme();
+  $("theme").addEventListener("click", () => { const next = isDark() ? "light" : "dark"; document.documentElement.dataset.theme = next; try { localStorage.setItem("health-theme", next); } catch (e) {} paintTheme(); rerenderAll(); });
+  try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (!document.documentElement.dataset.theme) { paintTheme(); rerenderAll(); } }); } catch (e) {}
+}
+
+/* ─── boot ───────────────────────────────────── */
+function setApi(kind, text) { const el = $("apiStat"); el.className = "api " + kind; el.querySelector("span").textContent = text; el.title = "API: " + (API_BASE || location.origin); }
+async function boot() {
+  $("apiBaseLabel").textContent = API_BASE || location.origin; setApi("", "checking");
+  let status = null; try { status = await getJson("/health-check", 12000); } catch (e) {}
+  const stxt = status ? String(status.status || status.message || "") : "";
+  const reachable = !!status;
+  const [snapR, histR, workR, effR, insR] = await Promise.allSettled(reachable ? [getJson("/api/v1/snapshot/latest"), getJson("/api/v1/metrics/history?days=3650"), getJson("/api/v1/workouts/progress?days=3650&sport=all"), getJson("/api/v1/analytics/cross-effects?days=365"), getJson("/api/v1/insights/latest")] : [Promise.reject(), Promise.reject(), Promise.reject(), Promise.reject(), Promise.reject()]);
+  state.snap = snapR.status === "fulfilled" ? (snapR.value.snapshot || snapR.value.data || snapR.value) : null;
+  state.history = histR.status === "fulfilled" ? normalizeHistory(histR.value) : [];
+  if (workR.status === "fulfilled") { state.workouts = normalizeWorkouts(workR.value); state.wsummary = workR.value.summary || null; }
+  state.cross = effR.status === "fulfilled" ? (effR.value.data && !effR.value.pearson_effects ? effR.value.data : effR.value) : null;
+  state.insights = insR.status === "fulfilled" ? normalizeInsights(insR.value) : [];
+  const dataOk = histR.status === "fulfilled" || workR.status === "fulfilled";
+  state.apiOk = reachable && dataOk;
+  if (!reachable) setApi("off", "offline"); else if (/wak|boot|start/i.test(stxt) && !dataOk) setApi("wait", "waking up"); else if (!dataOk) setApi("off", "data error"); else setApi("on", "online");
+  const ban = $("offlineBanner");
+  if (!state.apiOk) { ban.hidden = false; $("offlineMsg").innerHTML = `Tried <code>${esc(API_BASE || location.origin)}</code>. ${isLocalHost ? "Start the backend (uvicorn on port 8000), or point this page at another server with <code>?api=https://…</code>." : "The server may be asleep or down. Retry in a moment, or use <code>?api=</code> to point at another server."}`; }
+  else ban.hidden = true;
+  st.rows = null; st.err = false; st.p = null; st.sets = {}; st.prog = {};
+  loaded = true; rendered.clear(); rendered.add(current); VIEWS[current]();
+  if (current !== "today") { /* other views render lazily */ }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initTheme(); initRange(); initChat(); setAgent("idle");
+  if (typeof Chart !== "undefined") { Chart.defaults.font.family = '"Inter","Segoe UI",system-ui,sans-serif'; Chart.defaults.color = cssv("--ink-3"); }
+  $("brand").addEventListener("click", () => { location.hash = "#today"; });
+  $("retryBtn").addEventListener("click", () => { $("retryBtn").disabled = true; boot().finally(() => { $("retryBtn").disabled = false; }); });
+  const top = $("top"); const onScroll = () => top.classList.toggle("scrolled", window.scrollY > 6); window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  window.addEventListener("hashchange", route);
+  route(); boot();
+});
+})();
+</script>
+</body>
+</html>

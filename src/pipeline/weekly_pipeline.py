@@ -28,18 +28,27 @@ try:
     try:
         from ..correlation_engine import CorrelationEngine
         from ..email_notifier import send_weekly_email
-        from ..enhanced_agents import AdvancedHealthAgents
         from .migrations import ensure_startup_schema
     except ImportError:
         from correlation_engine import CorrelationEngine
         from email_notifier import send_weekly_email
-        from enhanced_agents import AdvancedHealthAgents
         from pipeline.migrations import ensure_startup_schema
 except Exception as _e:  # noqa: BLE001 - ImportError or DLL/OS errors
-    CorrelationEngine = send_weekly_email = AdvancedHealthAgents = ensure_startup_schema = None
+    CorrelationEngine = send_weekly_email = ensure_startup_schema = None
     _OPTIONAL_IMPORT_ERROR = _e
 else:
     _OPTIONAL_IMPORT_ERROR = None
+
+# CrewAI agents: a separate optional import, so a slim image without crewai still runs the rest of the pipeline.
+try:
+    try:
+        from ..enhanced_agents import AdvancedHealthAgents
+    except ImportError:
+        from enhanced_agents import AdvancedHealthAgents
+    _AGENTS_IMPORT_ERROR = None
+except Exception as _e:  # noqa: BLE001 - usually ModuleNotFoundError for crewai
+    AdvancedHealthAgents = None
+    _AGENTS_IMPORT_ERROR = _e
 
 log = logging.getLogger("weekly_sync")
 
@@ -116,10 +125,16 @@ class WeeklySyncPipeline:
                     ", ".join(pipeline_status["degraded_reasons"]) or "no details",
                 )
 
-            if not skip_ai and not os.getenv("GOOGLE_API_KEY"):
-                log.warning("Step 3-5/5: SKIPPED - GOOGLE_API_KEY is not set, AI agents (CrewAI/Gemini) "
-                            "will not run. Fetch and correlation analysis completed.")
-                pipeline_status["agents_skipped"] = "GOOGLE_API_KEY not set"
+            ai_skip_reason = None
+            if not os.getenv("GOOGLE_API_KEY"):
+                ai_skip_reason = "GOOGLE_API_KEY not set"
+            elif AdvancedHealthAgents is None:
+                ai_skip_reason = "crewai not installed (slim image, WITH_CREWAI=0)"
+
+            if not skip_ai and ai_skip_reason:
+                log.warning("Step 3-5/5: SKIPPED - %s; AI agents (CrewAI/Gemini) will not run. "
+                            "Fetch and correlation analysis completed.", ai_skip_reason)
+                pipeline_status["agents_skipped"] = ai_skip_reason
                 pipeline_status["agents_ok"] = pipeline_status["insights_ok"] = True
                 pipeline_status["email_ok"] = True
                 insights = "(AI analysis skipped: GOOGLE_API_KEY not set)"
