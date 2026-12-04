@@ -24,6 +24,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+import psycopg2.errors
 
 from .routes.helpers import (
     _conn_str, _fetch_all, _fetch_one, _first_existing,
@@ -35,6 +36,8 @@ from .routes.helpers import (
     _parse_activity_date, _speed_to_kph,
     _clip_text, _window_note, _fallback_chat,
 )
+
+from .routes import strength as _strength
 
 try:
     from .pipeline.migrations import schema_audit
@@ -304,6 +307,62 @@ def workouts_progress(
         filtered = [r for r in items if _matches_sport(_text(r.get("activity_type")), sport)]
         summary = _workout_summary(filtered)
         return {"data": filtered, "summary": summary, "selected_sport": sport}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/strength/sessions")
+def strength_sessions(days: int = Query(default=90, ge=1, le=3650)) -> Dict[str, Any]:
+    """Strength sessions (newest first) with a per-exercise summary built from FIT set data."""
+    try:
+        sessions = _strength.build_sessions(_strength.working_set_rows(days))
+        summary = {
+            "sessions": len(sessions),
+            "total_sets": sum(s["total_sets"] for s in sessions),
+            "total_volume_kg": round(sum(s["total_volume_kg"] or 0 for s in sessions), 1),
+        }
+        return {"data": sessions, "summary": summary, "days": days}
+    except psycopg2.errors.UndefinedTable:
+        return {"data": [], "summary": {"sessions": 0, "total_sets": 0, "total_volume_kg": 0}, "days": days}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/strength/sets")
+def strength_sets(activity_id: int = Query(...)) -> Dict[str, Any]:
+    """All sets (working + rest) of one activity, in order."""
+    try:
+        rows = _fetch_all(
+            """
+            SELECT activity_id, set_index, set_type, start_time, duration_sec, reps, weight_kg,
+                   category_code, category_name, subtype_code, exercise_name, candidate_categories,
+                   hr_avg, hr_max, hr_min, hr_end, hr_recovery, volume_kg, est_1rm_kg
+            FROM strength_sets
+            WHERE activity_id = %s
+            ORDER BY set_index ASC
+            """,
+            (activity_id,),
+        )
+        for r in rows:
+            r["exercise"] = r.get("exercise_name") or r.get("category_name") or "unknown"
+        return {"data": rows, "activity_id": activity_id, "count": len(rows)}
+    except psycopg2.errors.UndefinedTable:
+        return {"data": [], "activity_id": activity_id, "count": 0}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/strength/progress")
+def strength_progress(
+    exercise: str = Query(..., min_length=1),
+    days: int = Query(default=180, ge=1, le=3650),
+) -> Dict[str, Any]:
+    """Per-session progression (top set weight, best est. 1RM, volume) for one exercise."""
+    try:
+        items = _strength.build_progress(_strength.working_set_rows(days, exercise))
+        return {"data": items, "exercise": exercise, "days": days}
+    except psycopg2.errors.UndefinedTable:
+        return {"data": [], "exercise": exercise, "days": days}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

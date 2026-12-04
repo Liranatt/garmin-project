@@ -35,6 +35,11 @@ try:
 except ImportError:
     from db_utils import get_conn_str
 
+try:
+    from . import fit_activity
+except ImportError:
+    import fit_activity
+
 load_dotenv()
 log = logging.getLogger("enhanced_fetcher")
 
@@ -248,8 +253,12 @@ class EnhancedGarminDataFetcher:
         if self.failures:
             log.warning("Endpoint failures: %s", dict(self.failures))
 
+        strength = self._fetch_fit_data(self._last_data.get("activities"))
+
         if self.local:
-            return self._store_local(daily, self._last_data.get("activities"))
+            res = self._store_local(daily, self._last_data.get("activities"))
+            res["strength_sets"] = self._store_strength_local(strength)
+            return res
 
         import psycopg2  # lazy: not needed in local mode
         log.info("Writing results to database...")
@@ -260,6 +269,7 @@ class EnhancedGarminDataFetcher:
                     "daily_metrics": self._upsert_daily_metrics(cur, daily),
                     "activities": self._upsert_activities(cur, self._last_data.get("activities")),
                     "bb_events": self._upsert_bb_events(cur, self._last_data.get("body_battery")),
+                    "strength_sets": self._upsert_strength(cur, strength),
                 }
 
     def classify_training_intensity(self) -> Dict[str, Any]:
@@ -389,6 +399,67 @@ class EnhancedGarminDataFetcher:
         acts = self._fetch_activities(start, end)
         raw["activities"] = self._activities_frame(acts)
         return raw
+
+    # ── FIT files / strength sets ─────────────────────────────
+    def _fetch_fit_data(self, acts: Optional[pd.DataFrame]) -> List[Dict[str, Any]]:
+        """Download (cached) FIT files for fetched activities; parse sets of strength ones.
+
+        A failure for one activity is logged and skipped - it never breaks the fetch.
+        """
+        rows: List[Dict[str, Any]] = []
+        if acts is None or acts.empty or self.api is None:
+            return rows
+        fit_dir = self.data_dir / "raw" / "fit"
+        for _, a in acts.iterrows():
+            aid = _safe_val(a.get("activity_id"))
+            if aid is None:
+                continue
+            try:
+                if a.get("type_key") == "strength_training":
+                    rows.extend(fit_activity.fetch_strength_sets(self.api, aid, fit_dir))
+                else:
+                    fit_activity.download_fit(self.api, aid, fit_dir)
+            except GarminAuthError:
+                raise
+            except Exception as e:  # noqa: BLE001 - isolate per-activity failures
+                self.failures["fit"] += 1
+                log.warning("FIT download/parse failed for activity %s: %s", aid, e)
+        return rows
+
+    def _store_strength_local(self, rows: List[Dict[str, Any]]) -> int:
+        if not rows:
+            return 0
+        cols = ["activity_id", "set_index", "set_type", "start_time", "duration_sec", "reps", "weight_kg",
+                "category_code", "category_name", "subtype_code", "exercise_name", "hr_avg", "hr_max",
+                "hr_min", "hr_end", "hr_recovery", "volume_kg", "est_1rm_kg"]
+        df = pd.DataFrame(rows).reindex(columns=cols)
+        path = self.data_dir / "strength_sets.csv"
+        if path.exists():
+            old = pd.read_csv(path, dtype=object).reindex(columns=cols)
+            for frame in (df, old):
+                frame["activity_id"] = frame["activity_id"].astype(str)
+                frame["set_index"] = frame["set_index"].astype(str)
+            df = df.astype(object)
+            df = df.set_index(["activity_id", "set_index"]).combine_first(
+                old.set_index(["activity_id", "set_index"])).reset_index()
+        df = df.reindex(columns=cols)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(path, index=False)
+        return len(rows)
+
+    def _upsert_strength(self, cur: Any, rows: List[Dict[str, Any]]) -> int:
+        if not rows:
+            return 0
+        try:
+            from .base_schema import ensure_strength_sets_table, upsert_strength_sets
+        except ImportError:
+            from base_schema import ensure_strength_sets_table, upsert_strength_sets
+        try:
+            ensure_strength_sets_table(cur)
+            return upsert_strength_sets(cur, rows)
+        except Exception as e:  # noqa: BLE001
+            log.warning("strength_sets upsert failed: %s", e)
+            return 0
 
     # ── mapping ───────────────────────────────────────────────
     @staticmethod

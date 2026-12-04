@@ -52,6 +52,43 @@ def _daily_col_sql(col: str) -> str:
 
 _DAILY_DEFS = [_daily_col_sql(c) for c in DAILY_COLS] + [f"{c} DOUBLE PRECISION" for c in MERGE_DAILY_COLS]
 
+# Per-set strength data parsed from FIT files (see fit_activity.py).  Rows are
+# keyed (activity_id, set_index); activity_id references activities logically
+# (no hard FK so sets can be backfilled before/independently of the activity row).
+STRENGTH_SETS_SQL = """CREATE TABLE IF NOT EXISTS strength_sets (
+    activity_id BIGINT NOT NULL,
+    set_index INTEGER NOT NULL,
+    set_type TEXT,
+    start_time TIMESTAMP,
+    duration_sec DOUBLE PRECISION,
+    reps INTEGER,
+    weight_kg DOUBLE PRECISION,
+    category_code INTEGER,
+    category_name TEXT,
+    subtype_code INTEGER,
+    exercise_name TEXT,
+    candidate_categories JSONB,
+    hr_avg DOUBLE PRECISION,
+    hr_max INTEGER,
+    hr_min INTEGER,
+    hr_end INTEGER,
+    hr_recovery INTEGER,
+    volume_kg DOUBLE PRECISION,
+    est_1rm_kg DOUBLE PRECISION,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (activity_id, set_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_strength_sets_exercise ON strength_sets(exercise_name, activity_id)
+"""
+
+STRENGTH_SET_COLS = [
+    "activity_id", "set_index", "set_type", "start_time", "duration_sec", "reps", "weight_kg",
+    "category_code", "category_name", "subtype_code", "exercise_name", "candidate_categories",
+    "hr_avg", "hr_max", "hr_min", "hr_end", "hr_recovery", "volume_kg", "est_1rm_kg",
+]
+
 BASE_SCHEMA_SQL = (
     "CREATE TABLE IF NOT EXISTS daily_metrics (\n    "
     + ",\n    ".join(_DAILY_DEFS)
@@ -110,8 +147,9 @@ CREATE TABLE IF NOT EXISTS body_battery_events (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX IF NOT EXISTS idx_bb_events_date ON body_battery_events(date DESC)
-"""
+CREATE INDEX IF NOT EXISTS idx_bb_events_date ON body_battery_events(date DESC);
+
+""" + STRENGTH_SETS_SQL
 )
 
 
@@ -121,3 +159,40 @@ def bootstrap_base_schema(cur) -> None:
         stmt = stmt.strip()
         if stmt:
             cur.execute(stmt)
+
+
+def ensure_strength_sets_table(cur) -> None:
+    """Create ``strength_sets`` (+ index) if missing (idempotent)."""
+    for stmt in STRENGTH_SETS_SQL.split(";"):
+        stmt = stmt.strip()
+        if stmt:
+            cur.execute(stmt)
+
+
+def upsert_strength_sets(cur, sets, activity_id=None) -> int:
+    """Upsert per-set rows (dicts from ``fit_activity.build_sets``) by (activity_id, set_index)."""
+    import json
+
+    n = 0
+    update = ", ".join(f"{c} = EXCLUDED.{c}" for c in STRENGTH_SET_COLS[2:])
+    sql = (
+        f"INSERT INTO strength_sets ({','.join(STRENGTH_SET_COLS)}) "
+        f"VALUES ({','.join('%s::jsonb' if c == 'candidate_categories' else '%s' for c in STRENGTH_SET_COLS)}) "
+        f"ON CONFLICT (activity_id, set_index) DO UPDATE SET {update}, updated_at = NOW()"
+    )
+    for s in sets or []:
+        aid = s.get("activity_id", activity_id)
+        if aid is None or s.get("set_index") is None:
+            continue
+        vals = []
+        for c in STRENGTH_SET_COLS:
+            if c == "activity_id":
+                vals.append(int(aid))
+            elif c == "candidate_categories":
+                vals.append(json.dumps(s.get("candidates") if s.get("candidates") is not None
+                                       else s.get(c) or []))
+            else:
+                vals.append(s.get(c))
+        cur.execute(sql, vals)
+        n += 1
+    return n

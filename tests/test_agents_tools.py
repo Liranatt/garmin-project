@@ -15,6 +15,13 @@ import pytest
 # We import the module and grab the underlying _run methods.
 import enhanced_agents as _agents_mod
 
+@pytest.fixture(autouse=True)
+def _whitelist_columns(monkeypatch):
+    """Column whitelist normally comes from information_schema; stub it for mocked-DB tests."""
+    monkeypatch.setattr(_agents_mod, "_get_daily_metric_columns",
+                        lambda conn: {"hrv", "sleep", "stress_level", "resting_hr"})
+
+
 # The @tool decorator stores the original function; calling .run() invokes it.
 # We'll define thin wrappers that call the right interface.
 

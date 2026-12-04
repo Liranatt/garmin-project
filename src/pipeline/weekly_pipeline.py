@@ -182,7 +182,15 @@ class WeeklySyncPipeline:
         return counts, training
 
     def _compute_correlations(self, training_days=None) -> Dict[str, Any]:
-        """Run the correlation engine for all benchmark periods."""
+        """Run the correlation engine for all benchmark periods.
+
+        ``training_days`` (the fetcher's 7-day intensity classification) is passed
+        through for display only. The engine builds its training features
+        (daily EPOC, active minutes by sport, Banister CTL/ATL/TSB, EWMA ACWR)
+        from the full ``activities`` history itself, so the old zero-filled
+        7-day columns no longer exist and --analyze (no fetch) gets the same
+        features as a full run.
+        """
         try:
             engine = CorrelationEngine(self.conn_str)
             result = engine.compute_benchmarks(training_days=training_days)
@@ -219,6 +227,49 @@ class WeeklySyncPipeline:
         )
         return str(result)
 
+    _WEEKLY_COLS = ("date", "resting_hr", "hrv_last_night", "sleep_score", "sleep_seconds",
+                    "stress_level", "training_readiness", "bb_drained", "total_steps")
+
+    @classmethod
+    def _weekly_stats(cls, cur, week_start):
+        """Weekly averages/sums with the SAME per-column non-wear masking as the
+        correlation engine (analytics/data_hygiene.py): today's partial row is
+        dropped and watch-off values (stored as real zeros) are excluded column
+        by column, e.g. a day worn only in the daytime keeps its steps/stress
+        but not its resting HR.
+
+        Returns (avg_rhr, avg_hrv, avg_sleep, avg_stress, avg_readiness,
+        total_bb_drained, total_steps), None where no valid day exists.
+        """
+        import pandas as pd
+        try:
+            from ..analytics.data_hygiene import apply_data_hygiene
+        except ImportError:
+            from analytics.data_hygiene import apply_data_hygiene
+
+        cur.execute(
+            "SELECT date, resting_hr, hrv_last_night, sleep_score, sleep_seconds, stress_level, "
+            "training_readiness, bb_drained, total_steps "
+            "FROM daily_metrics WHERE date >= %s ORDER BY date",  # same order as _WEEKLY_COLS
+            (week_start,),
+        )
+        wk = pd.DataFrame(cur.fetchall(), columns=list(cls._WEEKLY_COLS))
+        for c in cls._WEEKLY_COLS[1:]:
+            wk[c] = pd.to_numeric(wk[c], errors="coerce")
+        wk, _ = apply_data_hygiene(wk)
+
+        def _agg(col: str, how: str):
+            s = wk[col].dropna() if col in wk.columns else pd.Series(dtype=float)
+            if s.empty:
+                return None
+            return float(s.mean() if how == "mean" else s.sum())
+
+        return (
+            _agg("resting_hr", "mean"), _agg("hrv_last_night", "mean"), _agg("sleep_score", "mean"),
+            _agg("stress_level", "mean"), _agg("training_readiness", "mean"),
+            _agg("bb_drained", "sum"), _agg("total_steps", "sum"),
+        )
+
     def _save_insights(self, insights: str, analysis_status: str, pipeline_status: Dict[str, Any]):
         """Persist AI insights to weekly_summaries with status metadata."""
         week_start = date.today() - timedelta(days=date.today().weekday())
@@ -228,22 +279,7 @@ class WeeklySyncPipeline:
         conn.autocommit = True
         cur = conn.cursor()
 
-        cur.execute(
-            """
-            SELECT
-                AVG(resting_hr)          AS avg_rhr,
-                AVG(hrv_last_night)      AS avg_hrv,
-                AVG(sleep_score)         AS avg_sleep,
-                AVG(stress_level)        AS avg_stress,
-                AVG(training_readiness)  AS avg_readiness,
-                SUM(bb_drained)          AS total_load,
-                SUM(total_steps)         AS total_steps
-            FROM daily_metrics
-            WHERE date >= %s
-            """,
-            (week_start,),
-        )
-        stats = cur.fetchone()
+        stats = self._weekly_stats(cur, week_start)
 
         cur.execute("SELECT COUNT(*) FROM activities WHERE date >= %s", (week_start,))
         activity_count = cur.fetchone()[0]

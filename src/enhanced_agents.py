@@ -8,11 +8,13 @@ from crewai import Agent, Task, Crew, Process, LLM
 from crewai.tools import tool
 import pandas as pd
 import psycopg2
+from psycopg2 import sql as pg_sql
 import json
 import os
+import re
 import logging
 from datetime import date, timedelta
-from typing import Any, List
+from typing import Any, List, Optional
 from dotenv import load_dotenv
 try:
     from .db_utils import get_conn_str as _get_conn_str
@@ -55,21 +57,92 @@ def run_sql_query(query: str) -> str:
     
     Use this to analyze patterns, correlations, and trends.
     """
-    # Safety guard: reject any write operations (agents should only read)
-    forbidden = ['INSERT', 'UPDATE', 'DELETE', 'DROP', 'ALTER', 'TRUNCATE', 'CREATE']
-    query_upper = query.strip().upper()
-    for keyword in forbidden:
-        if keyword in query_upper:
-            return f"Error: {keyword} operations are not allowed. This tool is read-only."
+    # Safety guard (the query text is LLM-generated and can be steered by prompt
+    # injection): a keyword screen for a clear error message, then structural
+    # checks, then a READ ONLY transaction with a statement timeout so that the
+    # database itself rejects writes even if the screen is bypassed.
+    err = _check_read_only_sql(query)
+    if err:
+        return err
     try:
-        conn = psycopg2.connect(_get_conn_str())
-        df = pd.read_sql_query(query, conn)
-        conn.close()
+        conn = psycopg2.connect(_get_conn_str(), options="-c statement_timeout=15000")
+        try:
+            conn.set_session(readonly=True, autocommit=False)
+            df = pd.read_sql_query(query.strip().rstrip(";"), conn)
+        finally:
+            conn.rollback()
+            conn.close()
         if df.empty:
             return "Query returned no results."
-        return df.to_string(index=False)
+        return df.head(500).to_string(index=False)
     except Exception as e:
         return f"SQL Error: {e}"
+
+
+_SQL_FORBIDDEN = (
+    "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE", "CREATE", "MERGE", "COPY",
+    "GRANT", "REVOKE", "CALL", "DO", "VACUUM", "LOCK", "SET", "RESET", "COMMENT", "REFRESH",
+    "PG_READ_FILE", "PG_READ_BINARY_FILE", "PG_LS_DIR", "PG_STAT_FILE", "LO_IMPORT", "LO_EXPORT",
+    "DBLINK", "SET_CONFIG", "PG_TERMINATE_BACKEND", "PG_CANCEL_BACKEND", "PG_SLEEP",
+    # functions that execute an SQL *string* (would bypass this screen) or touch server files
+    "QUERY_TO_XML", "QUERY_TO_XMLSCHEMA", "QUERY_TO_XML_AND_XMLSCHEMA", "LO_GET", "LO_PUT",
+    "LO_FROM_BYTEA", "PG_LS_LOGDIR", "PG_LS_WALDIR", "PG_LS_TMPDIR",
+)
+
+
+def _check_read_only_sql(query: str) -> Optional[str]:
+    """Return an error string unless ``query`` is a single SELECT / WITH statement."""
+    if not isinstance(query, str) or not query.strip():
+        return "Error: empty query."
+    q = query.strip().rstrip(";").strip()
+    upper = q.upper()
+    for keyword in _SQL_FORBIDDEN:
+        # word match, so columns such as created_at / updated_at are not rejected
+        if re.search(rf"\b{keyword}\b", upper):
+            return f"Error: {keyword} operations are not allowed. This tool is read-only."
+    if ";" in q:
+        return "Error: only a single SELECT statement is allowed."
+    if not re.match(r"(SELECT|WITH)\b", upper):
+        return "Error: only SELECT / WITH queries are allowed. This tool is read-only."
+    return None
+
+
+_NUMERIC_PG_TYPES = ("integer", "bigint", "smallint", "numeric", "double precision", "real")
+
+
+def _get_daily_metric_columns(conn) -> set:
+    """Numeric column names of daily_metrics, read from the live schema.
+
+    Used as a whitelist for every identifier that an LLM-supplied argument
+    may reach in SQL (identifiers cannot be parameterised, so they are
+    validated against this set and then quoted with psycopg2.sql.Identifier).
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'daily_metrics' "
+            "AND data_type = ANY(%s)",
+            (list(_NUMERIC_PG_TYPES),),
+        )
+        return {row[0] for row in cur.fetchall()}
+
+
+def _validate_metric_names(conn, *names: str):
+    """Return an error string if any name is not a numeric daily_metrics column, else None."""
+    valid = _get_daily_metric_columns(conn)
+    for name in names:
+        if not isinstance(name, str) or name not in valid:
+            shown = ", ".join(sorted(valid)[:40])
+            return (f"Error: unknown metric {str(name)[:40]!r}. "
+                    f"Use a numeric daily_metrics column such as: {shown}")
+    return None
+
+
+def _clamp_int(value, lo: int, hi: int, default: int) -> int:
+    try:
+        return max(lo, min(hi, int(value)))
+    except (TypeError, ValueError):
+        return default
 
 
 @tool("Calculate Correlation")
@@ -80,15 +153,23 @@ def calculate_correlation(metric1: str, metric2: str, days: int = 30) -> str:
     Returns correlation coefficient and interpretation.
     """
     try:
+        days = _clamp_int(days, 1, 3650, 30)
         conn = psycopg2.connect(_get_conn_str())
-        query = f"""
-            SELECT {metric1}, {metric2}
-            FROM daily_metrics
-            WHERE date >= CURRENT_DATE - INTERVAL '{days} days'
-            AND {metric1} IS NOT NULL AND {metric2} IS NOT NULL
-        """
-        df = pd.read_sql_query(query, conn)
+        err = _validate_metric_names(conn, metric1, metric2)
+        if err is None and metric1 == metric2:
+            err = "Error: metric1 and metric2 must be different columns."
+        if err:
+            conn.close()
+            return err
+        m1, m2 = pg_sql.Identifier(metric1), pg_sql.Identifier(metric2)
+        query = pg_sql.SQL(
+            "SELECT {m1} AS metric1, {m2} AS metric2 FROM daily_metrics "
+            "WHERE date >= CURRENT_DATE - %s * INTERVAL '1 day' "
+            "AND {m1} IS NOT NULL AND {m2} IS NOT NULL"
+        ).format(m1=m1, m2=m2)
+        df = pd.read_sql_query(query, conn, params=(days,))
         conn.close()
+        df.columns = [metric1, metric2]
         if len(df) < 5:
             return "Not enough data points for correlation"
         corr = df[metric1].corr(df[metric2])
@@ -113,15 +194,18 @@ def find_best_days(metric: str, top_n: int = 5) -> str:
     Example: find_best_days("training_readiness", 5)
     """
     try:
+        top_n = _clamp_int(top_n, 1, 100, 5)
         conn = psycopg2.connect(_get_conn_str())
-        query = f"""
-            SELECT date, {metric}
-            FROM daily_metrics
-            WHERE {metric} IS NOT NULL
-            ORDER BY {metric} DESC
-            LIMIT {top_n}
-        """
-        df = pd.read_sql_query(query, conn)
+        err = _validate_metric_names(conn, metric)
+        if err:
+            conn.close()
+            return err
+        col = pg_sql.Identifier(metric)
+        query = pg_sql.SQL(
+            "SELECT date, {col} FROM daily_metrics WHERE {col} IS NOT NULL "
+            "ORDER BY {col} DESC LIMIT %s"
+        ).format(col=col)
+        df = pd.read_sql_query(query, conn, params=(top_n,))
         conn.close()
         return f"Top {top_n} days for {metric}:\n" + df.to_string(index=False)
     except Exception as e:
@@ -135,15 +219,19 @@ def analyze_pattern(metric: str, days: int = 30) -> str:
     Example: analyze_pattern("stress_level", 30)
     """
     try:
+        days = _clamp_int(days, 1, 3650, 30)
         conn = psycopg2.connect(_get_conn_str())
-        query = f"""
-            SELECT date, {metric}
-            FROM daily_metrics
-            WHERE date >= CURRENT_DATE - INTERVAL '{days} days'
-            AND {metric} IS NOT NULL
-            ORDER BY date
-        """
-        df = pd.read_sql_query(query, conn)
+        err = _validate_metric_names(conn, metric)
+        if err:
+            conn.close()
+            return err
+        col = pg_sql.Identifier(metric)
+        query = pg_sql.SQL(
+            "SELECT date, {col} AS {alias} FROM daily_metrics "
+            "WHERE date >= CURRENT_DATE - %s * INTERVAL '1 day' "
+            "AND {col} IS NOT NULL ORDER BY date"
+        ).format(col=col, alias=pg_sql.Identifier(metric))
+        df = pd.read_sql_query(query, conn, params=(days,))
         conn.close()
         if len(df) < 5:
             return "Not enough data for pattern analysis"
@@ -321,7 +409,8 @@ class AdvancedHealthAgents:
             role='Statistical Interpreter',
             goal='Interpret EVERY section of the pre-computed correlation data and assess cross-timeframe stability',
             backstory="""You are a statistics interpreter and longitudinal analysis expert.
-            Your job has two parts:
+            Your job has two parts (plus the stated-hypothesis models, which are
+            the primary evidence and are reported first):
 
             PART 1 — SINGLE-WINDOW INTERPRETATION:
             Read the full correlation analysis and translate it into clear findings.
@@ -340,12 +429,18 @@ class AdvancedHealthAgents:
 
             PART 2 — CROSS-TIMEFRAME STABILITY (if multi-window data provided):
             Compare across time windows and classify:
-            ROBUST = stable across ALL windows
-            STABLE = appears at 2+ adjacent windows
-            EMERGING = only at shortest window
-            SPARSE = too few data points
-            Correlations that STRENGTHEN as n grows = trustworthy.
-            Correlations that WEAKEN as n grows = likely spurious.
+            IMPORTANT: the benchmark windows are NESTED (all end today; long windows
+            contain the short ones), so agreement across windows is NOT replication
+            and must never be called "robust". Replication evidence is ONLY:
+            REPLICATED = same sign and p<0.05 in BOTH non-overlapping halves of the
+            history (see [SPLIT-HALF REPLICATION] and the split-half flag on each
+            [STATED-HYPOTHESIS MODELS] row); NOT REPLICATED = unconfirmed/exploratory;
+            SPARSE = window too short to split (<60 days).
+            Cross-window changes in r are descriptive only (recent vs long baseline).
+            Treat the [STATED-HYPOTHESIS MODELS] section as the PRIMARY evidence; the
+            screening lists are exploratory, FDR-controlled and exclude definitional pairs.
+            Only KL-divergence findings that passed the permutation null are real
+            candidates; if none are listed, say there are none.
 
             For each section, report:
             - KEY FINDING (1-2 sentences)
@@ -884,6 +979,10 @@ class AdvancedHealthAgents:
                 You are given pre-computed correlation analysis AND optionally
                 multi-window comparison data. Your job is to interpret ALL of it.
 
+                PART 0 — STATED-HYPOTHESIS MODELS (PRIMARY EVIDENCE, report first):
+                Report every row of [STATED-HYPOTHESIS MODELS] with coefficient, 95% CI,
+                n, FDR q and the split-half flag. Do not promote screening lists above them.
+
                 PART 1 — SINGLE-WINDOW (cover ALL 10 sections):
                 1. Training Intensity Classification
                 2. Same-Day Correlations (top 5 pairs)
@@ -898,7 +997,10 @@ class AdvancedHealthAgents:
 
                 PART 2 — CROSS-TIMEFRAME (if comparison data available):
                 Track key findings across ALL windows (7d to 365d).
-                Classify: ROBUST / STABLE / EMERGING / SPARSE.
+                Windows are NESTED, so cross-window agreement is NOT replication.
+                Classify ONLY with: REPLICATED (same sign and p<0.05 in both
+                non-overlapping halves) / NOT REPLICATED / SPARSE (window <60 days).
+                Never use the word ROBUST for cross-window agreement.
                 Show tables: | Metric Pair | 7d r | 14d r | 30d r | Verdict |
 
                 DO NOT give advice. ONLY interpret numbers.

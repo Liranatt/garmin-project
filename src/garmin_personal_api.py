@@ -119,13 +119,13 @@ class GarminPersonalAPI:
         retry=retry_if_exception_type(_Retryable),
         reraise=True,
     )
-    def _request(self, path: str, params: Optional[dict]) -> requests.Response:
+    def _request(self, path: str, params: Optional[dict], accept: str = "application/json") -> requests.Response:
         self._throttle()
         try:
             resp = self.session.get(
                 self.base_url + path,
                 params=params,
-                headers={"Authorization": f"Bearer {self._jwt}", "Accept": "application/json"},
+                headers={"Authorization": f"Bearer {self._jwt}", "Accept": accept},
                 timeout=self.timeout,
             )
         except requests.RequestException as e:
@@ -160,3 +160,28 @@ class GarminPersonalAPI:
             return resp.json()
         except ValueError as e:
             raise GarminAPIError(f"Non-JSON response on {path}", status=resp.status_code, path=path) from e
+
+    def get_bytes(self, path: str, **params: Any) -> Optional[bytes]:
+        """GET ``path`` and return the raw response body (e.g. a zipped FIT file).
+
+        Same auth / 401 re-exchange / backoff / throttle behaviour as :meth:`get`.
+        Returns ``None`` for 204/empty bodies; raises GarminNotAvailable on 404.
+        """
+        params = {k: v for k, v in params.items() if v is not None} or None
+        if not self._jwt:
+            self.authenticate()
+        accept = "*/*"
+        resp = self._request(path, params, accept)
+        if resp.status_code == 401:
+            log.info("JWT rejected; re-exchanging API key once.")
+            self.authenticate()
+            resp = self._request(path, params, accept)
+        if resp.status_code in (401, 403):
+            raise GarminAuthError(f"HTTP {resp.status_code} on {path}", status=resp.status_code, path=path)
+        if resp.status_code == 404:
+            raise GarminNotAvailable(f"HTTP 404 on {path}", status=404, path=path)
+        if resp.status_code >= 400:
+            raise GarminAPIError(f"HTTP {resp.status_code} on {path}", status=resp.status_code, path=path)
+        if resp.status_code == 204 or not resp.content:
+            return None
+        return resp.content

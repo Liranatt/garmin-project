@@ -43,6 +43,15 @@ from scipy import stats as sp_stats
 from statsmodels.tsa.stattools import adfuller
 from dotenv import load_dotenv
 from analytics.markov_layer import compute_markov_layer
+from analytics.stats_utils import (
+    same_family, to_calendar, lag1_autocorr, adjusted_pearson,
+    adjusted_pearson_arrays, benjamini_hochberg,
+)
+from analytics.data_hygiene import apply_data_hygiene
+from analytics.training_load import daily_training_features, load_activities
+from analytics.hypothesis_models import (
+    fit_hypothesis_models, format_hypothesis_section, LOAD_COL,
+)
 
 try:
     from .db_utils import get_conn_str, with_sslmode
@@ -83,7 +92,7 @@ RENAME_MAP = {
 KEY_TARGETS = [
     "training_readiness", "sleep_score", "hrv_last_night",
     "stress_level", "bb_charged", "resting_hr",
-    "vo2_max_running", "acwr",
+    "vo2_max_running",
 ]
 
 # Key metrics to include in the metric-ranges section of the summary
@@ -91,7 +100,7 @@ KEY_RANGE_METRICS = [
     "resting_hr", "sleep_score", "hrv_last_night", "stress_level",
     "training_readiness", "bb_charged", "bb_drained", "total_steps",
     "deep_sleep_sec", "rem_sleep_sec",
-    "training_hard_minutes", "training_has_upper", "training_has_lower",
+    "train_load", "train_ctl", "train_atl", "train_tsb", "train_acwr",
     "vo2_max_running", "vo2_max_running_delta", "acwr",
     "daily_load_acute", "daily_load_chronic",
     "race_time_5k", "race_time_5k_delta",
@@ -123,6 +132,14 @@ SMOOTH_ALPHA_MAX  = 0.25   # ceiling ג€” cap smoothing for very small n
 
 # Minimum transitions per conditioning level for KL to be computed
 MIN_TRANSITIONS_KL = 5
+
+# Statistical-control settings (review of 2026-12)
+FDR_Q = 0.10            # Benjamini-Hochberg q threshold for flagging pairs
+FLAG_ABS_R = 0.3        # ... and minimum effect size
+MIN_N_MODEL = 40        # minimum complete cases for conditioned AR(1) models
+N_PERMUTATIONS = 200    # circular-shift permutations for the KL null
+MIN_IMPROVEMENT = 0.01   # conditioned AR(1): required adjusted-R2 gain over AR(1) on the same sample
+MIN_N_PAIR = 30         # minimum complete pairs for a correlation to be tested at all
 
 
 def _adaptive_alpha(n_transitions: int) -> float:
@@ -243,7 +260,12 @@ class CorrelationEngine:
     def _compute_raw_with_status(
         self, training_days: Optional[Dict] = None, date_start=None, date_end=None
     ) -> Dict[str, Any]:
-        """Run layers 0-3 and return summary plus analysis_status metadata."""
+        """Run layers 0-3 and return summary plus analysis_status metadata.
+
+        ``training_days`` (the fetcher's 7-day intensity classification) is now
+        informational only (printed in the summary); model features come from
+        the full-history ``activities``-derived columns added in layer 0.
+        """
         result: Dict[str, Any] = {
             "summary": "",
             "analysis_status": "success",
@@ -260,8 +282,9 @@ class CorrelationEngine:
             return result
 
         n_days = len(df)
+        hygiene = getattr(df, "attrs", {}).get("hygiene")
+        training_for_summary = None
         if training_days:
-            # Normalize to datetime.date to avoid Timestamp vs date comparison
             def _to_date(val):
                 if isinstance(val, str):  # classify_training_intensity keys are ISO strings
                     return date.fromisoformat(val[:10])
@@ -271,28 +294,14 @@ class CorrelationEngine:
 
             min_date = _to_date(df["date"].min())
             max_date = _to_date(df["date"].max())
-            td_filtered = {d: v for d, v in training_days.items()
-                           if min_date <= _to_date(d) <= max_date}
-            df["training_hard_minutes"] = df["date"].apply(
-                lambda d: td_filtered.get(_to_date(d), {}).get("hard_minutes", 0)
-            )
-            df["training_has_upper"] = df["date"].apply(
-                lambda d: 1 if td_filtered.get(_to_date(d), {}).get("has_upper", False) else 0
-            )
-            df["training_has_lower"] = df["date"].apply(
-                lambda d: 1 if td_filtered.get(_to_date(d), {}).get("has_lower", False) else 0
-            )
-            for tc in ["training_hard_minutes", "training_has_upper", "training_has_lower"]:
-                if df[tc].notna().sum() >= 5 and tc not in metrics:
-                    metrics.append(tc)
-            log.info("   Added training columns -> %d total metrics", len(metrics))
-            training_for_summary = td_filtered
-        else:
-            training_for_summary = None
+            training_for_summary = {d: v for d, v in training_days.items()
+                                    if min_date <= _to_date(d) <= max_date} or None
 
-        data = df[metrics].copy()
+        # Calendar-indexed frame (full daily DatetimeIndex): every shift is calendar-based.
+        data = to_calendar(df[["date", *metrics]])
         data_with_date = df[["date", *metrics]].copy()
 
+        self._pair_diag = {}
         try:
             sig_pairs, lag1_results = self._layer1_pearson(data, metrics)
             normality = self._layer2a_normality(data, metrics)
@@ -307,6 +316,22 @@ class CorrelationEngine:
             result["analysis_status"] = "failed"
             result["degraded_reasons"] = ["core_layer_failure"]
             return result
+        pair_diag = dict(getattr(self, "_pair_diag", {}) or {})
+
+        hypothesis: Dict[str, Any] = {"rows": [], "n_tests": 0, "skipped": []}
+        try:
+            if LOAD_COL in data.columns:
+                hypothesis = fit_hypothesis_models(data)
+        except Exception as e:
+            log.warning("Hypothesis models failed; continuing in degraded mode: %s", e)
+            result["analysis_status"] = "degraded"
+            result["degraded_reasons"].append("hypothesis_models_failed")
+
+        replication = None
+        try:
+            replication = self._split_half_replication(data, sig_pairs, lag1_results)
+        except Exception as e:
+            log.warning("Split-half replication failed: %s", e)
 
         markov_results: List[Dict[str, Any]] = []
         try:
@@ -330,6 +355,10 @@ class CorrelationEngine:
             rolling_corr_results,
             multi_lag_results,
             training_for_summary,
+            hygiene=hygiene,
+            hypothesis=hypothesis,
+            replication=replication,
+            pair_diag=pair_diag,
         )
 
         if result["degraded_reasons"]:
@@ -342,16 +371,18 @@ class CorrelationEngine:
         n_normal = sum(1 for s, _ in normality.values() if s == "normal")
         n_nonnorm = sum(1 for s, _ in normality.values() if s == "non_normal")
         n_markov_reliable = sum(1 for mr in markov_results if mr["confidence"] in ("HIGH", "GOOD"))
+        n_kl_sig = sum(1 for mr in markov_results if mr.get("kl_significant"))
         log.info(
             "\n   COMPUTATION DIGEST (%s, %d days)\n"
             "   Layer 0 Load & Clean    : %d metrics\n"
-            "   Layer 1a Same-day       : %d significant pairs\n"
-            "   Layer 1b Lag-1          : %d predictors\n"
+            "   Layer 1a Same-day       : %d flagged pairs (FDR)\n"
+            "   Layer 1b Lag-1          : %d flagged predictors (FDR)\n"
             "   Layer 2a Normality      : %d normal, %d non-normal\n"
             "   Layer 2b AR(1)          : %d models\n"
             "   Layer 2c Anomalies      : %d anomalies\n"
             "   Layer 2d Cond AR        : %d models\n"
-            "   Layer 2e Markov + KL    : %d models (%d reliable)\n"
+            "   Hypothesis models       : %d tested coefficients\n"
+            "   Layer 2e Markov + KL    : %d models (%d reliable, %d KL findings p<0.05)\n"
             "   Layer 3 Summary         : %d chars (~%d tokens)",
             f"{df['date'].min()} -> {df['date'].max()}",
             n_days,
@@ -363,8 +394,10 @@ class CorrelationEngine:
             len(ar1_results),
             len(anomalies),
             len(cond_ar1_results),
+            hypothesis.get("n_tests", 0),
             len(markov_results),
             n_markov_reliable,
+            n_kl_sig,
             len(summary),
             len(summary) // 4,
         )
@@ -372,10 +405,8 @@ class CorrelationEngine:
         result["summary"] = summary
         # Attach raw layer data for storage (JSON-safe)
         result["raw_results"] = {
-            "pearson_pairs": [{"m1": p[0], "m2": p[1], "r": float(p[2]), "p": float(p[3]), "n": int(p[4]) if len(p) > 4 else 0}
-                              for p in sig_pairs] if sig_pairs else [],
-            "lag1_pairs": [{"m1": l[0], "m2": l[1], "r": float(l[2]), "p": float(l[3]) if len(l) > 3 else 0, "n": int(l[4]) if len(l) > 4 else 0}
-                           for l in lag1_results] if lag1_results else [],
+            "pearson_pairs": [self._pair_json(p) for p in sig_pairs] if sig_pairs else [],
+            "lag1_pairs": [self._pair_json(l) for l in lag1_results] if lag1_results else [],
             "ar1_results": {a[0]: {"phi": float(a[1]), "r2": float(a[2])}
                             for a in ar1_results} if ar1_results else {},
             "n_anomalies": len(anomalies),
@@ -383,8 +414,30 @@ class CorrelationEngine:
             "n_markov": len(markov_results),
             "n_metrics": len(metrics),
             "n_days": n_days,
+            "pair_diag": pair_diag,
+            "hygiene": {k: v for k, v in (hygiene or {}).items() if k != "masked_dates"},
+            "hypothesis_models": hypothesis.get("rows", []),
+            "replication": ({k: v for k, v in replication.items() if k != "rows"} | {
+                "rows": [r for r in replication["rows"] if r["replicated"]]}) if replication else None,
+            "kl_findings": [
+                {"target": m["target"], "cond": m["best_cond"], "kl": float(m["best_kl"]),
+                 "perm_p": m["perm_p"], "perm_q": m.get("perm_q"),
+                 "n_perm": m.get("n_perm", 0)}
+                for m in markov_results if m.get("kl_significant")
+            ],
         }
         return result
+
+    @staticmethod
+    def _pair_json(p: Tuple) -> Dict[str, Any]:
+        out = {"m1": p[0], "m2": p[1], "r": float(p[2]),
+               "p": float(p[3]) if len(p) > 3 else 0.0,
+               "n": int(p[4]) if len(p) > 4 else 0}
+        if len(p) > 5:
+            out["q"] = float(p[5])
+        if len(p) > 6:
+            out["n_eff"] = round(float(p[6]), 1)
+        return out
 
     def _get_data_range(self):
         """Return (earliest_date, latest_date, total_days) from daily_metrics."""
@@ -456,7 +509,9 @@ class CorrelationEngine:
 
             # Clamp start to earliest available data
             actual_start = max(ds, earliest)
-            actual_end = min(de, latest)
+            # today's row is an incomplete partial day and is dropped in layer 0, so it
+            # does not count towards a window's available days
+            actual_end = min(de, latest, date.today() - timedelta(days=1))
             potential_days = (actual_end - actual_start).days + 1
 
             if potential_days < 5:
@@ -728,21 +783,21 @@ class CorrelationEngine:
         lines.append("   across windows? Useful for spotting recent shifts vs")
         lines.append("   long-term baselines.")
         lines.append("")
-        lines.append("6. CONFIDENCE TIERS:")
-        lines.append("   - ROBUST: Finding appears at ALL available windows")
-        lines.append("     ג†’ highest confidence, treat as established.")
-        lines.append("   - STABLE: Appears in 2+ adjacent windows")
-        lines.append("     ג†’ good confidence, likely real.")
-        lines.append("   - EMERGING: Only at the shortest window")
-        lines.append("     ג†’ recent development, needs monitoring.")
-        lines.append("   - LONGER-WINDOW-ONLY: Only at longer windows")
-        lines.append("     ג†’ needs more data to detect, not visible short-term.")
-        lines.append("   - SPARSE: Window had too few data points")
-        lines.append("     ג†’ DATA SPARSITY, not physiological change.")
+        lines.append("6. REPLICATION (NOT cross-window agreement):")
+        lines.append("   The windows above are NESTED (every window ends today and the long")
+        lines.append("   windows contain the short ones), so a finding appearing in several")
+        lines.append("   windows is mostly the same data counted repeatedly. It is NOT replication.")
+        lines.append("   Use ONLY the [SPLIT-HALF REPLICATION] section of each long window and the")
+        lines.append("   split-half flag on the [STATED-HYPOTHESIS MODELS] rows:")
+        lines.append("   - REPLICATED: same sign and p<0.05 in BOTH non-overlapping halves of")
+        lines.append("     the history -> supported.")
+        lines.append("   - NOT REPLICATED: report as unconfirmed / exploratory.")
+        lines.append("   - SPARSE: window too short (<60 days) to split -> no replication claim.")
+        lines.append("   Window-to-window changes in r are descriptive (recent vs long baseline).")
         lines.append("")
-        lines.append("7. KEY INSIGHT: Which findings are MOST and LEAST")
-        lines.append("   sensitive to window size? Window-insensitive findings")
-        lines.append("   are the most actionable.")
+        lines.append("7. KEY INSIGHT: Prefer the stated-hypothesis models (FDR-controlled, HAC")
+        lines.append("   errors, calendar lags) over exploratory screening lists. Short windows")
+        lines.append("   (<30 days) have too little data for reliable pair screening.")
 
         return "\n".join(lines)
 
@@ -817,6 +872,27 @@ class CorrelationEngine:
         if n_filled > 0:
             log.info(f"   Inserted {n_filled} gap-fill rows for date continuity")
 
+        # Data hygiene (analysis-time only; DB rows are never touched):
+        # non-wear days -> NaN, today's partial row dropped. See analytics/data_hygiene.py.
+        _raw_dates = df.loc[df.drop(columns=["date"]).notna().any(axis=1)
+                            & (df["date"].dt.date < date.today()), "date"]
+        df, hygiene = apply_data_hygiene(df)
+        if df.empty or _raw_dates.empty:
+            return None, []
+        df = df.set_index("date").asfreq("D").reset_index()
+        # dropping today can leave trailing gap-fill rows: end the window at the last real day
+        df = df[df["date"] <= _raw_dates.max()].reset_index(drop=True)
+        # Daytime wear evidence AFTER hygiene: watch-off days store steps/HR as real
+        # zeros, so measuring this before masking turned them into 0-load "rest days".
+        _obs_cols = [c for c in ("total_steps", "resting_hr") if c in df.columns]
+        observed = df[_obs_cols].notna().any(axis=1) if _obs_cols else pd.Series(False, index=df.index)
+        observed.index = pd.DatetimeIndex(df["date"])
+        log.info("   Hygiene: masked %d non-wear days (%d full, %d daytime-only, %d night-only); "
+                 "dropped %d partial day(s)",
+                 hygiene["n_masked_total"], hygiene["n_masked_full"],
+                 hygiene["n_masked_daytime_only"], hygiene.get("n_masked_night_only", 0),
+                 hygiene["n_dropped_today"])
+
         # Merge wellness_log and nutrition_log (user-reported subjective data)
         if not df_wellness.empty:
             df_wellness["date"] = pd.to_datetime(df_wellness["date"])
@@ -842,7 +918,8 @@ class CorrelationEngine:
         # Fix 4: Log-transform HRV (Esco 2025, Plews 2012)
         # RMSSD is right-skewed; lnRMSSD is standard in the literature.
         # Pearson assumes normality ג€” use lnRMSSD instead of raw HRV.
-        hrv_col = "training_hrv_weekly_avg" if "training_hrv_weekly_avg" in df.columns else "hrv_last_night"
+        # (bug fix: this used the all-NULL training_hrv_weekly_avg; HRV source is hrv_last_night)
+        hrv_col = "hrv_last_night"
         if hrv_col in df.columns:
             df["ln_hrv"] = np.log(df[hrv_col].clip(lower=1))
             log.info("   Derived: ln_hrv (log-transformed HRV)")
@@ -858,6 +935,9 @@ class CorrelationEngine:
             df["hrv_weekly_cv"] = (rolling_std / rolling_mean.clip(lower=1)) * 100
             log.info("   Derived: hrv_weekly_mean, hrv_weekly_cv (7-day rolling)")
 
+        # Full-history training features from the activities table
+        df = self._attach_training_features(df, observed)
+
         # Auto-discover numeric columns with ג‰¥5 non-null values
         candidate_cols = [
             c for c in df.columns
@@ -872,70 +952,102 @@ class CorrelationEngine:
         metrics = [c for c in candidate_cols if df[c].notna().sum() >= 5]
         log.info(f"   {len(metrics)} metrics with ג‰¥5 data points")
 
+        df.attrs["hygiene"] = hygiene
         return df, metrics
+
+    def _attach_training_features(self, df: pd.DataFrame, observed: pd.Series) -> pd.DataFrame:
+        """Join full-history daily training features computed from ``activities``.
+
+        Replaces the zero-filled 7-day ``training_days`` columns. Failures are
+        non-fatal (columns simply absent).
+        """
+        try:
+            conn = psycopg2.connect(self.conn_str)
+            try:
+                act = load_activities(conn)
+            finally:
+                conn.close()
+            idx = pd.DatetimeIndex(df["date"])
+            feats = daily_training_features(act, idx, observed.reindex(idx))
+            feats.index = df.index
+            for c in feats.columns:
+                df[c] = feats[c].values
+            log.info("   Added %d training features from activities (full history)", feats.shape[1])
+        except Exception as e:
+            log.warning("   Training features unavailable: %s", e)
+        return df
 
     # ג”€ג”€ג”€ LAYER 1: Pearson ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€
 
     def _layer1_pearson(self, data: pd.DataFrame,
                         metrics: List[str]) -> Tuple[List, List]:
-        """Same-day + lag-1 Pearson correlations with p-values."""
-        log.info("   Layer 1: Pearson correlationsג€¦")
+        """Same-day + lag-1 Pearson correlations, FDR-controlled.
 
-        # Same-day
-        R0 = data.corr(method="pearson")
+        * Pairs inside one measurement family (analytics.stats_utils.FAMILY_GROUPS,
+          e.g. X_sec vs X_pct, steps vs distance, a metric vs its rolling mean)
+          are definitional and never tested.
+        * Lags are calendar based (``data`` is put on a full daily index first).
+        * p-values use an effective sample size (Bartlett / Bayley-Hammersley,
+          lag-1 autocorrelation of both series), then Benjamini-Hochberg q-values
+          are computed across ALL tested same-day + lag-1 pairs of the window.
+        * Pairs with fewer than MIN_N_PAIR complete days are not tested (so windows
+          shorter than ~30 days produce no screening results by design).
+        * A pair is flagged only if q < FDR_Q and |r| > FLAG_ABS_R.
 
-        # p-values
-        P0 = pd.DataFrame(np.ones_like(R0.values),
-                           index=R0.index, columns=R0.columns)
+        Returns (sig_pairs, lag1_results); each tuple is
+        (m1, m2, r, p_adj, n, q, n_eff), sorted by |r|.
+        """
+        log.info("   Layer 1: Pearson correlations...")
+        data = to_calendar(data)
+        arr = {m: data[m].values.astype(float) for m in metrics}
+        ac = {m: lag1_autocorr(data[m]) for m in metrics}
+
+        tests: List[Tuple[str, str, str, Dict[str, float]]] = []
+        n_family_skipped = 0
         for i, ci in enumerate(metrics):
-            for j, cj in enumerate(metrics):
-                if i >= j:
+            for cj in metrics[i + 1:]:
+                if same_family(ci, cj):
+                    n_family_skipped += 1
                     continue
-                mask = data[[ci, cj]].dropna()
-                n = len(mask)
-                if n < 3:
+                st = adjusted_pearson_arrays(arr[ci], arr[cj], ac[ci], ac[cj], min_n=MIN_N_PAIR)
+                if st is not None:
+                    tests.append(("same", ci, cj, st))
+        for pred in metrics:
+            xp = arr[pred][:-1]
+            for tgt in metrics:
+                if pred == tgt:
                     continue
-                r = R0.loc[ci, cj]
-                if abs(r) < 1.0 and n > 2:
-                    t_stat = r * math.sqrt(n - 2) / math.sqrt(1 - r * r + 1e-15)
-                    p = 2 * sp_stats.t.sf(abs(t_stat), n - 2)
-                    P0.loc[ci, cj] = p
-                    P0.loc[cj, ci] = p
+                if same_family(pred, tgt):
+                    n_family_skipped += 1
+                    continue
+                st = adjusted_pearson_arrays(xp, arr[tgt][1:], ac[pred], ac[tgt], min_n=MIN_N_PAIR)
+                if st is not None:
+                    tests.append(("lag1", pred, tgt, st))
 
-        sig_pairs = []
-        for i, ci in enumerate(metrics):
-            for j, cj in enumerate(metrics):
-                if i >= j:
-                    continue
-                r = R0.loc[ci, cj]
-                p = P0.loc[ci, cj]
-                if not np.isnan(r) and p < 0.05 and abs(r) > 0.3:
-                    n = len(data[[ci, cj]].dropna())
-                    sig_pairs.append((ci, cj, r, p, n))
+        q = benjamini_hochberg([t[3]["p"] for t in tests])
+        sig_pairs: List[Tuple] = []
+        lag1_results: List[Tuple] = []
+        naive = {"same": 0, "lag1": 0}
+        n_tests = {"same": 0, "lag1": 0}
+        for (kind, a, b, st), qi in zip(tests, q):
+            n_tests[kind] += 1
+            if st["p_naive"] < 0.05 and abs(st["r"]) > FLAG_ABS_R:
+                naive[kind] += 1
+            if qi < FDR_Q and abs(st["r"]) > FLAG_ABS_R:
+                tup = (a, b, st["r"], st["p"], st["n"], float(qi), st["n_eff"])
+                (sig_pairs if kind == "same" else lag1_results).append(tup)
         sig_pairs.sort(key=lambda x: abs(x[2]), reverse=True)
-
-        # Lag-1
-        lagged = data.shift(1)
-        lag1_results = []
-        for predictor in metrics:
-            for target in metrics:
-                if predictor == target:
-                    continue
-                valid = pd.DataFrame({
-                    "pred": lagged[predictor], "tgt": data[target]
-                }).dropna()
-                n = len(valid)
-                if n < 5:
-                    continue
-                # Skip constant arrays (all same value ג†’ no correlation)
-                if np.std(valid["pred"]) < 1e-10 or np.std(valid["tgt"]) < 1e-10:
-                    continue
-                r, p = sp_stats.pearsonr(valid["pred"], valid["tgt"])
-                if p < 0.05 and abs(r) > 0.3:
-                    lag1_results.append((predictor, target, r, p, n))
         lag1_results.sort(key=lambda x: abs(x[2]), reverse=True)
 
-        log.info(f"   ג“ {len(sig_pairs)} same-day, {len(lag1_results)} lag-1 pairs")
+        self._pair_diag = {
+            "n_tests_same": n_tests["same"], "n_tests_lag1": n_tests["lag1"],
+            "n_family_excluded": n_family_skipped,
+            "n_naive_flagged_same": naive["same"], "n_naive_flagged_lag1": naive["lag1"],
+            "n_flagged_same": len(sig_pairs), "n_flagged_lag1": len(lag1_results),
+        }
+        log.info(f"   -> {len(sig_pairs)} same-day, {len(lag1_results)} lag-1 pairs "
+                 f"(q<{FDR_Q}, |r|>{FLAG_ABS_R}; {len(tests)} tests, "
+                 f"{n_family_skipped} definitional pairs excluded)")
         return sig_pairs, lag1_results
 
     # ג”€ג”€ג”€ LAYER 2a: Normality ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€
@@ -975,34 +1087,32 @@ class CorrelationEngine:
                      metrics: List[str]) -> List[Tuple]:
         """First-order autoregressive model: does yesterday predict today?
 
-        For each metric x, fits the AR(1) model via OLS:
+        For each metric x, fits x_t = phi * x_{t-1} + c + e_t by OLS using
+        CALENDAR lags: ``data`` is reindexed to a full daily index and shifted
+        by one calendar day, so a gap never pairs non-adjacent days (the old
+        positional shift on dropna()'d values did).
 
-            x_t = ֿ†ֲ·x_{tגˆ’1} + c + ־µ_t
-
-        where ֿ† (slope) is the persistence coefficient.  Reports:
-        - ֿ† : autocorrelation strength  (ֿ† ג‰ˆ 1 ג†’ strong persistence)
-        - Rֲ² : fraction of variance explained by yesterdayג€™s value
-        - p  : significance of the linear relationship
-
-        Date-gap safe: relies on .shift(1) after asfreq('D') gap-fill,
-        so non-consecutive days produce NaN pairs that are dropped.
+        Returns tuples (metric, phi, r2, p, n, is_stationary) sorted by R2.
         """
-        log.info("   Layer 2b: AR(1) persistenceג€¦")
+        log.info("   Layer 2b: AR(1) persistence...")
+        data = to_calendar(data)
         results = []
         for m in metrics:
-            vals = data[m].dropna()
-            if len(vals) < 5:
+            s = data[m]
+            pair = pd.DataFrame({"y": s, "x": s.shift(1)}).dropna()
+            if len(pair) < 5:
                 continue
-            y = vals.values[1:]
-            x = vals.values[:-1]
-            if np.std(x) < 1e-10:
+            x = pair["x"].values
+            y = pair["y"].values
+            if np.std(x) < 1e-10 or np.std(y) < 1e-10:
                 continue
 
             # ADF stationarity test (Daza 2018)
             is_stationary = True
             try:
+                vals = s.dropna()
                 if len(vals) >= 8:
-                    adf_stat, adf_p, *_ = adfuller(vals.values, maxlag=1)
+                    adf_p = adfuller(vals.values, maxlag=1)[1]
                     is_stationary = adf_p < 0.05
             except Exception:
                 pass  # fallback: assume stationary
@@ -1010,7 +1120,7 @@ class CorrelationEngine:
             slope, intercept, r, p, se = sp_stats.linregress(x, y)
             results.append((m, slope, r**2, p, len(y), is_stationary))
         results.sort(key=lambda x: x[2], reverse=True)
-        log.info(f"   ג“ {len(results)} AR(1) models")
+        log.info(f"   -> {len(results)} AR(1) models")
         return results
 
     # ג”€ג”€ג”€ LAYER 2c: Anomalies ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€
@@ -1049,132 +1159,116 @@ class CorrelationEngine:
 
     # ג”€ג”€ג”€ LAYER 2d: Conditioned AR(1) ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€
 
+    @staticmethod
+    def _ols_r2(X: np.ndarray, y: np.ndarray):
+        """OLS via lstsq; returns (beta, r2, adj_r2)."""
+        n, k = X.shape
+        beta = np.linalg.lstsq(X, y, rcond=None)[0]
+        ss_res = float(np.sum((y - X @ beta) ** 2))
+        ss_tot = float(np.sum((y - y.mean()) ** 2))
+        r2 = 1 - ss_res / ss_tot if ss_tot > 0 else 0.0
+        p_vars = k - 1  # excluding intercept
+        adj = 1 - (1 - r2) * (n - 1) / (n - p_vars - 1) if n > p_vars + 1 else float("nan")
+        return beta, r2, adj
+
     def _layer2d_conditioned_ar1(self, data: pd.DataFrame,
                                   metrics: List[str],
                                   normality: Dict) -> List[Tuple]:
-        """Multi-variable next-day prediction with adjusted Rֲ².
+        """Multi-variable next-day prediction, compared on IDENTICAL samples.
 
-        Extends AR(1) by adding exogenous regressors.  Two levels:
+        Level 1: x_t = b0*x_{t-1} + b1*z_{t-1} + c      (one conditioner z)
+        Level 2: x_t = b0*x_{t-1} + b1*z1_{t-1} + b2*z2_{t-1} + c
 
-        Level 1 ג€” single conditioning variable z:
-            x_t = ־²ג‚€ֲ·x_{tגˆ’1} + ־²ג‚ֲ·z_{tגˆ’1} + ־²ג‚‚ + ־µ
+        Fixes vs the original:
+          * lags are calendar based (reindexed daily frame), not positional;
+          * the AR(1)-only baseline is fitted on exactly the rows used by the
+            conditioned model, so "improvement" = adjusted R2 difference on
+            the same sample (not raw R2 on different samples);
+          * models are ranked by ADJUSTED R2 and need n >= MIN_N_MODEL, so
+            tiny-sample models (e.g. n=9 weight) can never lead;
+          * conditioners in the same measurement family as the target are
+            skipped (definitional).
 
-        Level 2 ג€” two conditioning variables zג‚, zג‚‚:
-            x_t = ־²ג‚€ֲ·x_{tגˆ’1} + ־²ג‚ֲ·zג‚_{tגˆ’1} + ־²ג‚‚ֲ·zג‚‚_{tגˆ’1} + ־²ג‚ƒ + ־µ
-
-        Solved via ordinary least-squares (np.linalg.lstsq).
-        Reports adjusted Rֲ² to penalise extra parameters:
-
-            Rֲ²_adj = 1 גˆ’ [(1גˆ’Rֲ²)(nגˆ’1)] / (nגˆ’pגˆ’1)
-
-        Only kept if Rֲ² > 0.10 (Level 1) or Rֲ² > 0.15 (Level 2).
-        Improvement = Rֲ²_model גˆ’ Rֲ²_baseline (baseline = simple AR(1)).
-
-        Uses the top-5 Level-1 winners as candidates for Level-2
-        combinations (greedy forward search).
+        Only models whose adjusted R2 beats the same-sample AR(1) baseline are kept.
+        Returns tuples
+        (target, [conds], phi, beta_cond|None, r2, improvement_adj, n, r2_adj, r2_adj_baseline)
+        sorted by adjusted R2. Selection among ~40 conditioners is NOT
+        corrected: treat as descriptive, not inferential.
         """
-        log.info("   Layer 2d: conditioned AR(1)ג€¦")
-        # Only use KEY_TARGETS that exist in our metrics
-        targets = [t for t in KEY_TARGETS
-                   if t in metrics
-                   or RENAME_MAP.get(t, t) in metrics]
-        # Map renamed targets
+        log.info("   Layer 2d: conditioned AR(1)...")
+        data = to_calendar(data)
         targets_actual = []
-        for t in targets:
+        for t in KEY_TARGETS:
             if t in metrics:
                 targets_actual.append(t)
             elif RENAME_MAP.get(t, t) in metrics:
                 targets_actual.append(RENAME_MAP[t])
 
         results = []
-
         for target in targets_actual:
-            target_vals = data[target].dropna()
-            if len(target_vals) < 6:
-                continue
+            y_full = data[target]
+            y1_full = y_full.shift(1)
+            other = [m for m in metrics if m != target and not same_family(target, m)]
 
-            # Baseline simple AR(1)
-            y_s = target_vals.values[1:]
-            x_s = target_vals.values[:-1]
-            if np.std(x_s) < 1e-10:
-                continue
-            _, _, r_s, _, _ = sp_stats.linregress(x_s, y_s)
-            r2_baseline = r_s ** 2
+            def _fit_set(conds):
+                frame = pd.DataFrame({"y": y_full, "y1": y1_full})
+                for c in conds:
+                    frame[c] = data[c].shift(1)
+                frame = frame.dropna()
+                n = len(frame)
+                if n < MIN_N_MODEL:
+                    return None
+                if frame["y1"].std() < 1e-10 or frame["y"].std() < 1e-10:
+                    return None
+                if any(frame[c].std() < 1e-10 for c in conds):
+                    return None
+                ones = np.ones(n)
+                y = frame["y"].values
+                try:
+                    _, _, adj_base = self._ols_r2(np.column_stack([frame["y1"].values, ones]), y)
+                    beta, r2, adj = self._ols_r2(
+                        np.column_stack([frame["y1"].values] + [frame[c].values for c in conds] + [ones]), y)
+                except np.linalg.LinAlgError:
+                    return None
+                return beta, r2, adj, adj_base, n
 
-            other = [m for m in metrics if m != target]
-
-            # Level 1: AR(1) + one conditioning variable
             level1_hits = []
             for cond in other:
-                sub = data[[target, cond]].dropna()
-                if len(sub) < 6:
+                fit = _fit_set([cond])
+                if fit is None:
                     continue
-                y = sub[target].values[1:]
-                x_lag = sub[target].values[:-1]
-                z = sub[cond].values[:-1]
-                if np.std(x_lag) < 1e-10 or np.std(z) < 1e-10:
-                    continue
-
-                X_design = np.column_stack([x_lag, z, np.ones(len(y))])
-                try:
-                    beta, _, _, _ = np.linalg.lstsq(X_design, y, rcond=None)
-                except np.linalg.LinAlgError:
-                    continue
-                y_hat = X_design @ beta
-                ss_res = np.sum((y - y_hat) ** 2)
-                ss_tot = np.sum((y - y.mean()) ** 2)
-                r2 = 1 - ss_res / (ss_tot + 1e-15) if ss_tot > 0 else 0
-                improvement = r2 - r2_baseline
-
-                if r2 > 0.1:
-                    level1_hits.append((target, [cond], beta[0], beta[1],
-                                       r2, improvement, len(y)))
-
-            level1_hits.sort(key=lambda x: x[4], reverse=True)
+                beta, r2, adj, adj_base, n = fit
+                if adj > 0.1 and adj - adj_base > MIN_IMPROVEMENT:
+                    level1_hits.append((target, [cond], beta[0], beta[1], r2,
+                                        adj - adj_base, n, adj, adj_base))
+            level1_hits.sort(key=lambda x: x[7], reverse=True)
             results.extend(level1_hits[:5])
 
-            # Level 2: AR(1) + two conditioning variables
             if len(level1_hits) >= 2:
                 top_conds = [h[1][0] for h in level1_hits[:5]]
                 for a_i in range(len(top_conds)):
                     for b_i in range(a_i + 1, len(top_conds)):
                         c1, c2 = top_conds[a_i], top_conds[b_i]
-                        sub = data[[target, c1, c2]].dropna()
-                        if len(sub) < 7:
+                        if same_family(c1, c2):
                             continue
-                        y = sub[target].values[1:]
-                        x_lag = sub[target].values[:-1]
-                        z1 = sub[c1].values[:-1]
-                        z2 = sub[c2].values[:-1]
-                        if np.std(x_lag) < 1e-10:
+                        fit = _fit_set([c1, c2])
+                        if fit is None:
                             continue
+                        beta, r2, adj, adj_base, n = fit
+                        if adj > 0.15 and adj - adj_base > MIN_IMPROVEMENT:
+                            results.append((target, [c1, c2], beta[0], None, r2,
+                                            adj - adj_base, n, adj, adj_base))
 
-                        X_design = np.column_stack([x_lag, z1, z2,
-                                                    np.ones(len(y))])
-                        try:
-                            beta, _, _, _ = np.linalg.lstsq(X_design, y,
-                                                             rcond=None)
-                        except np.linalg.LinAlgError:
-                            continue
-                        y_hat = X_design @ beta
-                        ss_res = np.sum((y - y_hat) ** 2)
-                        ss_tot = np.sum((y - y.mean()) ** 2)
-                        r2 = 1 - ss_res / (ss_tot + 1e-15) if ss_tot > 0 else 0
-                        improvement = r2 - r2_baseline
-
-                        if r2 > 0.15:
-                            results.append((target, [c1, c2], beta[0],
-                                            None, r2, improvement, len(y)))
-
-        results.sort(key=lambda x: x[4], reverse=True)
-        log.info(f"   ג“ {len(results)} conditioned AR(1) models")
+        results.sort(key=lambda x: x[7], reverse=True)
+        log.info(f"   -> {len(results)} conditioned AR(1) models (n>={MIN_N_MODEL}, ranked by adjusted R2)")
         return results
 
     # ג”€ג”€ג”€ LAYER 2e: Markov + KL ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€
 
     def _layer2e_markov(self, data: pd.DataFrame, metrics: List[str],
                         normality: Dict) -> List[Dict]:
-        """Markov transition matrices with KL-divergence conditioning."""
+        """Markov transition matrices with permutation-tested KL conditioning."""
+        skip = {m: {c for c in metrics if same_family(m, c)} for m in metrics}
         return compute_markov_layer(
             data=data,
             metrics=metrics,
@@ -1188,6 +1282,8 @@ class CorrelationEngine:
             min_transitions_kl=MIN_TRANSITIONS_KL,
             adaptive_alpha_fn=_adaptive_alpha,
             logger=log,
+            n_perm=N_PERMUTATIONS,
+            skip_conditioners=skip,
         )
 
     # ג”€ג”€ג”€ Multi-Lag Carryover Detection (Daza 2018) ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€
@@ -1196,40 +1292,35 @@ class CorrelationEngine:
                               metrics: List[str]) -> List[Tuple]:
         """Check lag-2 and lag-3 correlations for KEY_TARGETS.
 
-        If a predictorג†’target relationship is still significant at
-        lag-2 or lag-3 days, it indicates a multi-day carryover effect
-        (e.g., a hard workout affects HRV for 2-3 days, not just 1).
-        Based on Daza (2018) ג€” carryover effects in N-of-1 designs.
-
-        Only checks KEY_TARGETS to avoid combinatorial explosion.
+        Calendar-based lags, definitional (same-family) pairs excluded,
+        n_eff-adjusted p-values and BH-FDR across all lag-2/lag-3 tests of
+        the window. Flagged when q < FDR_Q and |r| > FLAG_ABS_R.
+        Returns tuples (predictor, target, lag, r, p_adj, n, q).
         """
-        log.info("   Multi-lag carryover detectionג€¦")
-        results = []
+        log.info("   Multi-lag carryover detection...")
+        data = to_calendar(data)
         targets_actual = [
             RENAME_MAP.get(t, t) for t in KEY_TARGETS
             if RENAME_MAP.get(t, t) in metrics
         ]
-
+        ac = {m: lag1_autocorr(data[m]) for m in metrics}
+        tests = []
         for lag in [2, 3]:
-            lagged = data.shift(lag)
             for predictor in metrics:
+                xp = data[predictor].shift(lag).values.astype(float)
                 for target in targets_actual:
-                    if predictor == target:
+                    if predictor == target or same_family(predictor, target):
                         continue
-                    valid = pd.DataFrame({
-                        "pred": lagged[predictor], "tgt": data[target]
-                    }).dropna()
-                    n = len(valid)
-                    if n < 8:
-                        continue
-                    if np.std(valid["pred"]) < 1e-10 or np.std(valid["tgt"]) < 1e-10:
-                        continue
-                    r, p = sp_stats.pearsonr(valid["pred"], valid["tgt"])
-                    if p < 0.05 and abs(r) > 0.3:
-                        results.append((predictor, target, lag, r, p, n))
-
+                    st = adjusted_pearson_arrays(xp, data[target].values.astype(float),
+                                                 ac[predictor], ac[target], min_n=MIN_N_PAIR)
+                    if st is not None:
+                        tests.append((predictor, target, lag, st))
+        q = benjamini_hochberg([t[3]["p"] for t in tests])
+        results = [(a, b, lag, st["r"], st["p"], st["n"], float(qi))
+                   for (a, b, lag, st), qi in zip(tests, q)
+                   if qi < FDR_Q and abs(st["r"]) > FLAG_ABS_R]
         results.sort(key=lambda x: abs(x[3]), reverse=True)
-        log.info(f"   ג“ {len(results)} multi-lag carryover pairs")
+        log.info(f"   -> {len(results)} multi-lag carryover pairs ({len(tests)} tests)")
         return results
 
     # ג”€ג”€ג”€ LAYER 2f: Rolling Correlation Stationarity ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€
@@ -1238,29 +1329,27 @@ class CorrelationEngine:
                                       sig_pairs: List[Tuple]) -> List[Dict]:
         """Check whether top correlations are stable over time.
 
-        For each of the top-10 significant same-day pairs, compute a
-        rolling 30-day Pearson r.  High variance of rolling-r means the
-        relationship is non-stationary (unstable) ג€” possibly driven by
-        a confound or a phase-shift in the user's routine.
+        For each of the top-10 flagged same-day pairs, compute a rolling
+        30-CALENDAR-day Pearson r (needs >= 15 complete pairs per window).
+        High variance of rolling-r means the relationship is non-stationary.
 
-        Returns list of dicts with:
-          - pair: (metric_a, metric_b)
-          - mean_r: mean of rolling-r values
-          - std_r: std of rolling-r values (instability indicator)
-          - stability: "STABLE" (std < 0.15), "MODERATE" (std < 0.25),
-                       or "UNSTABLE" (std >= 0.25)
+        Returns list of dicts with pair, mean_r, std_r and stability
+        ("STABLE" std < 0.15, "MODERATE" std < 0.25, else "UNSTABLE").
         """
-        log.info("   Layer 2f: rolling correlation stationarityג€¦")
+        log.info("   Layer 2f: rolling correlation stationarity...")
+        data = to_calendar(data)
         results = []
         window = 30
 
         for a, b, r_overall, p, *_rest in sig_pairs[:10]:
-            sub = data[[a, b]].dropna()
-            if len(sub) < window + 5:
+            sub = data[[a, b]]
+            if sub.dropna().shape[0] < window + 5 or len(sub) < window:
                 continue
             rolling_r = []
             for start in range(len(sub) - window + 1):
-                chunk = sub.iloc[start:start + window]
+                chunk = sub.iloc[start:start + window].dropna()
+                if len(chunk) < 15:
+                    continue
                 if chunk[a].std() < 1e-10 or chunk[b].std() < 1e-10:
                     continue
                 r_win, _ = sp_stats.pearsonr(chunk[a], chunk[b])
@@ -1286,8 +1375,50 @@ class CorrelationEngine:
                 "stability": stability,
             })
 
-        log.info(f"   ג“ {len(results)} rolling correlation checks")
+        log.info(f"   -> {len(results)} rolling correlation checks")
         return results
+
+    # --- Split-half replication (replaces the nested-window "ROBUST" rule) ---
+
+    def _split_half_replication(self, data: pd.DataFrame, sig_pairs: List[Tuple],
+                                lag1_results: List[Tuple], min_days: int = 60,
+                                max_pairs: int = 250) -> Optional[Dict[str, Any]]:
+        """Replication check on NON-OVERLAPPING halves of the window.
+
+        The benchmark windows are nested (all end today), so agreement across
+        them is not replication. Instead each flagged pair is re-estimated in
+        the first and second half of the window separately (n_eff-adjusted p);
+        REPLICATED = same sign as the full-window r AND p < 0.05 in both halves.
+        Returns None if the window has fewer than ``min_days`` days.
+        """
+        data = to_calendar(data)
+        if len(data) < min_days:
+            return None
+        mid = len(data) // 2
+        halves = (data.iloc[:mid], data.iloc[mid:])
+        rows = []
+        for kind, pairs in (("same_day", sig_pairs), ("lag1", lag1_results)):
+            for tup in pairs[:max_pairs]:
+                a, b, r_full = tup[0], tup[1], tup[2]
+                est = []
+                for h in halves:
+                    x = h[a].shift(1) if kind == "lag1" else h[a]
+                    est.append(adjusted_pearson(x, h[b]))
+                ok = all(e is not None for e in est)
+                rep = bool(ok and all(np.sign(e["r"]) == np.sign(r_full) and e["p"] < 0.05 for e in est))
+                rows.append({
+                    "kind": kind, "m1": a, "m2": b, "r_full": float(r_full),
+                    "r1": est[0]["r"] if est[0] else None, "p1": est[0]["p"] if est[0] else None,
+                    "r2": est[1]["r"] if est[1] else None, "p2": est[1]["p"] if est[1] else None,
+                    "replicated": rep,
+                })
+        return {
+            "first_half": f"{halves[0].index[0].date()}..{halves[0].index[-1].date()}",
+            "second_half": f"{halves[1].index[0].date()}..{halves[1].index[-1].date()}",
+            "n_checked": len(rows),
+            "n_replicated": sum(1 for r in rows if r["replicated"]),
+            "rows": rows,
+        }
 
     # ג”€ג”€ג”€ LAYER 3: Agent Summary ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€
 
@@ -1295,26 +1426,63 @@ class CorrelationEngine:
                         normality, ar1_results, anomalies,
                         cond_ar1_results, markov_results,
                         rolling_corr_results, multi_lag_results,
-                        training_days) -> str:
+                        training_days, hygiene=None, hypothesis=None,
+                        replication=None, pair_diag=None) -> str:
         """Build natural-language summary for agent consumption."""
-        log.info("   Layer 3: building agent summaryג€¦")
+        log.info("   Layer 3: building agent summary...")
         lines: List[str] = []
+        hypothesis = hypothesis or {"rows": []}
+        pair_diag = pair_diag or {}
 
         lines.append(f"=== CORRELATION MATRIX ANALYSIS ({df['date'].max()}) ===")
-        lines.append(f"Data: {n_days} days, {len(metrics)} numeric metrics")
+        lines.append(f"Data: {n_days} calendar days, {len(metrics)} numeric metrics")
 
         if n_days < 21:
             lines.append(
                 f"NOTE*: Only {n_days} days of data collected so far. "
-                f"All multi-variable models are PRELIMINARY ג€” treat Rֲ² values "
+                f"All multi-variable models are PRELIMINARY - treat R2 values "
                 f"and transition probabilities as directional, not definitive. "
                 f"Confidence improves significantly after 21+ days."
             )
         lines.append("")
 
-        # Training intensity (if available)
+        # Data hygiene
+        if hygiene:
+            lines.append("[DATA HYGIENE]")
+            lines.append(
+                f"  Non-wear days masked to missing (not deleted): {hygiene.get('n_masked_total', 0)} "
+                f"({hygiene.get('n_masked_full', 0)} full-day, "
+                f"{hygiene.get('n_masked_daytime_only', 0)} daytime-only, "
+                f"{hygiene.get('n_masked_night_only', 0)} night-only); "
+                f"today's partial row dropped: {hygiene.get('n_dropped_today', 0)}."
+            )
+            lines.append("  Rule: no sleep record and steps<1000 (or no steps) -> all wearable metrics missing; "
+                         "no sleep record but steps>=1000 -> overnight metrics (sleep, HRV, bb_charged, "
+                         "resting/min HR) missing; steps<1000 with sleep -> daytime metrics missing.")
+            lines.append("")
+
+        # Stated-hypothesis models (primary evidence)
+        lines.extend(format_hypothesis_section(hypothesis, n_days))
+
+        lines.append("[HOW TO READ THE SCREENING SECTIONS BELOW]")
+        lines.append(
+            f"  Screening results are EXPLORATORY. Definitional pairs (same measurement family) are excluded, "
+            f"p-values use an autocorrelation-adjusted effective sample size, and a pair is listed only if "
+            f"BH-FDR q<{FDR_Q} across all {pair_diag.get('n_tests_same', 0) + pair_diag.get('n_tests_lag1', 0)} "
+            f"tested pairs of this window and |r|>{FLAG_ABS_R}. "
+            f"Cross-window agreement is NOT replication (windows are nested); see [SPLIT-HALF REPLICATION]."
+        )
+        if pair_diag:
+            lines.append(
+                f"  Flagged: {pair_diag.get('n_flagged_same', 0)} same-day, {pair_diag.get('n_flagged_lag1', 0)} "
+                f"next-day (naive p<0.05 & |r|>{FLAG_ABS_R} would have flagged "
+                f"{pair_diag.get('n_naive_flagged_same', 0)} and {pair_diag.get('n_naive_flagged_lag1', 0)})."
+            )
+        lines.append("")
+
+        # Training intensity (fetch-window classification, informational)
         if training_days:
-            lines.append("[TRAINING INTENSITY CLASSIFICATION]")
+            lines.append("[TRAINING INTENSITY CLASSIFICATION (recent fetch window, informational)]")
             lines.append("  Rules: gym >30min = HARD, running HR>130 = HARD, "
                          "basketball >30min = HARD")
             lines.append("  Body part detection from Garmin exercise sets "
@@ -1336,14 +1504,18 @@ class CorrelationEngine:
             lines.append("")
 
         # Same-day correlations
-        lines.append("[SAME-DAY CORRELATIONS (strongest pairs)]")
+        lines.append("[SAME-DAY CORRELATIONS (FDR-flagged, strongest pairs)]")
+        if not sig_pairs:
+            lines.append("  none survive FDR control in this window")
         for a, b, r, p, *rest in sig_pairs[:12]:
             n = rest[0] if rest else None
-            arrow = "ג†‘ג†‘" if r > 0 else "ג†‘ג†“"
-            sig = "***" if p < 0.01 else ("**" if p < 0.05 else "*")
+            q = rest[1] if len(rest) > 1 else None
+            n_eff = rest[2] if len(rest) > 2 else None
+            arrow = "UP/UP" if r > 0 else "UP/DOWN"
             n_str = f", n={n}" if n is not None else ""
-            lines.append(f"  {arrow} {a} ֳ— {b}: r={r:+.3f} (p={p:.4f}{n_str}) {sig}")
-        # Interpretive hint for same-day correlations
+            q_str = f", q={q:.3f}" if q is not None else ""
+            ne_str = f", n_eff={n_eff:.0f}" if n_eff is not None else ""
+            lines.append(f"  {arrow} {a} x {b}: r={r:+.3f} (p_adj={p:.4f}{q_str}{n_str}{ne_str})")
         if sig_pairs:
             top_a, top_b, top_r = sig_pairs[0][0], sig_pairs[0][1], sig_pairs[0][2]
             direction = "positively" if top_r > 0 else "inversely"
@@ -1351,50 +1523,50 @@ class CorrelationEngine:
         lines.append("")
 
         # Next-day predictors
-        lines.append("[NEXT-DAY PREDICTORS (what yesterday predicts about today)]")
-        for pred, tgt, r, p, n in lag1_results[:8]:
-            lines.append(f"  {pred} ג†’ {tgt}: r={r:+.3f} (p={p:.4f}, n={n})")
-        # Interpretive hint for next-day predictors
+        lines.append("[NEXT-DAY PREDICTORS (what yesterday predicts about today; FDR-flagged)]")
+        if not lag1_results:
+            lines.append("  none survive FDR control in this window")
+        for pred, tgt, r, p, n, *rest in lag1_results[:8]:
+            q_str = f", q={rest[0]:.3f}" if rest else ""
+            lines.append(f"  {pred} -> {tgt}: r={r:+.3f} (p_adj={p:.4f}{q_str}, n={n})")
         if lag1_results:
             top_pred, top_tgt = lag1_results[0][0], lag1_results[0][1]
             lines.append(f"  => Yesterday's {top_pred} is the strongest predictor of today's {top_tgt}")
         lines.append("")
 
         # AR(1) persistence
-        lines.append("[AUTOREGRESSIVE PERSISTENCE]")
+        lines.append("[AUTOREGRESSIVE PERSISTENCE (calendar-day lags)]")
         for entry in ar1_results[:8]:
             m, phi, r2, p, n = entry[:5]
             is_stationary = entry[5] if len(entry) > 5 else True
             label = ("strong" if r2 > 0.4
                      else ("moderate" if r2 > 0.15 else "weak"))
-            flag = "" if is_stationary else " ג  TREND-DOMINATED"
-            lines.append(f"  {m}: ֿ†={phi:+.3f}, Rֲ²={r2:.3f} ({label}){flag}")
+            flag = "" if is_stationary else " [TREND-DOMINATED]"
+            lines.append(f"  {m}: phi={phi:+.3f}, R2={r2:.3f} ({label}), n={n}{flag}")
         lines.append("")
 
         # Distributions
-        # Distributions (compressed)
         normal_m = [m for m, (s, _) in normality.items() if s == "normal"]
         nonnorm_m = [m for m, (s, _) in normality.items() if s == "non_normal"]
         lines.append("[DISTRIBUTIONS]")
         lines.append(f"  {len(normal_m)} normal, {len(nonnorm_m)} non-normal"
                      f" (incl: {', '.join(nonnorm_m[:5])})")
         lines.append("")
-        lines.append("")
 
         # Anomalies
         if anomalies:
             lines.append("[RECENT ANOMALIES (last 3 days, outside 5th/95th percentile)]")
             for dt, m, val, z, d in anomalies:
-                lines.append(f"  {dt} ג€” {m}={val:.1f} (z={z:+.2f}, {d})")
+                lines.append(f"  {dt} - {m}={val:.1f} (z={z:+.2f}, {d})")
             lines.append("")
 
         # Multi-lag carryover
         if multi_lag_results:
-            lines.append("[MULTI-DAY CARRYOVER (lag-2 and lag-3 still significant)]")
-            for pred, tgt, lag, r, p, n in multi_lag_results:
+            lines.append("[MULTI-DAY CARRYOVER (lag-2 and lag-3, FDR-flagged)]")
+            for pred, tgt, lag, r, p, n, *rest in multi_lag_results:
+                q_str = f", q={rest[0]:.3f}" if rest else ""
                 lines.append(
-                    f"  {pred} ג†’ {tgt} (lag-{lag}): r={r:+.3f} (p={p:.4f}, n={n})"
-                    f" ג€” effect persists {lag} days"
+                    f"  {pred} -> {tgt} (lag-{lag}): r={r:+.3f} (p_adj={p:.4f}{q_str}, n={n})"
                 )
             lines.append("")
 
@@ -1404,52 +1576,66 @@ class CorrelationEngine:
             for rc in rolling_corr_results:
                 a, b = rc["pair"]
                 lines.append(
-                    f"  {a} ֳ— {b}: mean_r={rc['mean_r']:+.3f}, "
+                    f"  {a} x {b}: mean_r={rc['mean_r']:+.3f}, "
                     f"std={rc['std_r']:.3f} ({rc['stability']})"
                 )
             lines.append("")
 
-        # Conditioned AR(1)
-        lines.append("[CONDITIONED AR(1) ג€” MULTI-VARIABLE NEXT-DAY PREDICTION]")
-        lines.append("  Higher Rֲ² = better prediction. "
-                     "Positive improvement = conditioning helps.")
-        for target, conds, phi, beta_c, r2, improv, n in cond_ar1_results[:10]:
-            cond_str = " + ".join(conds)
-            # Adjusted Rֲ²
-            p_vars = len(conds) + 1
-            if n > p_vars + 1:
-                r2_adj = 1 - (1 - r2) * (n - 1) / (n - p_vars - 1)
-            else:
-                r2_adj = r2
-            star = "*" if n < 20 else ""
-            if improv > 0.05:
-                interp = f"Knowing {cond_str} IMPROVES prediction by {improv:+.3f}"
-            elif improv > 0:
-                interp = f"{cond_str} adds SLIGHT predictive value"
-            else:
-                interp = f"{cond_str} doesn't help beyond lag"
+        # Split-half replication
+        lines.append("[SPLIT-HALF REPLICATION (the only replication evidence)]")
+        if replication is None:
+            lines.append("  Window too short (<60 days) to split into two non-overlapping halves; "
+                         "no replication claim possible.")
+        else:
             lines.append(
-                f"  {target} ~ lag + {cond_str}: Rֲ²={r2:.3f} "
-                f"(adj={r2_adj:.3f}) ({improv:+.3f} vs simple, n={n}{star}) "
-                f"ג€” {interp}"
+                f"  First half {replication['first_half']} vs second half {replication['second_half']} "
+                f"(non-overlapping). REPLICATED = same sign and p<0.05 in BOTH halves."
             )
-        if any(n < 20 for *_, n in cond_ar1_results[:10]):
-            lines.append("  * n<20: preliminary, may be inflated")
+            lines.append(
+                f"  {replication['n_replicated']} of {replication['n_checked']} FDR-flagged pairs replicate."
+            )
+            for r in [x for x in replication["rows"] if x["replicated"]][:10]:
+                lines.append(
+                    f"  REPLICATED {r['kind']}: {r['m1']} {'->' if r['kind']=='lag1' else 'x'} {r['m2']}: "
+                    f"r_full={r['r_full']:+.2f}, half1 r={r['r1']:+.2f}, half2 r={r['r2']:+.2f}"
+                )
+        lines.append("")
+
+        # Conditioned AR(1)
+        lines.append("[CONDITIONED AR(1) - MULTI-VARIABLE NEXT-DAY PREDICTION (descriptive)]")
+        lines.append(f"  Ranked by ADJUSTED R2 (n>={MIN_N_MODEL}); improvement = adjusted R2 minus the AR(1)-only "
+                     "model fitted on the identical rows. Not corrected for choosing among many conditioners.")
+        for entry in cond_ar1_results[:10]:
+            target, conds, phi, beta_c, r2, improv, n = entry[:7]
+            r2_adj = entry[7] if len(entry) > 7 else r2
+            cond_str = " + ".join(conds)
+            if improv > 0.05:
+                interp = f"adding {cond_str} improves adjusted R2 by {improv:+.3f}"
+            elif improv > 0:
+                interp = f"{cond_str} adds slight predictive value"
+            else:
+                interp = f"{cond_str} does not help beyond lag"
+            lines.append(
+                f"  {target} ~ lag + {cond_str}: adj R2={r2_adj:.3f} (R2={r2:.3f}; "
+                f"{improv:+.3f} vs AR(1) on same sample, n={n}) - {interp}"
+            )
         lines.append("")
 
         # Markov transitions
         lines.append("[MARKOV STATE TRANSITIONS]")
-        lines.append("  Each metric split into LOW/MED/HIGH. "
-                     "High diagonal = 'sticky' state.")
-        lines.append("  Smoothing is ADAPTIVE: ־± shrinks as data grows "
-                     "(more data ג†’ trust empirical, less smoothing).")
+        lines.append("  Each metric split into LOW/MED/HIGH by percentile. High diagonal = 'sticky' state. "
+                     "Confidence is based on the standard errors of the transition probabilities "
+                     "(HIGH max SE<=0.05, GOOD<=0.07, MODERATE<=0.10, else PRELIMINARY), not on n alone.")
         for mr in markov_results[:8]:
             labels = mr.get("labels", BIN_LABELS[:mr["bins"]])
+            se_txt = (f", max SE={mr['max_transition_se']:.2f}"
+                      if mr.get("max_transition_se") is not None and not np.isnan(mr["max_transition_se"]) else "")
             lines.append(
                 f"\n  {mr['target']} ({mr['n_transitions']} transitions, "
-                f"־±={mr['smooth_alpha']:.3f}, "
-                f"confidence={mr['confidence']}, "
+                f"alpha={mr['smooth_alpha']:.3f}, "
+                f"confidence={mr['confidence']}{se_txt}, "
                 f"bins: {np.round(mr['edges'], 1)}):"
+                + (" [collapsed bins - unreliable]" if mr.get("collapsed_bins") else "")
             )
             stat_desc = ", ".join(
                 f"{labels[i]}={mr['stationary'][i]:.0%}"
@@ -1466,47 +1652,56 @@ class CorrelationEngine:
                     nxt = int(np.argmax(mr["marginal"][i]))
                     lines.append(
                         f"    When {labels[i]}, "
-                        f"{mr['marginal'][i, nxt]:.0%} ג†’ {labels[nxt]}"
+                        f"{mr['marginal'][i, nxt]:.0%} -> {labels[nxt]}"
                     )
         lines.append("")
 
-        # KL divergence ranking
-        kl_ranking = [(mr["target"], mr["best_cond"], mr["best_kl"])
-                      for mr in markov_results if mr["best_cond"]]
-        kl_ranking.sort(key=lambda x: x[2], reverse=True)
-
-        lines.append("[KL-DIVERGENCE: WHICH CONDITIONS CHANGE PREDICTIONS?]")
-        lines.append("  STRONG (>0.10) | MODERATE (0.03-0.10) | WEAK (<0.03)")
-        for target, cond, kl in kl_ranking[:10]:
-            sig = ("STRONG" if kl > 0.10
-                   else ("MODERATE" if kl > 0.03 else "WEAK"))
+        # KL divergence - permutation-tested findings only
+        n_perm_used = max((mr.get("n_perm", 0) for mr in markov_results), default=0)
+        lines.append("[KL-DIVERGENCE: CONDITIONS THAT CHANGE PREDICTIONS (permutation-tested)]")
+        lines.append(f"  Null: conditioning series circularly shifted ({n_perm_used} permutations), max KL over all "
+                     "conditioners per target, so selection of the best conditioner is accounted for. "
+                     "Only findings with permutation p<0.05 and adequate support per state are listed.")
+        n_kl_targets = sum(1 for mr in markov_results if mr.get("perm_p") is not None)
+        lines.append(f"  {n_kl_targets} targets were tested, so about {0.05 * n_kl_targets:.0f} false positives at p<0.05 are "
+                     "expected by chance; the BH q across targets is shown - treat q>0.10 as exploratory only.")
+        sig_kl = sorted((mr for mr in markov_results if mr.get("kl_significant")),
+                        key=lambda m: m["best_kl"], reverse=True)
+        if not sig_kl:
+            lines.append("  No KL finding survives the permutation null in this window. "
+                         "Do NOT interpret conditional Markov differences as real effects.")
+            tested = [m for m in markov_results if m.get("perm_p") is not None]
+            if tested:
+                top = max(tested, key=lambda m: m["best_kl"])
+                p95 = top.get("null_max_p95")
+                p95_txt = f" vs null 95th pct {p95:.3f}" if p95 is not None else ""
+                lines.append(f"  (Largest raw KL: {top['target']} | {top['best_cond']} KL={top['best_kl']:.3f}"
+                             f"{p95_txt}, permutation p={top['perm_p']:.3f} -> not significant)")
+        for mr in sig_kl[:10]:
+            target, cond, kl = mr["target"], mr["best_cond"], mr["best_kl"]
+            q_txt = f", q={mr['perm_q']:.3f} across targets" if mr.get("perm_q") is not None else ""
             lines.append(
-                f"  {target} conditioned on {cond}: KL={kl:.4f} ({sig})"
+                f"  {target} conditioned on {cond}: KL={kl:.4f}, permutation p={mr['perm_p']:.4f}{q_txt}"
             )
-            if kl > 0.03:
-                mr = next((m for m in markov_results
-                           if m["target"] == target), None)
-                if mr and mr["best_cond_T"]:
-                    labels_k = mr.get("labels", BIN_LABELS[:mr["bins"]])
-                    max_diff = 0
-                    diff_desc = ""
-                    for i in range(mr["bins"]):
-                        for j in range(mr["bins"]):
-                            for cl, cl_lbl in [(0, "LOW"), (1, "HIGH")]:
-                                d = abs(mr["best_cond_T"][cl][i, j]
-                                        - mr["marginal"][i, j])
-                                if d > max_diff:
-                                    max_diff = d
-                                    diff_desc = (
-                                        f"When {cond} is {cl_lbl}, "
-                                        f"{target} {labels_k[i]}ג†’{labels_k[j]} "
-                                        f"changes by {d:+.2f}"
-                                    )
-                    if diff_desc:
-                        lines.append(f"    ג†’ {diff_desc}")
+            if mr["best_cond_T"]:
+                labels_k = mr.get("labels", BIN_LABELS[:mr["bins"]])
+                max_diff = 0
+                diff_desc = ""
+                for i in range(mr["bins"]):
+                    for j in range(mr["bins"]):
+                        for cl, cl_lbl in [(0, "LOW"), (1, "HIGH")]:
+                            d = abs(mr["best_cond_T"][cl][i, j] - mr["marginal"][i, j])
+                            if d > max_diff:
+                                max_diff = d
+                                diff_desc = (
+                                    f"When {cond} is {cl_lbl}, "
+                                    f"{target} {labels_k[i]}->{labels_k[j]} "
+                                    f"changes by {d:+.2f}"
+                                )
+                if diff_desc:
+                    lines.append(f"    -> {diff_desc}")
         lines.append("")
 
-        # Current metric ranges
         # Post-workout timeline (raw data, no interpretation)
         if training_days:
             hard_days = sorted(
@@ -1524,7 +1719,6 @@ class CorrelationEngine:
                     lines.append(
                         f"  {d}: {info['intensity']} ({info['hard_minutes']:.0f}min, {types})"
                     )
-                    # Find day+1 and day+2 in df
                     for lag_label, lag_offset in [("day+1", 1), ("day+2", 2)]:
                         try:
                             d_date = pd.Timestamp(d).date() if not hasattr(d, "date") else (d.date() if hasattr(d, "date") and callable(d.date) else d)
@@ -1577,8 +1771,6 @@ class CorrelationEngine:
                 total_epoc = act_df["total_epoc"].sum()
                 if pd.notna(total_epoc) and total_epoc > 0:
                     lines.append(f"  Week total EPOC: {total_epoc:.0f}")
-                # Count rest days
-                activity_dates = set()
                 conn2 = _pg2.connect(self.conn_str)
                 act_dates = pd.read_sql_query(
                     "SELECT DISTINCT date FROM activities "
@@ -1593,8 +1785,23 @@ class CorrelationEngine:
         except Exception as e:
             log.warning("Could not build activity summary: %s", e)
 
+        # Current training-state (Banister fitness/fatigue/form + ACWR) snapshot
+        try:
+            if "train_ctl" in df.columns and df["train_ctl"].notna().any():
+                last = df.dropna(subset=["train_ctl"]).iloc[-1]
+                acwr_txt = (f", EWMA ACWR={last['train_acwr']:.2f}"
+                            if "train_acwr" in df.columns and pd.notna(last.get("train_acwr")) else "")
+                lines.append("[CURRENT TRAINING STATE (from full activity history)]")
+                lines.append(
+                    f"  as of {pd.Timestamp(last['date']).date()}: fitness CTL={last['train_ctl']:.1f}, "
+                    f"fatigue ATL={last['train_atl']:.1f}, form TSB={last['train_tsb']:+.1f}{acwr_txt} "
+                    f"(EPOC-based; CTL tau=42d, ATL tau=7d)"
+                )
+                lines.append("")
+        except Exception as e:
+            log.warning("Could not build training-state snapshot: %s", e)
+
         lines.append(f"[METRIC RANGES + DELTAS (last {n_days} days)]")
-        # Compare last 7 days vs full period for deltas
         last_7_mask = df["date"] >= (df["date"].max() - pd.Timedelta(days=7))
         for m in KEY_RANGE_METRICS:
             actual = m
@@ -1604,13 +1811,11 @@ class CorrelationEngine:
                 vals = df[actual].dropna()
                 if len(vals) > 0:
                     full_mean = vals.mean()
-                    # Compute 7-day mean if enough data
                     recent = df.loc[last_7_mask, actual].dropna() if actual in df.columns else pd.Series()
                     if len(recent) >= 3 and full_mean != 0:
                         recent_mean = recent.mean()
                         delta_pct = ((recent_mean - full_mean) / abs(full_mean)) * 100
                         trend = "IMPROVING" if abs(delta_pct) > 3 else "STABLE"
-                        # For metrics where lower is better, flip the label
                         lower_is_better = actual in ("resting_hr", "stress_level", "resting_hr_sleep",
                                                      "race_time_5k", "race_time_10k")
                         if lower_is_better and delta_pct < -3:
@@ -1633,7 +1838,7 @@ class CorrelationEngine:
                         )
 
         summary = "\n".join(lines)
-        log.info(f"   ג“ Summary: {len(summary)} chars (~{len(summary)//4} tokens)")
+        log.info(f"   -> Summary: {len(summary)} chars (~{len(summary)//4} tokens)")
         return summary
 
     # ג”€ג”€ג”€ Storage ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€
@@ -1658,7 +1863,12 @@ class CorrelationEngine:
 
     def _store_correlation_result(self, window_label: str, date_start, date_end,
                                   run_result: Dict[str, Any]):
-        """Persist raw correlation layer outputs to correlation_results table."""
+        """Persist raw correlation layer outputs to correlation_results table.
+
+        No schema change: the new outputs live inside the existing JSONB
+        columns (anomalies <- hygiene + pair diagnostics + replication,
+        cond_ar1 <- hypothesis models, metric_ranges <- KL findings).
+        """
         raw = run_result.get("raw_results", {})
         if not raw:
             return
@@ -1694,9 +1904,14 @@ class CorrelationEngine:
                     json.dumps(raw.get("pearson_pairs", [])),
                     json.dumps(raw.get("lag1_pairs", [])),
                     json.dumps(raw.get("ar1_results", {})),
-                    json.dumps({"n_anomalies": raw.get("n_anomalies", 0)}),
-                    json.dumps({"n_cond_ar1": raw.get("n_cond_ar1", 0)}),
-                    json.dumps({"n_markov": raw.get("n_markov", 0)}),
+                    json.dumps({"n_anomalies": raw.get("n_anomalies", 0),
+                                "hygiene": raw.get("hygiene"),
+                                "pair_diag": raw.get("pair_diag"),
+                                "replication": raw.get("replication")}, default=str),
+                    json.dumps({"n_cond_ar1": raw.get("n_cond_ar1", 0),
+                                "hypothesis_models": raw.get("hypothesis_models", [])}, default=str),
+                    json.dumps({"n_markov": raw.get("n_markov", 0),
+                                "kl_findings": raw.get("kl_findings", [])}, default=str),
                 ),
             )
             cur.close()
