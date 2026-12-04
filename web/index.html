@@ -927,7 +927,8 @@ function renderWorkoutTable() {
 const st = { rows: null, err: false, p: null, sets: {}, prog: {}, open: new Set(), ex: null, shown: 8 };
 let stChart = null;
 const CAR = '<svg class="car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
-const exName = (k) => { const t = String(k || "unknown").replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+const EX_SPECIAL = { pull_up: "Pull-up", push_up: "Push-up", warm_up: "Warm-up", sit_up: "Sit-up", unknown: "Unknown" };
+const exName = (k) => { const key = String(k || "unknown").toLowerCase(); return EX_SPECIAL[key] || key.split("_").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "); };
 function loadStrength() {
   if (!st.p) st.p = getJson("/api/v1/strength/sessions?days=3650").then((r) => { st.rows = (Array.isArray(r) ? r : (r.data || [])).map((x) => Object.assign({}, x, { date: dateStr(x.date) })).sort((a, b) => b.date.localeCompare(a.date)); st.err = false; })
     .catch(() => { st.err = true; st.rows = []; });
@@ -983,11 +984,11 @@ function setsHtml(sets) {
   const act = sets.filter((s) => s.set_type === "active"); if (!act.length) return strengthEmpty("No sets recorded", "This session has no logged working sets.");
   const hrs = sets.map((s) => s.hr_avg).filter((v) => v != null); const lo = hrs.length ? Math.min(...hrs) - 5 : 0, hi = hrs.length ? Math.max(...hrs, lo + 1) : 1;
   const groups = new Map();
-  sets.forEach((s, i) => { if (s.set_type !== "active") return; const k = s.exercise || "unknown"; if (!groups.has(k)) groups.set(k, []); const nx = sets[i + 1]; groups.get(k).push({ s, rest: nx && nx.set_type === "rest" ? nx : null }); });
+  sets.forEach((s) => { if (s.set_type !== "active") return; const k = s.exercise || "unknown"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push({ s, rest: s.rest_sec != null ? { duration_sec: s.rest_sec, hr_recovery: s.hr_recovery } : null }); });
   return Array.from(groups.entries()).map(([k, rows]) => {
     const vol = rows.reduce((a, r) => a + (r.s.volume_kg || 0), 0);
     const trs = rows.map((r, i) => { const s = r.s, w = num(s.weight_kg);
-      const load = s.reps == null ? "—" : (w ? `${s.reps} × ${fmt(w)} kg` : `${s.reps} reps`);
+      const load = s.reps == null ? "—" : (w ? `${s.reps} × ${fmt(w)} kg` : (s.is_bodyweight ? `${s.reps} reps · bodyweight` : `${s.reps} reps`));
       const hb = s.hr_avg == null ? "" : `<span class="hrb" title="Avg ${fmt(s.hr_avg, 0)} bpm"><i style="width:${Math.max(6, Math.min(100, ((s.hr_avg - lo) / (hi - lo)) * 100)).toFixed(0)}%"></i></span>`;
       const rest = r.rest ? `${fmt(r.rest.duration_sec, 0)}s${r.rest.hr_recovery != null ? ` <span class="rec">−${fmt(r.rest.hr_recovery, 0)} bpm</span>` : ""}` : "—";
       return `<tr><td class="n">${i + 1}</td><td class="n">${esc(load)}</td><td class="n">${esc(fmt(s.duration_sec, 0))}s</td><td class="n">${hb}${esc(fmt(s.hr_avg, 0))}</td><td class="n">${esc(fmt(s.hr_max, 0))}</td><td class="n">${rest}</td></tr>`; }).join("");

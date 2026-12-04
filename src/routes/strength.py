@@ -1,5 +1,5 @@
 """
-Strength-training route helpers: SQL + pure aggregation for ``strength_sets``.
+Strength-training route helpers: SQL + pure aggregation for the effective strength sets.
 """
 
 from __future__ import annotations
@@ -8,9 +8,22 @@ from typing import Any, Dict, List, Optional
 
 from .helpers import _fetch_all, _num, _parse_activity_date
 
-# Exercise label: decoded exercise name, else FIT category, else 'unknown'.
-EXERCISE_EXPR = "COALESCE(s.exercise_name, s.category_name, 'unknown')"
-_WORKING = "s.set_type = 'active' AND COALESCE(s.reps, 0) > 0"
+# Per-set rows come from the ``strength_sets_effective`` view: exact (post-edit) label/reps/weight
+# from ``strength_sets_exact`` + per-set HR/rest from the FIT ``strength_sets`` (joined by start
+# time), FIT-only for activities without exact data.  The FIT table itself is never modified.
+EXERCISE_EXPR = "s.exercise"
+_WORKING = "COALESCE(s.reps, 0) > 0 AND NOT s.is_warmup"
+
+try:  # package import (API) / flat import (tests, scripts)
+    from ..exact_sets import muscle_groups, pretty_name
+except ImportError:  # pragma: no cover
+    from exact_sets import muscle_groups, pretty_name  # type: ignore
+
+SET_COLUMNS = (
+    "activity_id, set_index, set_type, start_time, duration_sec, reps, weight_kg, is_bodyweight, "
+    "probability, category, exercise_name, exercise, is_warmup, hr_avg, hr_max, hr_min, hr_end, "
+    "rest_sec, hr_recovery, volume_kg, est_1rm_kg, source"
+)
 
 
 def _r(v: Optional[float], nd: int = 1) -> Optional[float]:
@@ -18,7 +31,7 @@ def _r(v: Optional[float], nd: int = 1) -> Optional[float]:
 
 
 def working_set_rows(days: int, exercise: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Working sets (active, reps > 0) of activities in the last ``days`` days, oldest first."""
+    """Working sets (reps > 0, no warm-up) of activities in the last ``days`` days, oldest first."""
     where = f"{_WORKING} AND a.date >= CURRENT_DATE - (%s * INTERVAL '1 day')"
     params: List[Any] = [days]
     if exercise:
@@ -28,14 +41,26 @@ def working_set_rows(days: int, exercise: Optional[str] = None) -> List[Dict[str
         f"""
         SELECT s.activity_id, a.date AS workout_date, a.activity_name, a.duration_sec,
                a.average_hr AS session_avg_hr, s.set_index, s.reps, s.weight_kg, s.volume_kg,
-               s.est_1rm_kg, s.hr_avg, {EXERCISE_EXPR} AS exercise
-        FROM strength_sets s
+               s.est_1rm_kg, s.hr_avg, {EXERCISE_EXPR} AS exercise, s.category, s.exercise_name
+        FROM strength_sets_effective s
         JOIN activities a ON a.activity_id = s.activity_id
         WHERE {where}
         ORDER BY a.date ASC, s.activity_id ASC, s.set_index ASC
         """,
         tuple(params),
     )
+
+
+def activity_set_rows(activity_id: int) -> List[Dict[str, Any]]:
+    """All sets (incl. warm-up) of one activity in order, with display label and muscle groups."""
+    rows = _fetch_all(
+        f"SELECT {SET_COLUMNS} FROM strength_sets_effective s WHERE s.activity_id = %s ORDER BY s.set_index ASC",
+        (activity_id,),
+    )
+    for r in rows:
+        r["label"] = pretty_name(r.get("exercise"))
+        r["muscles"] = list(muscle_groups(r.get("category"), r.get("exercise_name") or r.get("exercise")))
+    return rows
 
 
 def _mean(vals: List[float]) -> Optional[float]:
@@ -56,7 +81,9 @@ def build_sessions(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             "_ex": {},
             "_hr": [],
         })
-        ex = s["_ex"].setdefault(r["exercise"], {"exercise": r["exercise"], "sets": 0, "reps": 0,
+        ex = s["_ex"].setdefault(r["exercise"], {"exercise": r["exercise"], "label": pretty_name(r["exercise"]),
+                                                 "muscles": list(muscle_groups(r.get("category"), r.get("exercise_name") or r["exercise"])),
+                                                 "sets": 0, "reps": 0,
                                                  "top_weight_kg": None, "volume_kg": 0.0, "_hr": []})
         ex["sets"] += 1
         ex["reps"] += int(r.get("reps") or 0)

@@ -180,13 +180,13 @@ def test_strength_endpoints(monkeypatch):
     from src import api as api_mod
     rows = [_row(1, "2030-01-01", "bench_press", 0, 10, 50)]
     monkeypatch.setattr(strength_routes, "_fetch_all", lambda q, p=None: rows)
-    monkeypatch.setattr(api_mod, "_fetch_all", lambda q, params=None: [{"set_index": 0, "exercise_name": None,
-                                                                         "category_name": "squat"}])
     out = api_mod.strength_sessions(days=30)
     assert out["summary"]["sessions"] == 1 and out["data"][0]["exercises"][0]["exercise"] == "bench_press"
     assert api_mod.strength_progress(exercise="bench_press", days=30)["data"][0]["top_weight_kg"] == 50
+    monkeypatch.setattr(strength_routes, "_fetch_all", lambda q, p=None: [
+        {"set_index": 0, "category": "SQUAT", "exercise_name": None, "exercise": "squat"}])
     sets = api_mod.strength_sets(activity_id=1)
-    assert sets["count"] == 1 and sets["data"][0]["exercise"] == "squat"
+    assert sets["count"] == 1 and sets["data"][0]["exercise"] == "squat" and sets["data"][0]["label"] == "Squat"
 
 
 # ── fetcher hook ─────────────────────────────────────────────

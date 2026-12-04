@@ -80,14 +80,90 @@ STRENGTH_SETS_SQL = """CREATE TABLE IF NOT EXISTS strength_sets (
     PRIMARY KEY (activity_id, set_index)
 );
 
-CREATE INDEX IF NOT EXISTS idx_strength_sets_exercise ON strength_sets(exercise_name, activity_id)
+CREATE INDEX IF NOT EXISTS idx_strength_sets_exercise ON strength_sets(exercise_name, activity_id);
+
+CREATE TABLE IF NOT EXISTS strength_exercise_summary (
+    activity_id BIGINT NOT NULL,
+    category TEXT NOT NULL,
+    sub_category TEXT NOT NULL DEFAULT '',
+    sets INTEGER,
+    reps INTEGER,
+    max_weight_kg DOUBLE PRECISION,
+    volume_kg DOUBLE PRECISION,
+    duration_sec DOUBLE PRECISION,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (activity_id, category, sub_category)
+)
 """
+
+
+# Exact (post-edit) sets pulled from Garmin Connect; FIT ``strength_sets`` keeps the pre-edit watch
+# values.  ``strength_sets_effective`` = exact label/reps/weight + FIT per-set HR/rest/duration joined
+# by start time (+-5 s), falling back to FIT-only rows for activities without exact data.
+# One row per ACTIVE set; no semicolons inside (the bootstrap splits on ";").
+STRENGTH_EXACT_SQL = """CREATE TABLE IF NOT EXISTS strength_sets_exact (
+    activity_id BIGINT NOT NULL,
+    set_order INTEGER NOT NULL,
+    start_time_utc TIMESTAMP,
+    category TEXT,
+    exercise_name TEXT,
+    reps INTEGER,
+    weight_kg DOUBLE PRECISION,
+    is_bodyweight BOOLEAN NOT NULL DEFAULT FALSE,
+    duration_sec DOUBLE PRECISION,
+    probability DOUBLE PRECISION,
+    source TEXT NOT NULL DEFAULT 'garmin_connect_web',
+    fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (activity_id, set_order)
+);
+
+CREATE OR REPLACE VIEW strength_sets_effective AS
+SELECT e.activity_id, e.set_order AS set_index, 'active'::text AS set_type,
+       e.start_time_utc AS start_time,
+       COALESCE(f.duration_sec, e.duration_sec) AS duration_sec,
+       e.reps, e.weight_kg, e.is_bodyweight, e.probability,
+       UPPER(e.category) AS category, e.exercise_name,
+       LOWER(COALESCE(NULLIF(e.exercise_name, ''), e.category, 'unknown')) AS exercise,
+       (UPPER(COALESCE(e.category, '')) = 'WARM_UP') AS is_warmup,
+       f.hr_avg, f.hr_max, f.hr_min, f.hr_end,
+       r.duration_sec AS rest_sec, r.hr_recovery,
+       CASE WHEN e.reps > 0 AND e.weight_kg > 0 THEN ROUND((e.reps * e.weight_kg)::numeric, 1)::double precision END AS volume_kg,
+       CASE WHEN e.weight_kg > 0 AND e.reps = 1 THEN ROUND(e.weight_kg::numeric, 1)::double precision
+            WHEN e.weight_kg > 0 AND e.reps BETWEEN 2 AND 12 THEN ROUND((e.weight_kg * (1 + e.reps / 30.0))::numeric, 1)::double precision END AS est_1rm_kg,
+       'exact'::text AS source
+FROM strength_sets_exact e
+LEFT JOIN LATERAL (
+    SELECT ff.* FROM strength_sets ff
+    WHERE ff.activity_id = e.activity_id AND ff.set_type = 'active' AND e.start_time_utc IS NOT NULL
+      AND ff.start_time BETWEEN e.start_time_utc - INTERVAL '5 seconds' AND e.start_time_utc + INTERVAL '5 seconds'
+    ORDER BY ABS(EXTRACT(EPOCH FROM (ff.start_time - e.start_time_utc))) LIMIT 1
+) f ON TRUE
+LEFT JOIN strength_sets r ON r.activity_id = f.activity_id AND r.set_index = f.set_index + 1 AND r.set_type = 'rest'
+UNION ALL
+SELECT f.activity_id, f.set_index, 'active'::text, f.start_time, f.duration_sec, f.reps, f.weight_kg,
+       FALSE, NULL::double precision,
+       UPPER(f.category_name), f.exercise_name,
+       LOWER(COALESCE(f.exercise_name, f.category_name, 'unknown')),
+       (LOWER(COALESCE(f.category_name, '')) = 'warm_up'),
+       f.hr_avg, f.hr_max, f.hr_min, f.hr_end,
+       r.duration_sec, r.hr_recovery, f.volume_kg, f.est_1rm_kg, 'fit'::text
+FROM strength_sets f
+LEFT JOIN strength_sets r ON r.activity_id = f.activity_id AND r.set_index = f.set_index + 1 AND r.set_type = 'rest'
+WHERE f.set_type = 'active'
+  AND NOT EXISTS (SELECT 1 FROM strength_sets_exact x WHERE x.activity_id = f.activity_id)
+"""
+
+STRENGTH_EXACT_COLS = ["activity_id", "set_order", "start_time_utc", "category", "exercise_name", "reps",
+                       "weight_kg", "is_bodyweight", "duration_sec", "probability", "source", "fetched_at"]
 
 STRENGTH_SET_COLS = [
     "activity_id", "set_index", "set_type", "start_time", "duration_sec", "reps", "weight_kg",
     "category_code", "category_name", "subtype_code", "exercise_name", "candidate_categories",
     "hr_avg", "hr_max", "hr_min", "hr_end", "hr_recovery", "volume_kg", "est_1rm_kg",
 ]
+
+STRENGTH_SUMMARY_COLS = ["activity_id", "category", "sub_category", "sets", "reps",
+                         "max_weight_kg", "volume_kg", "duration_sec"]
 
 # Meal logging from photos + daily check-in + single-row user profile.
 # (The legacy ``nutrition_log`` table is untouched.)  No semicolons inside literals:
@@ -297,6 +373,7 @@ CREATE TABLE IF NOT EXISTS body_battery_events (
 CREATE INDEX IF NOT EXISTS idx_bb_events_date ON body_battery_events(date DESC);
 
 """ + STRENGTH_SETS_SQL
+    + ";\n\n" + STRENGTH_EXACT_SQL
     + ";\n\n" + NUTRITION_SCHEMA_SQL
 )
 
@@ -359,4 +436,51 @@ def upsert_strength_sets(cur, sets, activity_id=None) -> int:
                 vals.append(s.get(c))
         cur.execute(sql, vals)
         n += 1
+    return n
+
+
+def upsert_strength_summary(cur, rows) -> int:
+    """Upsert ``strength_exercise_summary`` rows (``strength_summary.normalize_summary`` output)."""
+    cols = STRENGTH_SUMMARY_COLS
+    upd = ", ".join(f"{c} = EXCLUDED.{c}" for c in cols[3:])
+    sql = (f"INSERT INTO strength_exercise_summary ({','.join(cols)}) VALUES ({','.join(['%s'] * len(cols))}) "
+           f"ON CONFLICT (activity_id, category, sub_category) DO UPDATE SET {upd}, updated_at = NOW()")
+    n = 0
+    for r in rows or []:
+        if r.get("activity_id") is None or not r.get("category"):
+            continue
+        vals = [int(r["activity_id"]) if c == "activity_id" else r.get(c) for c in cols]
+        if vals[2] is None:
+            vals[2] = ""
+        cur.execute(sql, vals)
+        n += 1
+    return n
+
+
+def ensure_strength_exact_tables(cur) -> None:
+    """Create ``strength_sets_exact`` + the ``strength_sets_effective`` view (idempotent)."""
+    ensure_strength_sets_table(cur)
+    for stmt in STRENGTH_EXACT_SQL.split(";"):
+        stmt = stmt.strip()
+        if stmt:
+            cur.execute(stmt)
+
+
+def upsert_strength_exact(cur, rows) -> int:
+    """Upsert exact-set rows (``exact_sets.build_rows`` output) by (activity_id, set_order); drops
+    rows of the same activities beyond the new set count so re-loading a shorter list is exact."""
+    cols = STRENGTH_EXACT_COLS
+    upd = ", ".join(f"{c} = EXCLUDED.{c}" for c in cols[2:])
+    sql = (f"INSERT INTO strength_sets_exact ({','.join(cols)}) VALUES ({','.join(['%s'] * len(cols))}) "
+           f"ON CONFLICT (activity_id, set_order) DO UPDATE SET {upd}")
+    counts = {}
+    n = 0
+    for r in rows or []:
+        if r.get("activity_id") is None or r.get("set_order") is None:
+            continue
+        cur.execute(sql, [r.get(c) for c in cols])
+        counts[int(r["activity_id"])] = max(counts.get(int(r["activity_id"]), 0), int(r["set_order"]) + 1)
+        n += 1
+    for aid, cnt in counts.items():
+        cur.execute("DELETE FROM strength_sets_exact WHERE activity_id = %s AND set_order >= %s", (aid, cnt))
     return n

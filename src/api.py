@@ -336,7 +336,7 @@ def workouts_progress(
 
 @app.get("/api/v1/strength/sessions")
 def strength_sessions(days: int = Query(default=90, ge=1, le=3650)) -> Dict[str, Any]:
-    """Strength sessions (newest first) with a per-exercise summary built from FIT set data."""
+    """Strength sessions (newest first) with a per-exercise summary (exact post-edit sets + FIT HR)."""
     try:
         sessions = _strength.build_sessions(_strength.working_set_rows(days))
         summary = {
@@ -353,21 +353,9 @@ def strength_sessions(days: int = Query(default=90, ge=1, le=3650)) -> Dict[str,
 
 @app.get("/api/v1/strength/sets")
 def strength_sets(activity_id: int = Query(...)) -> Dict[str, Any]:
-    """All sets (working + rest) of one activity, in order."""
+    """All sets of one activity in order (exact label/reps/weight + FIT HR/rest); rest/recovery are columns."""
     try:
-        rows = _fetch_all(
-            """
-            SELECT activity_id, set_index, set_type, start_time, duration_sec, reps, weight_kg,
-                   category_code, category_name, subtype_code, exercise_name, candidate_categories,
-                   hr_avg, hr_max, hr_min, hr_end, hr_recovery, volume_kg, est_1rm_kg
-            FROM strength_sets
-            WHERE activity_id = %s
-            ORDER BY set_index ASC
-            """,
-            (activity_id,),
-        )
-        for r in rows:
-            r["exercise"] = r.get("exercise_name") or r.get("category_name") or "unknown"
+        rows = _strength.activity_set_rows(activity_id)
         return {"data": rows, "activity_id": activity_id, "count": len(rows)}
     except psycopg2.errors.UndefinedTable:
         return {"data": [], "activity_id": activity_id, "count": 0}

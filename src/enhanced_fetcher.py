@@ -39,6 +39,10 @@ try:
     from . import fit_activity
 except ImportError:
     import fit_activity
+try:
+    from . import strength_summary
+except ImportError:
+    import strength_summary
 
 load_dotenv()
 log = logging.getLogger("enhanced_fetcher")
@@ -194,6 +198,7 @@ class EnhancedGarminDataFetcher:
         self.api = api
         self.authenticated = False
         self._last_data: Dict[str, Any] = {}
+        self._raw_activities: List[Dict[str, Any]] = []
         self.failures: Counter = Counter()
         self.unavailable: set = set()
 
@@ -254,10 +259,12 @@ class EnhancedGarminDataFetcher:
             log.warning("Endpoint failures: %s", dict(self.failures))
 
         strength = self._fetch_fit_data(self._last_data.get("activities"))
+        summaries = strength_summary.summary_rows_for_activities(self._raw_activities)
 
         if self.local:
             res = self._store_local(daily, self._last_data.get("activities"))
             res["strength_sets"] = self._store_strength_local(strength)
+            res["strength_exercise_summary"] = self._store_summary_local(summaries)
             return res
 
         import psycopg2  # lazy: not needed in local mode
@@ -270,6 +277,7 @@ class EnhancedGarminDataFetcher:
                     "activities": self._upsert_activities(cur, self._last_data.get("activities")),
                     "bb_events": self._upsert_bb_events(cur, self._last_data.get("body_battery")),
                     "strength_sets": self._upsert_strength(cur, strength),
+                    "strength_exercise_summary": self._upsert_summary(cur, summaries),
                 }
 
     def classify_training_intensity(self) -> Dict[str, Any]:
@@ -365,6 +373,7 @@ class EnhancedGarminDataFetcher:
                 break
             offset += page
         self._save_raw("activities", f"{start}_{end}", acts)
+        self._raw_activities = acts
         return acts
 
     def _fetch_all_sources(self, start: date, end: date) -> Dict[str, Any]:
@@ -446,6 +455,38 @@ class EnhancedGarminDataFetcher:
         path.parent.mkdir(parents=True, exist_ok=True)
         df.to_csv(path, index=False)
         return len(rows)
+
+    def _store_summary_local(self, rows: List[Dict[str, Any]]) -> int:
+        """Merge edited per-exercise summaries into ``strength_exercise_summary.csv``."""
+        if not rows:
+            return 0
+        cols = strength_summary.SUMMARY_COLS
+        key = ["activity_id", "category", "sub_category"]
+        df = pd.DataFrame(rows).reindex(columns=cols).astype(object)
+        path = self.data_dir / "strength_exercise_summary.csv"
+        if path.exists():
+            old = pd.read_csv(path, dtype=object, keep_default_na=False).reindex(columns=cols)
+            for frame in (df, old):
+                for c in key:
+                    frame[c] = frame[c].fillna("").astype(str)
+            df = df.set_index(key).combine_first(old.set_index(key)).reset_index()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        df.reindex(columns=cols).to_csv(path, index=False)
+        return len(rows)
+
+    def _upsert_summary(self, cur: Any, rows: List[Dict[str, Any]]) -> int:
+        if not rows:
+            return 0
+        try:
+            from .base_schema import ensure_strength_sets_table, upsert_strength_summary
+        except ImportError:
+            from base_schema import ensure_strength_sets_table, upsert_strength_summary
+        try:
+            ensure_strength_sets_table(cur)
+            return upsert_strength_summary(cur, rows)
+        except Exception as e:  # noqa: BLE001
+            log.warning("strength_exercise_summary upsert failed: %s", e)
+            return 0
 
     def _upsert_strength(self, cur: Any, rows: List[Dict[str, Any]]) -> int:
         if not rows:
