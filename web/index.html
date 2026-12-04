@@ -308,6 +308,45 @@ textarea.inp { resize: vertical; border-radius: 14px; }
 footer { position: relative; z-index: 1; border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--ink-3); font-size: 13px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: space-between; }
 footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
+
+/* start here */
+.banner.soft { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.banner.soft b { color: var(--accent); } .banner a { font-weight: 700; }
+.srow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 2px; border-top: 1px solid var(--line); color: var(--ink); }
+.srow:first-of-type { border-top: 0; } a.srow:hover { text-decoration: none; background: var(--sunk); border-radius: 12px; }
+.srow .s { color: var(--ink-3); font-size: 13px; }
+.tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; color: transparent; }
+.tick.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } .tick svg { width: 14px; height: 14px; }
+.protocol { font-size: 13.5px; color: var(--ink-2); background: var(--sunk); border-radius: 14px; padding: 12px 14px; margin: 0 0 14px; }
+.pgrid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.pslot { border: 1.5px dashed var(--line); border-radius: 18px; overflow: hidden; display: grid; grid-template-rows: auto auto; background: var(--card); }
+.pslot.has { border-style: solid; } .pslot:focus-within { border-color: var(--accent); }
+.pslot .tile { aspect-ratio: 3 / 4; display: grid; place-items: center; align-content: center; gap: 4px; padding: 0; border: 0; background: var(--sunk); color: var(--ink-3); font-size: 12.5px; cursor: pointer; width: 100%; text-align: center; }
+.pslot.busy .tile { opacity: .5; cursor: progress; }
+.pslot .tile svg { width: 26px; height: 26px; color: var(--accent); } .pslot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pslot .pn { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 8px 8px 12px; font: 600 13px var(--txt); min-height: 52px; }
+.pslot .pn .acts { display: flex; gap: 4px; flex: none; } .pslot .iconbtn { width: 32px; height: 32px; }
+.iconbtn.sure { background: var(--down-soft); color: var(--down); border-color: var(--down); width: auto !important; padding: 0 10px; font: 700 12px var(--txt); border-radius: 99px; }
+.cmp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+.cmp .ph, .cmp button { aspect-ratio: 3 / 4; border-radius: 14px; background: var(--sunk); overflow: hidden; border: 0; padding: 0; display: grid; place-items: center; color: var(--ink-3); font-size: 12px; cursor: zoom-in; }
+.cmp img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cmp .cl { grid-column: 1 / -1; font-size: 12.5px; font-weight: 700; color: var(--ink-3); margin-top: 6px; }
+.sess { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 8px; } .sess:first-child { border-top: 0; }
+.sess .h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; justify-content: space-between; }
+.hint { font-size: 12px; color: var(--ink-3); line-height: 1.35; }
+.iq { display: grid; gap: 6px; margin-top: 14px; } .iq label { font-weight: 600; font-size: 14.5px; }
+#sIntake h3 { margin-top: 24px; color: var(--accent); }
+#sIntake textarea.inp { min-height: 64px; }
+.tg { margin-top: 18px; } .tg h3 { margin: 0 0 4px; } .tnote { font-size: 13px; color: var(--ink-3); margin: 0 0 6px; }
+.trow { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 8px; }
+.trh { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.trh .n { font-weight: 600; } .trh .s { font-size: 12.5px; color: var(--ink-3); }
+.tform { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); background: var(--sunk); border-radius: 16px; padding: 12px; }
+.tform .f { display: grid; gap: 4px; } .tform .f.wide { grid-column: 1 / -1; } .tform .inp { background: var(--card); }
+.tres { display: flex; flex-wrap: wrap; gap: 6px; }
+.tres .xchip { display: inline-flex; align-items: center; gap: 6px; }
+.tres .xchip button { border: 0; background: none; color: var(--ink-3); cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; }
+.hist td, .hist th { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -316,6 +355,7 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
   <div class="wrap">
     <button class="brand" id="brand" aria-label="Back to Today">health<b>/</b></button>
     <nav class="nav" id="nav" aria-label="Sections">
+      <a href="#start" data-v="start">Start here<i id="navBadge" hidden></i></a>
       <a href="#today" data-v="today">Today</a>
       <a href="#trends" data-v="trends">Trends</a>
       <a href="#training" data-v="training">Training</a>
@@ -338,8 +378,26 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
   <button class="btn" id="retryBtn" type="button">Retry</button>
 </div>
 
+<!-- START HERE -->
+<section class="view" id="v-start" hidden>
+  <div class="hero">
+    <div><span class="eyebrow">Start here</span><h1>Before the plan</h1>
+    <p class="lead">Baseline photos, tape measurements, the coach questionnaire and the fitness-test week. Weight comes in by itself from Garmin Connect.</p></div>
+    <div class="meta" id="sMeta"></div>
+  </div>
+  <div id="sOffline" hidden></div>
+  <div class="stackv" id="sMain">
+    <div class="card" id="s-weight"><div class="head"><h2>Checklist</h2></div><div id="sStatus"><div class="skeleton" style="height:120px"></div></div></div>
+    <div class="card" id="s-photos"></div>
+    <div class="card" id="s-meas"></div>
+    <div class="card" id="s-intake" dir="rtl"></div>
+    <div class="card" id="s-tests"></div>
+  </div>
+</section>
+
 <!-- TODAY -->
 <section class="view" id="v-today" hidden>
+  <div class="banner soft" id="startBanner" hidden></div>
   <div class="hero">
     <div>
       <span class="eyebrow">Today</span>
@@ -776,6 +834,7 @@ function deltaPill(m, cur, prev) {
   return `<span class="pill ${good ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(Math.abs(d) < 10 ? 1 : 0)}</span>`;
 }
 function renderToday() {
+  paintBanner();
   const h = state.history, snap = state.snap || {};
   const today = new Date().toISOString().slice(0, 10);
   const latest = dateStr(first(snap, ["date", "as_of", "timestamp"])) || (h.length ? h[h.length - 1].date : "");
@@ -1431,8 +1490,257 @@ function renderPlan() {
   $("planHist").textContent = n ? `${n} strength sessions are already recorded from Garmin (see Training). The table above is built from them. A plan with targets will show here once it is connected.` : "Sessions will appear here once a plan is added.";
 }
 
+/* ─── START HERE (onboarding) ────────────────── */
+const POSE_LABEL = { front: "Front", back: "Back", left: "Left side", right: "Right side", front_left_45: "45° front-left", front_right_45: "45° front-right", flex_front: "Flexed front", flex_back: "Flexed back" };
+const POSE_REQ = ["front", "back", "left", "right", "front_left_45", "front_right_45"], POSE_OPT = ["flex_front", "flex_back"];
+const MEAS = [
+  ["waist_navel_cm", "Waist", "At the navel, relaxed, after exhaling."], ["neck_cm", "Neck", "Just below the larynx."],
+  ["chest_cm", "Chest", "At the nipple line, arms down."], ["hips_cm", "Hips", "At the widest point."],
+  ["arm_relaxed_cm", "Arm, relaxed", "Mid-biceps, arm hanging."], ["arm_flexed_cm", "Arm, flexed", "Mid-biceps, flexed."],
+  ["thigh_cm", "Thigh", "Mid-thigh."], ["calf_cm", "Calf", "At the widest point."],
+];
+const INTAKE = [
+  ["מטרות", [["goal_look", "איך אתה רוצה להיראות ולהרגיש בסוף פברואר?"], ["goal_priorities", "מה הכי חשוב לך לשמור או לשפר: כוח, מראה, כושר אירובי, גמישות, הסקי? דרג."]]],
+  ["לו\"ז וחיים", [["fixed_commitments", "מה הקבועים שאי אפשר להזיז (לימודים, עבודה, בת זוג, חברים)?"], ["best_time", "באיזו שעה ביום יש לך הכי הרבה אנרגיה לאימון?"], ["days_min_ideal", "כמה ימים בשבוע אתה יכול להתחייב — מינימום ואידיאלי?"], ["locations_equipment", "איפה אתה מתאמן ואיזה ציוד יש בכל מקום (חדר כושר, בית, פארק, בריכה)?"], ["busy_periods", "תקופות עומס צפויות עד פברואר (מבחנים, הגשות, נסיעות)?"]]],
+  ["העדפות אימון", [["session_length", "אורך אימון: 25–30 דק' ממוקד בימים עמוסים ועד שעה בימים פנויים — נכון? משהו להוסיף?"], ["styles_love", "סגנונות שאתה אוהב (סופרסטים, מעגלים, משקל גוף, דינמי, כבד...)"], ["styles_hate", "מה אתה לא סובל?"], ["fav_exercises", "תרגילים אהובים"], ["disliked_exercises", "תרגילים שנואים"], ["bodyweight_role", "כמה חשוב לך משקל גוף בתוכנית ואיזה תרגילים?"], ["legs_dynamic", "אילו תרגילי רגליים דינמיים אתה עושה ונהנה מהם?"]]],
+  ["ריצה", [["run_triggers", "מה גורם לך לצאת לרוץ ומה מונע ממך (אחרי אימון, עייפות, שעה, מסלול, חברים, מוזיקה)?"], ["run_preference", "ריצות קלות / אינטרוולים / ספרינטים / ארוכות — מה אתה אוהב?"]]],
+  ["שחייה", [["swim_context", "עם מי ומתי אתם שוחים בד\"כ, ולכמה זמן?"], ["swim_strokes", "חלוקת הסגנונות באימון טיפוסי (חתירה/גב/חזה/פרפר)"], ["swim_goal", "מה תרצה מהשחייה (כיף, טכניקה, כושר)?"]]],
+  ["גיוון וסקי", [["pilates_flex", "פילאטיס / גמישות / יוגה — איפה (סטודיו, בית, יוטיוב) וכמה פעמים?"], ["ski_trip", "תאריכי חופשת הסקי ורמת הסקי שלך"], ["ski_focus", "מה תרצה לחזק לקראת הסקי (רגליים, סיבולת, ברכיים, יציבות, גמישות)?"], ["ski_morning", "אימון סקי בוקר 5–10 דק' — באיזו שעה ואיפה?"]]],
+  ["גוף", [["weak_areas", "אזורים שתרצה לחזק או לשפר (למשל חזה תחתון)"], ["strong_areas", "אזורים חזקים במיוחד"], ["pain_limits", "כאבים או מגבלות זמניות?"]]],
+  ["התאוששות ותזונה", [["sleep_pattern", "שעות שינה טיפוסיות, השכמה, מה מפריע לישון"], ["eating_pattern", "מתי אתה אוכל בד\"כ, דילוגים, אלכוהול?"], ["food_hardest", "מה הכי קשה לך באוכל?"]]],
+  ["התמדה", [["past_dropouts", "מה גרם לך לעזוב תוכניות בעבר?"], ["missed_session_policy", "איך לנהוג כשמפספסים אימון (להחליף, לקצר, לוותר)?"], ["plan_delivery", "איך תרצה לקבל את התוכנית (אתר, יומן, הודעה)?"]]],
+];
+const INTAKE_N = INTAKE.reduce((n, s) => n + s[1].length, 0);
+const TGROUPS = [["strength", "Strength", "Rep-max, not a true 1RM (optional). Estimated 1RM uses Epley: weight × (1 + reps / 30)."], ["running", "Running", ""], ["swimming", "Swimming", "The watch mislabels strokes, so record the stroke for each interval by hand."], ["mobility", "Mobility and ski", ""]];
+const SI = {
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+  swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg>',
+};
+const SS = { loaded: false, loading: false, sessions: [], meas: [], intake: null, ft: null, onb: null, pdate: localISO(new Date()), mdate: localISO(new Date()), cmpA: null, cmpB: null, busy: new Set(), openTest: null, onlyRem: false, dirty: {}, saveT: null, saving: false, want: null, tdate: localISO(new Date()) };
+const pimg = (id, size) => API_BASE + "/api/v1/body/photo/" + id + "?size=" + size;
+const fmtSecs = (v) => { v = Number(v); if (!(v >= 60)) return fmt(v, 1) + " s"; const m = Math.floor(v / 60), s = Math.round(v - m * 60); return m + ":" + String(s).padStart(2, "0"); };
+const fmtVal = (v, u) => (u === "s" ? fmtSecs(v) : fmt(Number(v), 1) + (u ? " " + u : ""));
+const isRM = (c) => c.unit === "kg" && /RM/.test(c.label);
+async function apiForm(path, fd) {
+  const res = await fetch(API_BASE + path, { method: "POST", body: fd, mode: "cors" }); const txt = await res.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!res.ok) { const d = j && j.detail; throw new Error(typeof d === "string" ? d : (Array.isArray(d) && d[0] && d[0].msg) || "HTTP " + res.status); }
+  return j || {};
+}
+
+/* banner + nav badge (Today view) */
+const BANNER_ITEMS = { photos: (o) => `body photos (${o.photos.count}/${o.photos.required})`, measurements: () => "measurements", weight: () => "weight in Garmin Connect", intake: () => "intake questionnaire" };
+const BANNER_TO = { photos: "photos", measurements: "meas", weight: "weight", intake: "intake" };
+function paintBanner() {
+  const b = $("startBanner"), o = SS.onb, left = o ? (o.banner_pending || []).filter((k) => BANNER_ITEMS[k]) : [];
+  const nb = $("navBadge"); if (nb) { nb.hidden = !left.length; nb.textContent = left.length; }
+  if (!b) return;
+  if (!left.length) { b.hidden = true; return; }
+  b.innerHTML = `<div><b>Waiting for tomorrow morning:</b> ` + left.map((k) => `<a href="#start?s=${BANNER_TO[k]}">${esc(BANNER_ITEMS[k](o))}</a>`).join(", ") + `</div>`;
+  b.hidden = false;
+}
+async function loadOnb() {
+  try { SS.onb = await getJson("/api/v1/onboarding/status"); } catch (e) { SS.onb = null; }
+  paintBanner(); if (SS.loaded) paintStatus();
+}
+
+/* status checklist */
+function paintStatus() {
+  const o = SS.onb, box = $("sStatus"); if (!box) return;
+  if (!o) { box.innerHTML = emptyBlock("Status unavailable", "Couldn't read the onboarding status.", "cloud"); return; }
+  const row = (done, to, name, sub, pill) => `<a class="srow" href="#start?s=${to}"><span class="tick ${done ? "on" : ""}">${SI.check}</span><span><b>${esc(name)}</b><div class="s">${esc(sub)}</div></span><span class="pill ${done ? "up" : "soft"}">${esc(pill)}</span></a>`;
+  box.innerHTML =
+    row(o.photos.done, "photos", "Body photos", o.photos.session_date ? "Latest session " + longDate(o.photos.session_date) : "Six required poses, taken tomorrow morning", `${o.photos.count}/${o.photos.required}`) +
+    row(o.measurements.done, "meas", "Measurements", o.measurements.latest_date ? "Latest " + longDate(o.measurements.latest_date) : "Tape measurements, morning", o.measurements.done ? "done" : "pending") +
+    row(o.weight.done, "weight", "Morning weight", o.weight.latest_date ? `Latest ${longDate(o.weight.latest_date)}${o.weight.weight_kg != null ? " · " + fmt(Number(o.weight.weight_kg), 1) + " kg" : ""} (from Garmin Connect)` : "Log it in Garmin Connect; it arrives on its own", o.weight.done ? "done" : "waiting") +
+    row(o.intake.done, "intake", "Coach questionnaire", `${o.intake.answered} of ${o.intake.total} answered`, o.intake.percent + "%") +
+    row(o.tests.done, "tests", "Fitness-test week", `${o.tests.recorded} of ${o.tests.planned} tests recorded`, `${o.tests.recorded}/${o.tests.planned}`);
+  $("sMeta").innerHTML = o.all_done ? `<span class="pill up">All set</span>` : `<span class="pill warn">${o.pending.length} to do</span>`;
+}
+
+/* body photos */
+function sessionOn(d) { return SS.sessions.find((s) => s.session_date === d) || null; }
+function slotHtml(pose, req, ph) {
+  const busy = SS.busy.has(pose), name = POSE_LABEL[pose];
+  const inp = `<input type="file" class="sr" accept="image/*" data-pose="${pose}" aria-label="${esc(name)} photo" ${busy ? "disabled" : ""}>`;
+  if (!ph) return `<div class="pslot ${busy ? "busy" : ""}"><label class="tile">${inp}${SI.cam}<span>${busy ? "Uploading…" : "Tap to add"}</span></label><div class="pn"><span>${esc(name)}${req ? "" : ' <span class="muted">(optional)</span>'}</span></div></div>`;
+  return `<div class="pslot has ${busy ? "busy" : ""}"><button class="tile" type="button" data-act="p-view" data-id="${ph.id}" aria-label="View ${esc(name)} photo"><img src="${esc(pimg(ph.id, "thumb"))}" alt="${esc(name)}" loading="lazy"></button>
+    <div class="pn"><span>${esc(name)}</span><span class="acts"><label class="iconbtn" title="Replace" aria-label="Replace ${esc(name)} photo">${inp}${SI.swap}</label><button class="iconbtn" type="button" data-act="p-del" data-id="${ph.id}" aria-label="Delete ${esc(name)} photo">${NI.trash}</button></span></div></div>`;
+}
+function paintPhotos() {
+  const box = $("s-photos"); if (!box) return;
+  const ses = sessionOn(SS.pdate), by = {}; (ses ? ses.photos : []).forEach((p) => { by[p.pose] = p; });
+  const cnt = POSE_REQ.filter((p) => by[p]).length;
+  const dates = SS.sessions.map((s) => s.session_date);
+  const opt = (sel) => dates.map((d) => `<option value="${d}" ${d === sel ? "selected" : ""}>${esc(shortDate(d))} ${d.slice(0, 4)} (${sessionOn(d).required_count}/6)</option>`).join("");
+  const A = sessionOn(SS.cmpA), B = sessionOn(SS.cmpB);
+  const cell = (s, pose) => { const p = s && s.photos.find((x) => x.pose === pose); return p ? `<button type="button" data-act="p-view" data-id="${p.id}" aria-label="${esc(POSE_LABEL[pose])}, ${esc(s.session_date)}"><img src="${esc(pimg(p.id, "thumb"))}" alt="${esc(POSE_LABEL[pose])} ${esc(s.session_date)}" loading="lazy"></button>` : `<div class="ph">no photo</div>`; };
+  const cmpPoses = POSE_REQ.concat(POSE_OPT).filter((p) => (A && A.photos.some((x) => x.pose === p)) || (B && B.photos.some((x) => x.pose === p)));
+  const cmp = dates.length < 2 ? `<p class="muted" style="margin:8px 0 0">Side-by-side comparison unlocks once there are two photo sessions.</p>` :
+    `<div class="daybar" style="margin-top:8px"><select class="sel" data-cmp="A" aria-label="First date">${opt(SS.cmpA)}</select><span class="muted">vs</span><select class="sel" data-cmp="B" aria-label="Second date">${opt(SS.cmpB)}</select></div>
+     <div class="cmp">${cmpPoses.map((p) => `<div class="cl">${esc(POSE_LABEL[p])}</div>${cell(A, p)}${cell(B, p)}`).join("") || '<div class="cl">Neither date has photos.</div>'}</div>`;
+  const past = SS.sessions.map((s) => `<div class="sess"><div class="h"><b>${esc(longDate(s.session_date))} ${esc(s.session_date.slice(0, 4))}</b><span><span class="pill ${s.required_count >= 6 ? "up" : "soft"}">${s.required_count}/6</span> <button class="btn ghost" type="button" data-act="p-open" data-d="${s.session_date}" style="padding:4px 12px;font-size:12.5px">Open</button></span></div>
+    <div class="thumbs">${s.photos.map((p) => `<button type="button" data-act="p-view" data-id="${p.id}" aria-label="${esc(POSE_LABEL[p.pose])}"><img src="${esc(pimg(p.id, "thumb"))}" alt="${esc(POSE_LABEL[p.pose])}" loading="lazy"></button>`).join("")}</div></div>`).join("");
+  box.innerHTML = `<div class="head"><h2>Body photos</h2><span class="pill ${cnt >= 6 ? "up" : "soft"}">${cnt}/6 required</span></div>
+    <p class="protocol"><b>Protocol.</b> Morning, after the toilet and before eating. Shorts or briefs, relaxed stance, arms slightly away from the body. Phone at chest height, 2 to 3 m away, full body in frame, even light, plain background.</p>
+    <div class="daybar" style="margin-bottom:12px"><label class="lbl" for="pDate">Session date</label><input class="inp dt" type="date" id="pDate" value="${esc(SS.pdate)}"></div>
+    <div class="pgrid">${POSE_REQ.map((p) => slotHtml(p, true, by[p])).join("")}</div>
+    <h3>Optional</h3><div class="pgrid">${POSE_OPT.map((p) => slotHtml(p, false, by[p])).join("")}</div>
+    <h3>Compare two dates</h3>${cmp}
+    ${SS.sessions.length ? `<h3>Past sessions</h3>${past}` : ""}`;
+}
+async function reloadSessions() {
+  const j = await getJson("/api/v1/body/sessions"); SS.sessions = j.sessions || [];
+  const d = SS.sessions.map((s) => s.session_date);
+  if (!d.includes(SS.cmpA)) SS.cmpA = d.length > 1 ? d[d.length - 1] : d[0] || null;
+  if (!d.includes(SS.cmpB)) SS.cmpB = d[0] || null;
+}
+async function uploadPose(pose, file) {
+  if (!file) return;
+  if (!/^image\//.test(file.type) && !/\.(heic|heif)$/i.test(file.name)) { toast("Choose an image file.", true); paintPhotos(); return; }
+  SS.busy.add(pose); paintPhotos();
+  try {
+    const fd = new FormData(); fd.append("pose", pose); fd.append("file", file, file.name); fd.append("date", SS.pdate);
+    const r = await apiForm("/api/v1/body/photos", fd);
+    const dup = r.photos.some((p) => p.duplicate); toast(dup ? "That photo is already saved here." : POSE_LABEL[pose] + " saved");
+    await reloadSessions();
+  } catch (e) { toast("Upload failed: " + e.message, true); }
+  finally { SS.busy.delete(pose); paintPhotos(); loadOnb(); }
+}
+async function deletePhoto(id) {
+  try { await send("DELETE", "/api/v1/body/photo/" + id); await reloadSessions(); toast("Photo deleted"); } catch (e) { toast("Couldn't delete: " + e.message, true); }
+  paintPhotos(); loadOnb();
+}
+
+/* measurements */
+function paintMeas() {
+  const box = $("s-meas"); if (!box) return;
+  const cur = SS.meas.find((m) => m.date === SS.mdate) || {};
+  const f = MEAS.map(([k, n, h]) => `<div class="f"><label class="lbl" for="m_${k}">${esc(n)} (cm)</label><input class="inp" id="m_${k}" data-m="${k}" type="number" step="0.1" min="0" inputmode="decimal" value="${esc(inVal(cur[k]))}"><span class="hint">${esc(h)}</span></div>`).join("");
+  const hist = SS.meas.length ? `<div class="scroll" style="margin-top:16px"><table class="hist"><thead><tr><th>Date</th>${MEAS.map((m) => `<th class="n">${esc(m[1])}</th>`).join("")}</tr></thead><tbody>${SS.meas.map((r) => `<tr><td>${esc(shortDate(r.date))} ${esc(r.date.slice(0, 4))}</td>${MEAS.map((m) => `<td class="n">${r[m[0]] == null ? "—" : esc(fmt(r[m[0]], 1))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<div style="margin-top:14px">${emptyBlock("No measurements yet", "Take them tomorrow morning, relaxed, same tape, same spots each time.", "chart")}</div>`;
+  box.innerHTML = `<div class="head"><h2>Measurements</h2><span class="muted">Tape, in cm, step 0.1</span></div>
+    <div class="daybar" style="margin-bottom:12px"><label class="lbl" for="mDate">Date</label><input class="inp dt" type="date" id="mDate" value="${esc(SS.mdate)}"></div>
+    <div class="ci">${f}<div class="f wide"><label class="lbl" for="m_notes">Notes</label><input class="inp" id="m_notes" type="text" maxlength="500" value="${esc(cur.notes || "")}"></div></div>
+    <div class="chat-actions" style="margin-top:14px"><button class="btn acc" type="button" data-act="m-save">Save measurements</button></div>${hist}`;
+}
+async function saveMeas() {
+  const body = { date: SS.mdate };
+  for (const [k, n] of MEAS) { const raw = $("m_" + k).value.trim(); if (raw === "") body[k] = null; else { const v = Number(raw); if (!Number.isFinite(v) || v <= 0 || v > 300) { toast(n + ": enter a number between 1 and 300.", true); return; } body[k] = v; } }
+  body.notes = $("m_notes").value;
+  try { const r = await send("POST", "/api/v1/body/measurements", body); const i = SS.meas.findIndex((m) => m.date === r.date); if (i >= 0) SS.meas[i] = r; else SS.meas.push(r); SS.meas.sort((a, b) => b.date.localeCompare(a.date)); toast("Measurements saved"); paintMeas(); loadOnb(); }
+  catch (e) { toast("Couldn't save: " + e.message, true); }
+}
+
+/* coach intake (Hebrew, RTL) */
+function intakeCount() { return Array.from(document.querySelectorAll("#s-intake textarea[data-iq]")).filter((t) => t.value.trim()).length; }
+function paintIntakeMeta() { const n = intakeCount(), p = Math.round((100 * n) / INTAKE_N), pe = $("iqPct"); if (pe) { pe.textContent = `הושלם ${p}% (${n} מתוך ${INTAKE_N})`; $("iqBar").style.width = p + "%"; } }
+function setISave(t, bad) { const e = $("iqSave"); if (e) { e.textContent = t; e.style.color = bad ? "var(--down)" : ""; } }
+function paintIntake() {
+  const box = $("s-intake"); if (!box) return; const a = (SS.intake && SS.intake.answers) || {};
+  box.innerHTML = `<div class="head"><h2>שאלון היכרות למאמן</h2><span class="muted" id="iqSave" role="status" aria-live="polite"></span></div>
+    <p class="muted" style="margin:0 0 6px">אפשר לענות בחופשיות ובקצרה. התשובות נשמרות אוטומטית תוך כדי כתיבה.</p>
+    <div id="iqPct" class="lbl"></div><div class="prog" aria-hidden="true" style="margin-top:6px"><i id="iqBar"></i></div>` +
+    INTAKE.map(([sec, qs]) => `<h3>${esc(sec)}</h3>` + qs.map(([k, q]) => `<div class="iq"><label for="iq_${k}">${esc(q)}</label><textarea class="inp" id="iq_${k}" data-iq="${k}" dir="auto" rows="2" maxlength="5000">${esc(a[k] || "")}</textarea></div>`).join("")).join("");
+  paintIntakeMeta();
+}
+function queueSave(k, v) { SS.dirty[k] = v; setISave("שומר…"); clearTimeout(SS.saveT); SS.saveT = setTimeout(flushIntake, 900); }
+async function flushIntake() {
+  clearTimeout(SS.saveT); const keys = Object.keys(SS.dirty); if (!keys.length) return;
+  if (SS.saving) { SS.saveT = setTimeout(flushIntake, 400); return; }
+  const payload = SS.dirty; SS.dirty = {}; SS.saving = true;
+  try { SS.intake = await send("PUT", "/api/v1/coach/intake", { answers: payload }); setISave(Object.keys(SS.dirty).length ? "שומר…" : "נשמר ✓"); loadOnb(); }
+  catch (e) { Object.keys(payload).forEach((k) => { if (!(k in SS.dirty)) SS.dirty[k] = payload[k]; }); setISave("השמירה נכשלה, ננסה שוב", true); SS.saveT = setTimeout(flushIntake, 5000); }
+  finally { SS.saving = false; }
+}
+
+/* fitness tests */
+function testsBy() { const m = {}; ((SS.ft && SS.ft.items) || []).forEach((r) => { (m[r.test_key] = m[r.test_key] || []).push(r); }); return m; }
+function resSummary(r) { return fmtVal(r.value, r.unit) + (r.reps ? ` × ${r.reps}` : "") + (r.reps > 1 && r.est_1rm ? ` · est. 1RM ${fmt(r.est_1rm, 1)} kg` : "") + " · " + shortDate(r.date); }
+function paintTests() {
+  const box = $("s-tests"); if (!box || !SS.ft) return; const ft = SS.ft, by = testsBy(), rem = new Set(ft.remaining);
+  const group = ([g, title, note]) => {
+    const list = ft.catalogue.filter((c) => c.group === g && (!SS.onlyRem || rem.has(c.key)));
+    if (!list.length) return "";
+    return `<div class="tg"><h3>${esc(title)}</h3>${note ? `<p class="tnote">${esc(note)}</p>` : ""}` + list.map((c) => {
+      const rs = by[c.key] || [], last = rs[0], open = SS.openTest === c.key;
+      let form = "";
+      if (open) {
+        const ex = c.extras.map((e) => `<div class="f"><label class="lbl" for="t_${e.key}">${esc(e.label)} (${esc(e.unit)})</label><input class="inp" id="t_${e.key}" data-ex="${e.key}" type="number" step="any" min="0" inputmode="decimal"></div>`).join("");
+        const all = rs.concat(c.extras.flatMap((e) => by[e.key] || [])).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+        form = `<div class="tform"><div class="f"><label class="lbl" for="t_val">${c.unit === "s" ? "Time (m:ss or seconds)" : "Result"}</label><input class="inp" id="t_val" type="${c.unit === "s" ? "text" : "number"}" ${c.unit === "s" ? 'placeholder="m:ss"' : 'step="any" min="0"'} inputmode="decimal"></div>
+          ${isRM(c) ? `<div class="f"><label class="lbl" for="t_reps">Reps</label><input class="inp" id="t_reps" type="number" min="1" max="12" step="1" inputmode="numeric" value="5"></div>` : ""}
+          <div class="f"><label class="lbl" for="t_unit">Unit</label><input class="inp" id="t_unit" type="text" maxlength="12" value="${esc(c.unit)}"></div>
+          <div class="f"><label class="lbl" for="t_date">Date</label><input class="inp" id="t_date" type="date" value="${esc(SS.tdate)}"></div>${ex}
+          <div class="f wide"><label class="lbl" for="t_notes">Notes</label><input class="inp" id="t_notes" type="text" maxlength="500"></div>
+          <div class="f wide"><button class="btn acc" type="button" data-act="t-save" data-k="${c.key}">Save result</button></div></div>
+          ${all.length ? `<div class="tres">${all.map((r) => `<span class="xchip">${r.test_key === c.key ? "" : esc((c.extras.find((e) => e.key === r.test_key) || {}).label || r.test_key) + ": "}${esc(resSummary(r))}${r.notes ? " · " + esc(r.notes) : ""}<button type="button" data-act="t-del" data-id="${r.id}" aria-label="Delete this result">&times;</button></span>`).join("")}</div>` : ""}`;
+      }
+      return `<div class="trow"><div class="trh"><span class="tick ${last ? "on" : ""}">${SI.check}</span><span><div class="n">${esc(c.label)}</div><div class="s">${last ? esc(resSummary(last)) : "Not recorded yet"}</div></span><button class="btn ghost" type="button" data-act="t-open" data-k="${c.key}" aria-expanded="${open}" style="padding:6px 14px;font-size:13px">${open ? "Close" : last ? "Add" : "Log"}</button></div>${form}</div>`;
+    }).join("") + `</div>`;
+  };
+  box.innerHTML = `<div class="head"><h2>Fitness-test week</h2><span class="pill ${ft.recorded >= ft.planned ? "up" : "soft"}">${ft.recorded} of ${ft.planned} recorded · ${ft.planned - ft.recorded} remaining</span></div>
+    <div class="seg" aria-label="Filter"><button type="button" data-act="t-filter" data-v="all" aria-pressed="${!SS.onlyRem}">All</button><button type="button" data-act="t-filter" data-v="rem" aria-pressed="${SS.onlyRem}">Remaining</button></div>
+    ${TGROUPS.map(group).join("") || `<div style="margin-top:14px">${emptyBlock("All tests recorded", "Nothing left on the battery.", "dumbbell")}</div>`}`;
+}
+function parseTime(s) { s = String(s).trim().replace(",", "."); const m = s.match(/^(\d+):(\d{1,2}(?:\.\d+)?)$/); if (m) return Number(m[1]) * 60 + Number(m[2]); const n = Number(s); return s !== "" && Number.isFinite(n) ? n : NaN; }
+async function saveTest(key) {
+  const c = SS.ft.catalogue.find((x) => x.key === key), date = $("t_date").value || SS.tdate, unit = $("t_unit").value.trim(), notes = $("t_notes").value.trim();
+  SS.tdate = date;
+  const posts = [], rawV = $("t_val").value.trim();
+  if (rawV !== "") { const v = c.unit === "s" ? parseTime(rawV) : Number(rawV); if (!Number.isFinite(v) || v < 0) { toast("Enter a valid result.", true); return; } const b = { test_key: key, date, value: v, unit, notes }; const r = $("t_reps"); if (r && r.value) b.reps = Number(r.value); posts.push(b); }
+  for (const e of c.extras) { const raw = $("t_" + e.key).value.trim(); if (raw === "") continue; const v = Number(raw); if (!Number.isFinite(v) || v < 0) { toast(e.label + ": enter a valid number.", true); return; } posts.push({ test_key: e.key, date, value: v, unit: e.unit, notes }); }
+  if (!posts.length) { toast("Enter a result first.", true); return; }
+  try { for (const b of posts) await send("POST", "/api/v1/fitness-tests", b); SS.ft = await getJson("/api/v1/fitness-tests"); toast("Result saved"); SS.openTest = null; paintTests(); loadOnb(); }
+  catch (e) { toast("Couldn't save: " + e.message, true); }
+}
+async function deleteTest(id) { try { await send("DELETE", "/api/v1/fitness-tests/" + id); SS.ft = await getJson("/api/v1/fitness-tests"); paintTests(); loadOnb(); toast("Result deleted"); } catch (e) { toast("Couldn't delete: " + e.message, true); } }
+
+/* view */
+function scrollWant() { if (!SS.want) return; const el = $("s-" + SS.want); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+async function renderStart() {
+  if (SS.loading) return; SS.loading = true; SS.loaded = false; $("sOffline").hidden = true; $("sMain").hidden = false;
+  try {
+    const [ses, me, it, ft] = await Promise.all([getJson("/api/v1/body/sessions"), getJson("/api/v1/body/measurements"), getJson("/api/v1/coach/intake"), getJson("/api/v1/fitness-tests")]);
+    SS.sessions = ses.sessions || []; SS.meas = me.items || []; SS.intake = it; SS.ft = ft;
+    const d = SS.sessions.map((s) => s.session_date); SS.cmpA = d.length > 1 ? d[d.length - 1] : d[0] || null; SS.cmpB = d[0] || null;
+    SS.loaded = true; paintPhotos(); paintMeas(); paintIntake(); paintTests(); await loadOnb(); paintStatus();
+    setTimeout(scrollWant, 60);
+  } catch (e) {
+    $("sMain").hidden = true; $("sOffline").hidden = false; $("sOffline").innerHTML = retryBlock("Couldn't load Start here", "The onboarding endpoints didn't answer (" + e.message + "). Check the backend is running and up to date.", "s-retry");
+    rendered.delete("start");
+  } finally { SS.loading = false; }
+}
+function initStart() {
+  const v = $("v-start");
+  v.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]"); if (!b) return; const act = b.dataset.act;
+    if (act === "s-retry") { rendered.add("start"); renderStart(); }
+    else if (act === "p-view") openPhoto(pimg(b.dataset.id, "full"));
+    else if (act === "p-open") { SS.pdate = b.dataset.d; paintPhotos(); $("s-photos").scrollIntoView({ behavior: "smooth", block: "start" }); }
+    else if (act === "p-del") { if (b.classList.contains("sure")) { deletePhoto(Number(b.dataset.id)); } else { b.classList.add("sure"); b.textContent = "Delete?"; setTimeout(() => { if (b.isConnected) { b.classList.remove("sure"); b.innerHTML = NI.trash; } }, 3000); } }
+    else if (act === "m-save") saveMeas();
+    else if (act === "t-open") { SS.openTest = SS.openTest === b.dataset.k ? null : b.dataset.k; paintTests(); }
+    else if (act === "t-save") saveTest(b.dataset.k);
+    else if (act === "t-del") deleteTest(Number(b.dataset.id));
+    else if (act === "t-filter") { SS.onlyRem = b.dataset.v === "rem"; paintTests(); }
+  });
+  v.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.matches("input[data-pose]")) { const f = t.files && t.files[0]; uploadPose(t.dataset.pose, f); t.value = ""; }
+    else if (t.id === "pDate") { if (t.value) { SS.pdate = t.value; paintPhotos(); } }
+    else if (t.id === "mDate") { if (t.value) { SS.mdate = t.value; paintMeas(); } }
+    else if (t.dataset.cmp) { SS["cmp" + t.dataset.cmp] = t.value; paintPhotos(); }
+  });
+  v.addEventListener("input", (e) => { const t = e.target; if (t.matches("textarea[data-iq]")) { queueSave(t.dataset.iq, t.value); paintIntakeMeta(); } });
+  v.addEventListener("focusout", (e) => { if (e.target.matches("textarea[data-iq]")) flushIntake(); });
+  window.addEventListener("pagehide", () => {
+    if (!Object.keys(SS.dirty).length) return;
+    try { fetch(API_BASE + "/api/v1/coach/intake", { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answers: SS.dirty }), mode: "cors" }); } catch (err) {}
+  });
+}
+
 /* ─── router ─────────────────────────────────── */
-const VIEWS = { today: renderToday, trends: renderTrends, training: renderTraining, patterns: renderPatterns, ask: renderAsk, nutrition: renderNutrition, plan: renderPlan };
+const VIEWS = { today: renderToday, trends: renderTrends, training: renderTraining, patterns: renderPatterns, ask: renderAsk, nutrition: renderNutrition, plan: renderPlan, start: renderStart };
 const RANGE_VIEWS = ["trends", "training", "patterns"];
 const rendered = new Set(); let current = "today"; let loaded = false;
 function show(name) {
@@ -1442,10 +1750,10 @@ function show(name) {
   const a = document.querySelector('.nav a[aria-current="page"]'); if (a && a.scrollIntoView) { try { a.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) {} }
   if (loaded && !rendered.has(name)) { rendered.add(name); VIEWS[name](); }
   else (charts[name] || []).forEach((c) => { try { c.resize(); } catch (e) {} });
-  document.title = (name === "today" ? "My health" : name.charAt(0).toUpperCase() + name.slice(1) + " · My health") + " — Liran Attar";
+  document.title = (name === "today" ? "My health" : name === "start" ? "Start here · My health" : name.charAt(0).toUpperCase() + name.slice(1) + " · My health") + " — Liran Attar";
   window.scrollTo(0, 0);
 }
-function route() { show((location.hash || "#today").slice(1).split("?")[0]); }
+function route() { const [name, q] = (location.hash || "#today").slice(1).split("?"); show(name); SS.want = new URLSearchParams(q || "").get("s"); if (SS.want) setTimeout(scrollWant, 90); }
 function invalidate(views) { views.forEach((v) => { rendered.delete(v); destroyView(v); }); if (loaded && !rendered.has(current)) { rendered.add(current); VIEWS[current](); } }
 function initRange() {
   const opts = [["30d", 30], ["90d", 90], ["180d", 180], ["All", Infinity]];
@@ -1489,11 +1797,12 @@ async function boot() {
   else ban.hidden = true;
   st.rows = null; st.err = false; st.p = null; st.sets = {}; st.prog = {};
   loaded = true; rendered.clear(); rendered.add(current); VIEWS[current]();
+  if (current !== "start") loadOnb();
   if (current !== "today") { /* other views render lazily */ }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  initTheme(); initRange(); initChat(); setAgent("idle");
+  initTheme(); initRange(); initChat(); initStart(); setAgent("idle");
   if (typeof Chart !== "undefined") { Chart.defaults.font.family = '"Inter","Segoe UI",system-ui,sans-serif'; Chart.defaults.color = cssv("--ink-3"); }
   $("brand").addEventListener("click", () => { location.hash = "#today"; });
   $("retryBtn").addEventListener("click", () => { $("retryBtn").disabled = true; boot().finally(() => { $("retryBtn").disabled = false; }); });

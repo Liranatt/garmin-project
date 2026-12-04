@@ -40,6 +40,7 @@ from .routes.helpers import (
 
 from .routes import strength as _strength
 from .routes import meals as _meals
+from .routes import onboarding as _onboarding
 
 try:
     from .pipeline.migrations import schema_audit
@@ -76,10 +77,11 @@ async def _lifespan(application: FastAPI):
             _h._DB_POOL = psycopg2.pool.ThreadedConnectionPool(minconn, maxconn, cs)
             log.info("DB pool ready  (min=%s, max=%s)", minconn, maxconn)
             try:
-                from .base_schema import ensure_nutrition_schema
+                from .base_schema import ensure_nutrition_schema, ensure_onboarding_schema
                 from .nutrition import db as _ndb
                 with _ndb.cursor() as _cur:
                     ensure_nutrition_schema(_cur)
+                    ensure_onboarding_schema(_cur)
             except Exception:
                 log.exception("nutrition schema bootstrap failed")
     except Exception:
@@ -129,6 +131,7 @@ app.add_middleware(
 
 
 app.include_router(_meals.router)
+app.include_router(_onboarding.router)
 
 # Local convenience: serve the dashboard at /ui/ so one address works without
 # Caddy (on the server Caddy serves web/ and proxies /api).

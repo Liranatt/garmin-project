@@ -1,0 +1,467 @@
+"""'Start here' onboarding: body photos, tape measurements, coach intake, fitness-test log, status.
+
+Photos live under ``PHOTOS_DIR/body/YYYY-MM-DD/``; everything else is plain rows (see
+``ONBOARDING_SCHEMA_SQL`` in base_schema.py).  Tables are created at startup.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import os
+from datetime import date
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from ..nutrition import db, images
+
+router = APIRouter(prefix="/api/v1", tags=["onboarding"])
+
+POSES = ["front", "back", "left", "right", "front_left_45", "front_right_45", "flex_front", "flex_back"]
+REQUIRED_POSES = POSES[:6]
+MAX_FILE_BYTES = int(os.getenv("MAX_UPLOAD_MB", "40")) * 1024 * 1024
+
+MEASURE_FIELDS = ["waist_navel_cm", "neck_cm", "chest_cm", "hips_cm", "arm_relaxed_cm", "arm_flexed_cm",
+                  "thigh_cm", "calf_cm"]
+
+INTAKE_KEYS = [
+    "goal_look", "goal_priorities",
+    "fixed_commitments", "best_time", "days_min_ideal", "locations_equipment", "busy_periods",
+    "session_length", "styles_love", "styles_hate", "fav_exercises", "disliked_exercises",
+    "bodyweight_role", "legs_dynamic",
+    "run_triggers", "run_preference",
+    "swim_context", "swim_strokes", "swim_goal",
+    "pilates_flex", "ski_trip", "ski_focus", "ski_morning",
+    "weak_areas", "strong_areas", "pain_limits",
+    "sleep_pattern", "eating_pattern", "food_hardest",
+    "past_dropouts", "missed_session_policy", "plan_delivery",
+]
+INTAKE_MAX_LEN = 5000
+INTAKE_DONE_PCT = 80          # intake counts as "done" from this share of answered questions
+WEIGHT_FRESH_DAYS = 1         # a Garmin weight dated today or yesterday counts as the morning weight
+
+
+def _t(key, group, label, unit, extras=None, optional=False):
+    return {"key": key, "group": group, "label": label, "unit": unit, "extras": extras or [], "optional": optional}
+
+
+# Planned battery. ``extras`` are extra readings recorded with the test (not counted as separate tests).
+TEST_CATALOGUE: List[Dict[str, Any]] = [
+    _t("bench_3_5rm", "strength", "Bench press 3-5RM", "kg"),
+    _t("incline_bench_5rm", "strength", "Incline bench 5RM", "kg"),
+    _t("weighted_dips_5rm", "strength", "Weighted dips 5RM (or max dips)", "kg",
+       extras=[{"key": "dips_max_reps", "label": "Max dips", "unit": "reps"}]),
+    _t("squat_5rm", "strength", "Squat 5RM", "kg"),
+    _t("rdl_5rm", "strength", "Romanian deadlift 5RM", "kg"),
+    _t("ohp_5rm", "strength", "Overhead press 5RM", "kg"),
+    _t("pullups_max", "strength", "Strict pull-ups, max reps", "reps"),
+    _t("pushups_max", "strength", "Push-ups, max reps", "reps"),
+    _t("plank_max", "strength", "Plank, max hold", "s"),
+    _t("run_5k_time", "running", "5 km time trial", "s",
+       extras=[{"key": "run_5k_avg_hr", "label": "Avg HR", "unit": "bpm"},
+               {"key": "run_5k_max_hr", "label": "Max HR", "unit": "bpm"}]),
+    _t("hill_sprints_peak_hr", "running", "6 x 30 s hill sprints, peak HR", "bpm"),
+    _t("swim_400_free", "swimming", "400 m freestyle time trial", "s"),
+    _t("swim_50_free", "swimming", "50 m freestyle", "s"),
+    _t("swim_50_back", "swimming", "50 m backstroke", "s"),
+    _t("swim_50_breast", "swimming", "50 m breaststroke", "s"),
+    _t("swim_50_fly", "swimming", "50 m butterfly", "s"),
+    _t("sit_and_reach", "mobility", "Sit-and-reach", "cm"),
+    _t("ankle_knee_wall_left", "mobility", "Knee-to-wall ankle, left", "cm"),
+    _t("ankle_knee_wall_right", "mobility", "Knee-to-wall ankle, right", "cm"),
+    _t("deep_squat_hold", "mobility", "Deep squat hold", "s"),
+    _t("wall_sit_max", "mobility", "Wall sit, max", "s"),
+    _t("balance_eyes_closed_left", "mobility", "Single-leg balance, eyes closed, left", "s"),
+    _t("balance_eyes_closed_right", "mobility", "Single-leg balance, eyes closed, right", "s"),
+    _t("lateral_bounds_30s", "mobility", "Lateral bounds in 30 s", "reps"),
+]
+_TEST_BY_KEY: Dict[str, Dict[str, Any]] = {}
+for _c in TEST_CATALOGUE:
+    _TEST_BY_KEY[_c["key"]] = _c
+    for _e in _c["extras"]:
+        _TEST_BY_KEY[_e["key"]] = {"key": _e["key"], "unit": _e["unit"], "parent": _c["key"]}
+PLANNED_KEYS = [c["key"] for c in TEST_CATALOGUE if not c["optional"]]
+
+
+def today_local() -> date:
+    return _dt.datetime.now(images.local_tz()).date()
+
+
+def _nf(what: str):
+    return HTTPException(404, f"{what} not found")
+
+
+def _parse_date(raw: Optional[str], default: Optional[date] = None) -> date:
+    if not raw:
+        return default or today_local()
+    try:
+        return date.fromisoformat(str(raw)[:10])
+    except ValueError:
+        raise HTTPException(400, "date must be YYYY-MM-DD")
+
+
+# ---- body photos -----------------------------------------------------------------------------
+
+def _photo_json(r) -> Dict[str, Any]:
+    return {"id": r["id"], "session_id": r["session_id"], "pose": r["pose"],
+            "taken_at": r["taken_at"].isoformat() if r.get("taken_at") else None,
+            "width": r["width"], "height": r["height"]}
+
+
+def _rm_files(rel: str) -> None:
+    p = images.photos_root() / rel
+    for f in (p, images.analysis_path(rel), p.with_name(p.stem + ".thumb.jpg")):
+        try:
+            f.unlink()
+        except OSError:
+            pass
+    try:  # drop the day folder when it became empty
+        p.parent.rmdir()
+    except OSError:
+        pass
+
+
+def _store_body_photo(ing: images.Ingested, pose: str, day: date) -> str:
+    rel = f"body/{day.isoformat()}/{pose}-{ing.sha256[:16]}.{ing.ext}"
+    dest = images.photos_root() / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not dest.exists():
+        dest.write_bytes(ing.data)
+    from PIL import Image
+    import io
+    ana = images.analysis_path(rel)
+    if not ana.exists():
+        images._jpeg(Image.open(io.BytesIO(ing.data)), images.ANALYSIS_MAX_PX, ana)
+    return rel
+
+
+def _ingest_photos(items, day: date, notes: Optional[str]) -> Dict[str, Any]:
+    photos, skipped, stale = [], [], []
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO body_photo_sessions (session_date) VALUES (%s) "
+                    "ON CONFLICT (session_date) DO UPDATE SET session_date = EXCLUDED.session_date "
+                    "RETURNING id", (day,))
+        sid = cur.fetchone()["id"]
+        if notes is not None and notes.strip():
+            cur.execute("UPDATE body_photo_sessions SET notes = %s WHERE id = %s", (notes.strip(), sid))
+        for pose, name, data in items:
+            if len(data) > MAX_FILE_BYTES:
+                skipped.append({"pose": pose, "file": name, "reason": "file too large"})
+                continue
+            try:
+                ing = images.read_image(data)
+            except ValueError as e:
+                skipped.append({"pose": pose, "file": name, "reason": str(e)})
+                continue
+            cur.execute("SELECT p.*, s.session_date FROM body_photos p JOIN body_photo_sessions s "
+                        "ON s.id = p.session_id WHERE p.sha256 = %s", (ing.sha256,))
+            dup = cur.fetchone()
+            if dup:
+                if dup["session_id"] == sid and dup["pose"] == pose:
+                    photos.append({**_photo_json(dup), "duplicate": True})
+                else:
+                    skipped.append({"pose": pose, "file": name, "reason":
+                                    f"identical image already stored as {dup['pose']} on {dup['session_date']}"})
+                continue
+            rel = _store_body_photo(ing, pose, day)
+            cur.execute("SELECT id, path FROM body_photos WHERE session_id = %s AND pose = %s", (sid, pose))
+            old = cur.fetchone()
+            if old:  # replace the slot
+                cur.execute("DELETE FROM body_photos WHERE id = %s", (old["id"],))
+                stale.append(old["path"])
+            cur.execute("INSERT INTO body_photos (session_id, pose, path, sha256, taken_at, width, height) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING *",
+                        (sid, pose, rel, ing.sha256, ing.taken_at, ing.width, ing.height))
+            photos.append({**_photo_json(cur.fetchone()), "replaced": bool(old)})
+    for rel in stale:
+        _rm_files(rel)
+    return {"session_id": sid, "session_date": day.isoformat(), "photos": photos, "skipped": skipped}
+
+
+@router.post("/body/photos")
+async def upload_body_photos(request: Request):
+    """multipart: ``pose`` + ``file`` (repeat the pair for several; ``poses[]``/``files[]`` also accepted),
+    optional ``date`` (YYYY-MM-DD, default today) and ``notes``.  Uploading to an occupied slot replaces it."""
+    form = await request.form()
+    poses = [str(p) for p in form.getlist("pose") + form.getlist("poses[]")]
+    files = form.getlist("file") + form.getlist("files[]")
+    if not files:
+        raise HTTPException(400, "no file provided")
+    if len(poses) != len(files):
+        raise HTTPException(400, "each file needs a matching pose")
+    bad = [p for p in poses if p not in POSES]
+    if bad:
+        raise HTTPException(400, f"unknown pose {bad[0]!r}; use one of {', '.join(POSES)}")
+    if len(set(poses)) != len(poses):
+        raise HTTPException(400, "duplicate pose in one request")
+    day = _parse_date(form.get("date"))
+    items = []
+    for pose, f in zip(poses, files):
+        if not hasattr(f, "read"):
+            raise HTTPException(400, "file must be a file upload")
+        items.append((pose, getattr(f, "filename", None) or pose, await f.read()))
+    res = await run_in_threadpool(_ingest_photos, items, day, form.get("notes"))
+    if not res["photos"] and res["skipped"]:
+        raise HTTPException(422, res["skipped"][0]["reason"])
+    return res
+
+
+@router.get("/body/sessions")
+def body_sessions(limit: int = Query(60, ge=1, le=500)):
+    with db.cursor() as cur:
+        cur.execute("SELECT id, session_date, notes FROM body_photo_sessions ORDER BY session_date DESC LIMIT %s",
+                    (limit,))
+        sessions = cur.fetchall()
+        ids = [s["id"] for s in sessions]
+        photos = []
+        if ids:
+            cur.execute("SELECT * FROM body_photos WHERE session_id = ANY(%s) ORDER BY id", (ids,))
+            photos = cur.fetchall()
+    by: Dict[int, list] = {}
+    for p in photos:
+        by.setdefault(p["session_id"], []).append(_photo_json(p))
+    out = []
+    for s in sessions:
+        ps = sorted(by.get(s["id"], []), key=lambda x: POSES.index(x["pose"]))
+        have = {p["pose"] for p in ps}
+        out.append({"id": s["id"], "session_date": s["session_date"].isoformat(), "notes": s["notes"],
+                    "photos": ps, "required_count": sum(1 for p in REQUIRED_POSES if p in have),
+                    "required_total": len(REQUIRED_POSES)})
+    return {"sessions": out, "poses": POSES, "required_poses": REQUIRED_POSES}
+
+
+@router.get("/body/photo/{photo_id}")
+def body_photo(photo_id: int, size: str = Query("thumb", pattern="^(thumb|full)$")):
+    with db.cursor() as cur:
+        cur.execute("SELECT path FROM body_photos WHERE id = %s", (photo_id,))
+        row = cur.fetchone()
+    if not row:
+        raise _nf("photo")
+    path = images.thumb_path(row["path"]) if size == "thumb" else images.full_path(row["path"])
+    if not path.exists():
+        raise _nf("photo file")
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.delete("/body/photo/{photo_id}")
+def delete_body_photo(photo_id: int):
+    with db.cursor() as cur:
+        cur.execute("DELETE FROM body_photos WHERE id = %s RETURNING path, session_id", (photo_id,))
+        row = cur.fetchone()
+        if not row:
+            raise _nf("photo")
+        cur.execute("DELETE FROM body_photo_sessions s WHERE s.id = %s AND s.notes IS NULL "
+                    "AND NOT EXISTS (SELECT 1 FROM body_photos p WHERE p.session_id = s.id)", (row["session_id"],))
+    _rm_files(row["path"])
+    return {"deleted": photo_id}
+
+
+# ---- measurements ----------------------------------------------------------------------------
+
+class MeasurementIn(BaseModel):
+    date: Optional[_dt.date] = None
+    waist_navel_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    neck_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    chest_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    hips_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    arm_relaxed_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    arm_flexed_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    thigh_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    calf_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+def _meas_json(r) -> Dict[str, Any]:
+    return {"date": r["date"].isoformat(), **{k: r[k] for k in MEASURE_FIELDS}, "notes": r["notes"]}
+
+
+@router.get("/body/measurements")
+def get_measurements(limit: int = Query(200, ge=1, le=1000)):
+    with db.cursor() as cur:
+        cur.execute("SELECT * FROM body_measurements ORDER BY date DESC LIMIT %s", (limit,))
+        rows = [_meas_json(r) for r in cur.fetchall()]
+    return {"items": rows, "latest": rows[0] if rows else None, "fields": MEASURE_FIELDS}
+
+
+@router.post("/body/measurements")
+def save_measurements(body: MeasurementIn):
+    """Upsert by date; only the fields present in the request change (send null to clear one)."""
+    day = body.date or today_local()
+    sent = {k: getattr(body, k) for k in MEASURE_FIELDS + ["notes"] if k in body.model_fields_set}
+    if "notes" in sent and sent["notes"] is not None:
+        sent["notes"] = sent["notes"].strip() or None
+    with db.cursor() as cur:
+        cols = list(sent)
+        sql = f"INSERT INTO body_measurements (date{''.join(', ' + c for c in cols)}) VALUES (%s{', %s' * len(cols)})"
+        if cols:
+            sql += " ON CONFLICT (date) DO UPDATE SET " + ", ".join(f"{c} = EXCLUDED.{c}" for c in cols)
+        else:
+            sql += " ON CONFLICT (date) DO NOTHING"
+        cur.execute(sql, [day] + [sent[c] for c in cols])
+        cur.execute("SELECT * FROM body_measurements WHERE date = %s", (day,))
+        return _meas_json(cur.fetchone())
+
+
+# ---- coach intake ----------------------------------------------------------------------------
+
+class IntakeIn(BaseModel):
+    answers: Dict[str, Optional[str]]
+
+
+def _intake_json(answers: Dict[str, Any], updated_at) -> Dict[str, Any]:
+    n = sum(1 for k in INTAKE_KEYS if str(answers.get(k) or "").strip())
+    return {"answers": answers, "updated_at": updated_at.isoformat() if updated_at else None,
+            "answered": n, "total": len(INTAKE_KEYS), "percent": round(100 * n / len(INTAKE_KEYS)),
+            "keys": INTAKE_KEYS}
+
+
+def _read_intake(cur) -> Dict[str, Any]:
+    cur.execute("SELECT answers, updated_at FROM coach_intake WHERE id = 1")
+    r = cur.fetchone()
+    return _intake_json(dict(r["answers"]) if r else {}, r["updated_at"] if r else None)
+
+
+@router.get("/coach/intake")
+def get_intake():
+    with db.cursor() as cur:
+        return _read_intake(cur)
+
+
+@router.put("/coach/intake")
+def put_intake(body: IntakeIn):
+    """Partial save: the given keys are merged into the stored answers; an empty/null value clears that key."""
+    unknown = [k for k in body.answers if k not in INTAKE_KEYS]
+    if unknown:
+        raise HTTPException(400, f"unknown intake key {unknown[0]!r}")
+    for k, v in body.answers.items():
+        if v is not None and len(v) > INTAKE_MAX_LEN:
+            raise HTTPException(413, f"answer {k!r} is too long (max {INTAKE_MAX_LEN} characters)")
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO coach_intake (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        cur.execute("SELECT answers FROM coach_intake WHERE id = 1 FOR UPDATE")
+        merged = dict(cur.fetchone()["answers"])
+        for k, v in body.answers.items():
+            v = (v or "").strip()
+            if v:
+                merged[k] = v
+            else:
+                merged.pop(k, None)
+        cur.execute("UPDATE coach_intake SET answers = %s::jsonb, updated_at = NOW() WHERE id = 1 "
+                    "RETURNING answers, updated_at", (json.dumps(merged, ensure_ascii=False),))
+        r = cur.fetchone()
+    return _intake_json(dict(r["answers"]), r["updated_at"])
+
+
+# ---- fitness tests ---------------------------------------------------------------------------
+
+class FitnessTestIn(BaseModel):
+    date: Optional[_dt.date] = None
+    test_key: str
+    value: float = Field(ge=0, le=1_000_000)
+    unit: Optional[str] = Field(default=None, max_length=20)
+    reps: Optional[int] = Field(default=None, ge=1, le=1000)
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+def epley_1rm(weight: Optional[float], reps: Optional[int], unit: Optional[str]) -> Optional[float]:
+    """Epley estimate: w * (1 + reps/30); only for kg entries with 2-12 reps (reps=1 is the 1RM itself)."""
+    if weight is None or not reps or (unit or "kg") != "kg" or reps > 12:
+        return None
+    return round(weight * (1 + reps / 30.0), 1) if reps > 1 else round(float(weight), 1)
+
+
+def _test_json(r) -> Dict[str, Any]:
+    return {"id": r["id"], "date": r["date"].isoformat(), "test_key": r["test_key"], "value": r["value"],
+            "unit": r["unit"], "reps": r["reps"], "notes": r["notes"],
+            "est_1rm": epley_1rm(r["value"], r["reps"], r["unit"])}
+
+
+def _tests_summary(cur) -> Dict[str, Any]:
+    cur.execute("SELECT DISTINCT test_key FROM fitness_tests")
+    done = {r["test_key"] for r in cur.fetchall()}
+    recorded = [k for k in PLANNED_KEYS if k in done]
+    return {"recorded": len(recorded), "planned": len(PLANNED_KEYS),
+            "remaining": [k for k in PLANNED_KEYS if k not in done]}
+
+
+@router.get("/fitness-tests")
+def get_fitness_tests(test_key: Optional[str] = None, limit: int = Query(500, ge=1, le=2000)):
+    with db.cursor() as cur:
+        if test_key:
+            cur.execute("SELECT * FROM fitness_tests WHERE test_key = %s ORDER BY date DESC, id DESC LIMIT %s",
+                        (test_key, limit))
+        else:
+            cur.execute("SELECT * FROM fitness_tests ORDER BY date DESC, id DESC LIMIT %s", (limit,))
+        items = [_test_json(r) for r in cur.fetchall()]
+        summary = _tests_summary(cur)
+    return {"items": items, "catalogue": TEST_CATALOGUE, **summary}
+
+
+@router.post("/fitness-tests")
+def add_fitness_test(body: FitnessTestIn):
+    spec = _TEST_BY_KEY.get(body.test_key)
+    if not spec:
+        raise HTTPException(400, f"unknown test_key {body.test_key!r}")
+    day = body.date or today_local()
+    unit = (body.unit or "").strip() or spec["unit"]
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO fitness_tests (date, test_key, value, unit, reps, notes) "
+                    "VALUES (%s,%s,%s,%s,%s,%s) RETURNING *",
+                    (day, body.test_key, body.value, unit, body.reps, (body.notes or "").strip() or None))
+        return _test_json(cur.fetchone())
+
+
+@router.delete("/fitness-tests/{test_id}")
+def delete_fitness_test(test_id: int):
+    with db.cursor() as cur:
+        cur.execute("DELETE FROM fitness_tests WHERE id = %s", (test_id,))
+        if not cur.rowcount:
+            raise _nf("test result")
+    return {"deleted": test_id}
+
+
+# ---- status ----------------------------------------------------------------------------------
+
+@router.get("/onboarding/status")
+def onboarding_status():
+    today = today_local()
+    with db.cursor() as cur:
+        cur.execute("SELECT id, session_date FROM body_photo_sessions ORDER BY session_date DESC LIMIT 1")
+        s = cur.fetchone()
+        count, today_count = 0, 0
+        if s:
+            cur.execute("SELECT COUNT(DISTINCT pose) AS n FROM body_photos WHERE session_id = %s AND pose = ANY(%s)",
+                        (s["id"], REQUIRED_POSES))
+            count = int(cur.fetchone()["n"])
+            if s["session_date"] == today:
+                today_count = count
+        cur.execute("SELECT MAX(date) AS d FROM body_measurements")
+        meas = cur.fetchone()["d"]
+        try:
+            cur.execute("SELECT date, weight_kg FROM daily_metrics WHERE weight_kg IS NOT NULL "
+                        "ORDER BY date DESC LIMIT 1")
+            w = cur.fetchone()
+        except Exception:  # daily_metrics missing (fresh DB): treat as "no weight yet"
+            cur.connection.rollback()
+            w = None
+        intake = _read_intake(cur)
+        tests = _tests_summary(cur)
+    wdate = w["date"] if w else None
+    w_done = bool(wdate and (today - wdate).days <= WEIGHT_FRESH_DAYS)
+    items = {
+        "photos": {"done": count >= len(REQUIRED_POSES), "count": count, "required": len(REQUIRED_POSES),
+                   "session_date": s["session_date"].isoformat() if s else None, "today_count": today_count},
+        "measurements": {"done": meas is not None, "latest_date": meas.isoformat() if meas else None},
+        "weight": {"done": w_done, "latest_date": wdate.isoformat() if wdate else None,
+                   "weight_kg": w["weight_kg"] if w else None},
+        "intake": {"done": intake["percent"] >= INTAKE_DONE_PCT, "percent": intake["percent"],
+                   "answered": intake["answered"], "total": intake["total"]},
+        "tests": {"done": tests["recorded"] >= tests["planned"], "recorded": tests["recorded"],
+                  "planned": tests["planned"]},
+    }
+    pending = [k for k, v in items.items() if not v["done"]]
+    return {**items, "today": today.isoformat(), "pending": pending, "all_done": not pending,
+            "banner_pending": [k for k in pending if k != "tests"]}

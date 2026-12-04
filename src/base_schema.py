@@ -182,6 +182,60 @@ CREATE TABLE IF NOT EXISTS daily_checkin (
 )"""
 
 
+ONBOARDING_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS body_photo_sessions (
+    id BIGSERIAL PRIMARY KEY,
+    session_date DATE NOT NULL UNIQUE,
+    notes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS body_photos (
+    id BIGSERIAL PRIMARY KEY,
+    session_id BIGINT NOT NULL REFERENCES body_photo_sessions(id) ON DELETE CASCADE,
+    pose TEXT NOT NULL CHECK (pose IN ('front', 'back', 'left', 'right', 'front_left_45',
+                                       'front_right_45', 'flex_front', 'flex_back')),
+    path TEXT NOT NULL,
+    sha256 TEXT NOT NULL UNIQUE,
+    taken_at TIMESTAMPTZ,
+    width INTEGER,
+    height INTEGER
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_body_photos_session_pose ON body_photos(session_id, pose);
+
+CREATE TABLE IF NOT EXISTS body_measurements (
+    date DATE PRIMARY KEY,
+    waist_navel_cm DOUBLE PRECISION,
+    neck_cm DOUBLE PRECISION,
+    chest_cm DOUBLE PRECISION,
+    hips_cm DOUBLE PRECISION,
+    arm_relaxed_cm DOUBLE PRECISION,
+    arm_flexed_cm DOUBLE PRECISION,
+    thigh_cm DOUBLE PRECISION,
+    calf_cm DOUBLE PRECISION,
+    notes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS coach_intake (
+    id SMALLINT PRIMARY KEY CHECK (id = 1),
+    answers JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS fitness_tests (
+    id BIGSERIAL PRIMARY KEY,
+    date DATE NOT NULL,
+    test_key TEXT NOT NULL,
+    value DOUBLE PRECISION NOT NULL,
+    unit TEXT,
+    reps INTEGER,
+    notes TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_fitness_tests_key ON fitness_tests(test_key, date DESC)
+"""
+
+
 BASE_SCHEMA_SQL = (
     "CREATE TABLE IF NOT EXISTS daily_metrics (\n    "
     + ",\n    ".join(_DAILY_DEFS)
@@ -258,6 +312,14 @@ def bootstrap_base_schema(cur) -> None:
 def ensure_nutrition_schema(cur) -> None:
     """Create the meal-logging tables if missing (idempotent)."""
     for stmt in NUTRITION_SCHEMA_SQL.split(";"):
+        stmt = stmt.strip()
+        if stmt:
+            cur.execute(stmt)
+
+
+def ensure_onboarding_schema(cur) -> None:
+    """Create the "Start here" tables (body photos, measurements, intake, fitness tests); idempotent."""
+    for stmt in ONBOARDING_SCHEMA_SQL.split(";"):
         stmt = stmt.strip()
         if stmt:
             cur.execute(stmt)
