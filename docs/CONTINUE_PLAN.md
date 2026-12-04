@@ -36,7 +36,12 @@ Coaching rules (the owner was explicit — see memory `coach-intake-first`):
   wants more pilates, flexibility and varied sessions, and a **daily 5–10 min morning
   ski-prep video** before a February ski trip. Run context varies (after a workout?
   tired? time of day?) — ask, don't assume.
-- Garmin strength logs are accurate (owner sets reps/weights manually after each session).
+- Garmin strength logs are accurate **only after the owner's in-app edits**. The original FIT
+  file is the watch's pre-edit recording (matched the edited sets in 1 of 49 sessions), so the
+  truth is Garmin Connect's `exerciseSets` (pulled via the owner's browser for now; see
+  `scripts/load_exact_sets.py`, view `strength_sets_effective`). New workouts need that pull.
+- Dumbbell weights are logged as the **total of both dumbbells**; "overhead press" is the
+  standing barbell military press.
 
 ## 2. Current state (all on `main`)
 
