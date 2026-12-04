@@ -20,7 +20,11 @@ The frontend is a static site hosted on **GitHub Pages** at [`https://liranattar
 ![Agent Chat](docs/screenshots/agent_chat.png)
 *Chatting with the AI agents to get data-backed answers to health questions.*
 
-## 🏗️ System Architecture
+## Local setup
+
+On Windows, create the virtualenv at a SHORT path (e.g. `python -m venv C:\Users\<you>\.venvs\garmin-project`, then `pip install -r requirements.txt`): inside a very long repo path `import psycopg2` fails with "DLL load failed ... filename or extension is too long". For a local PostgreSQL, set `POSTGRES_CONNECTION_STRING` (optionally `POSTGRES_SSLMODE`, default `prefer`) in `.env`; `python scripts/import_local_csv.py` loads `data/*.csv` into it.
+
+## \U0001f3d7\ufe0f System Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -49,7 +53,7 @@ The frontend is a static site hosted on **GitHub Pages** at [`https://liranattar
 |---|---|---|---|
 | **REST API** | `src/api.py` | 759 | FastAPI backend — 10 routes, async chat, health-check |
 | **Route Helpers** | `src/routes/helpers.py` | 526 | DB queries, snapshot builder, fallback chat |
-| **Data Fetcher** | `src/enhanced_fetcher.py` | 941 | Pulls data from Garmin Connect via the `garth` API |
+| **Data Fetcher** | `src/enhanced_fetcher.py` | 941 | Pulls data via Garmin's official Personal API (`src/garmin_personal_api.py`) |
 | **Statistical Engine** | `src/correlation_engine.py` | 1,722 | Deterministic math — Pearson, AR(1), Markov chains, anomaly detection |
 | **AI Agents** | `src/enhanced_agents.py` | 1,257 | 5 constrained specialist agents that interpret the math |
 | **Pipeline** | `src/weekly_sync.py` | — | Orchestrates the automated pipeline end-to-end |
@@ -101,11 +105,21 @@ The backend exposes 10 endpoints via FastAPI, deployed on Heroku:
 | **Export Reminder** | Weekly (Sun 08:00 UTC) | GitHub Actions | Sends reminder email to trigger Garmin export |
 | **Bulk Import** | Daily (02:00 UTC) | GitHub Actions | Polls mailbox for fresh export link and imports |
 
+### Garmin Auth & Local Mode
+
+Auth uses Garmin's official **Personal API**: create a key in Garmin Connect -> Settings -> Personal API and set `GARMIN_TOKEN=GCDC_...` in `.env`. The key is exchanged for a short-lived JWT automatically; if it is rejected, regenerate it. Training readiness/status are not exposed by this API (`tr_*` columns stay empty).
+
+Without a DB (`POSTGRES_CONNECTION_STRING`/`DATABASE_URL` unset, or `--local`), data is written to `data/` (`daily_metrics.csv`, `activities.csv`, `raw/<source>/*.json`):
+
+```bash
+cd src && python weekly_sync.py --fetch --local --start 2026-01-01 --end 2026-12-04
+```
+
 ### GitHub Actions Setup
 
 Required GitHub Secrets:
 - `POSTGRES_CONNECTION_STRING` / `DATABASE_URL`
-- `GARMIN_EMAIL`, `GARMIN_PASSWORD`
+- `GARMIN_TOKEN` (Personal API key, `GCDC_...`)
 - `EMAIL_APP_PASSWORD`, `EMAIL_RECIPIENT`
 
 ## 💾 Database Structure

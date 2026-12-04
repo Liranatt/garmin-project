@@ -1,27 +1,39 @@
 """
-Enhanced Garmin Data Fetcher — Production Version
-===================================================
-Fetches all Garmin data using proven connectapi endpoints and writes
-directly to PostgreSQL with fail-fast architecture.
+Enhanced Garmin Data Fetcher
+============================
+Fetches Garmin data through the official Garmin **Personal API**
+(see ``garmin_personal_api.py``) and stores it either
+
+* in PostgreSQL (when ``POSTGRES_CONNECTION_STRING`` / ``DATABASE_URL`` is set), or
+* locally under ``data/`` (``daily_metrics.csv``, ``activities.csv`` and raw
+  JSON under ``data/raw/<source>/``) when no DB is configured or ``local=True``.
 """
-import os
-import ast
+import json
 import logging
+import os
+import time
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
 import numpy as np
 import pandas as pd
-import psycopg2
-import garth
-import imaplib
-import email
-import re
-import html
-import time
-from datetime import date, timedelta, datetime
-from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
-from email.header import decode_header
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from dotenv import load_dotenv
+
+try:
+    from .garmin_personal_api import (
+        GarminAPIError, GarminAuthError, GarminNotAvailable, GarminPersonalAPI, date_chunks,
+    )
+except ImportError:
+    from garmin_personal_api import (
+        GarminAPIError, GarminAuthError, GarminNotAvailable, GarminPersonalAPI, date_chunks,
+    )
+
+try:
+    from .db_utils import get_conn_str
+except ImportError:
+    from db_utils import get_conn_str
 
 load_dotenv()
 log = logging.getLogger("enhanced_fetcher")
@@ -29,11 +41,6 @@ log = logging.getLogger("enhanced_fetcher")
 # ═══════════════════════════════════════════════════════════════
 # CONSTANTS & CONFIG
 # ═══════════════════════════════════════════════════════════════
-try:
-    from .constants import UPPER_BODY_CATS, LOWER_BODY_CATS
-except ImportError:
-    from constants import UPPER_BODY_CATS, LOWER_BODY_CATS
-
 DAILY_COLS = [
     "date", "resting_hr", "max_hr", "min_hr", "hrv_last_night", "hrv_5min_high",
     "hrv_weekly_avg", "hrv_status", "stress_level", "rest_stress_sec",
@@ -52,6 +59,51 @@ DAILY_COLS = [
     "weight_grams", "weight_kg", "hydration_goal_ml", "hydration_value_ml", "sweat_loss_ml",
 ]
 
+ACTIVITY_COLS = [
+    "activity_id", "date", "start_time_local", "name", "type_key", "duration", "elapsed_duration",
+    "distance", "calories", "average_hr", "max_hr", "steps", "aerobic_te", "anaerobic_te",
+    "training_load", "moderate_intensity_min", "vigorous_intensity_min", "bb_difference",
+    "total_sets", "total_reps", "elevation_gain", "avg_speed", "hr_zone_1_sec", "hr_zone_2_sec",
+    "hr_zone_3_sec", "hr_zone_4_sec", "hr_zone_5_sec", "water_estimated_ml",
+]
+
+# fetcher/CSV column -> activities table column
+ACTIVITY_DB_MAP = {
+    "activity_id": "activity_id",
+    "date": "date",
+    "start_time_local": "start_time_local",
+    "name": "activity_name",
+    "type_key": "activity_type",
+    "duration": "duration_sec",
+    "elapsed_duration": "elapsed_duration_sec",
+    "distance": "distance_m",
+    "calories": "calories",
+    "average_hr": "average_hr",
+    "max_hr": "max_hr",
+    "steps": "steps",
+    "aerobic_te": "aerobic_training_effect",
+    "anaerobic_te": "anaerobic_training_effect",
+    "training_load": "training_load",
+    "moderate_intensity_min": "moderate_intensity_min",
+    "vigorous_intensity_min": "vigorous_intensity_min",
+    "bb_difference": "bb_difference",
+    "total_sets": "total_sets",
+    "total_reps": "total_reps",
+    "elevation_gain": "elevation_gain_m",
+    "avg_speed": "average_speed",
+    "hr_zone_1_sec": "hr_zone_1_sec",
+    "hr_zone_2_sec": "hr_zone_2_sec",
+    "hr_zone_3_sec": "hr_zone_3_sec",
+    "hr_zone_4_sec": "hr_zone_4_sec",
+    "hr_zone_5_sec": "hr_zone_5_sec",
+    "water_estimated_ml": "water_estimated_ml",
+}
+# DB columns derived from another field (not present in the CSV)
+ACTIVITY_DERIVED = {"sport_type": "type_key"}
+
+
+DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
 # ═══════════════════════════════════════════════════════════════
 # EXCEPTIONS
 # ═══════════════════════════════════════════════════════════════
@@ -62,9 +114,6 @@ class AuthenticationError(GarminFetcherError):
     pass
 
 class DatabaseError(GarminFetcherError):
-    pass
-
-class MFAError(GarminFetcherError):
     pass
 
 # ═══════════════════════════════════════════════════════════════
@@ -101,117 +150,76 @@ def _safe_val(v: Any) -> Any:
     if hasattr(pd, "isna") and pd.isna(v): return None
     return v
 
+def _ms_to_local_str(ms: Any) -> Optional[str]:
+    """Garmin '...TimestampLocal' epoch-ms (local wall clock encoded as UTC) -> 'YYYY-MM-DD HH:MM:SS'."""
+    if ms is None:
+        return None
+    try:
+        return datetime.fromtimestamp(float(ms) / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    except (ValueError, OverflowError, OSError, TypeError):
+        return None
+
+def _get(d: Any, *path: str) -> Any:
+    for p in path:
+        if not isinstance(d, dict):
+            return None
+        d = d.get(p)
+    return d
+
+def _pct(part: Any, total: Any) -> Optional[float]:
+    if part is None or not total:
+        return None
+    return round(100.0 * part / total, 1)
+
+def _nonneg(v: Any) -> Any:
+    """Garmin uses -1/-2 as 'no data' sentinels."""
+    if isinstance(v, (int, float)) and v < 0:
+        return None
+    return v
+
 # ═══════════════════════════════════════════════════════════════
 # FETCHER CLASS
 # ═══════════════════════════════════════════════════════════════
 class EnhancedGarminDataFetcher:
-    def __init__(self):
-        self.email = self._get_env("GARMIN_EMAIL")
-        self.password = self._get_env("GARMIN_PASSWORD")
-        self.session_dir = os.path.expanduser(os.getenv("GARTH_HOME", "~/.garth"))
-        self.conn_str = self._get_env("POSTGRES_CONNECTION_STRING")
+    def __init__(self, local: Optional[bool] = None, data_dir: Optional[Path] = None,
+                 api: Optional[GarminPersonalAPI] = None):
+        self.conn_str = get_conn_str()
+        self.local = bool(local) or not self.conn_str
+        self.data_dir = Path(data_dir) if data_dir else DEFAULT_DATA_DIR
+        self.api = api
         self.authenticated = False
-        self._last_data = {}
+        self._last_data: Dict[str, Any] = {}
+        self.failures: Counter = Counter()
+        self.unavailable: set = set()
 
-    @staticmethod
-    def _get_env(key: str) -> str:
-        val = os.getenv(key)
-        if not val:
-            raise EnvironmentError(f"Missing required environment variable: {key}")
-        return val
-
-    def _get_mfa_code_from_email(self) -> str:
-        gmail_user = os.getenv("EMAIL_RECIPIENT") or self.email
-        gmail_password = self._get_env("EMAIL_APP_PASSWORD")
-
-        log.info("Checking Gmail (%s) for MFA code...", gmail_user)
-        mail = imaplib.IMAP4_SSL("imap.gmail.com")
-        mail.login(gmail_user, gmail_password)
-        mail.select("inbox")
-
-        status, messages = mail.search(None, '(FROM "alerts@account.garmin.com")')
-        if status != "OK":
-            raise MFAError(f"IMAP search failed with status: {status}")
-
-        email_ids = messages[0].split()
-        if not email_ids:
-            raise MFAError("No MFA emails found from alerts@account.garmin.com")
-
-        for e_id in email_ids[-5:][::-1]:
-            _, data = mail.fetch(e_id, "(RFC822)")
-            msg = email.message_from_bytes(data[0][1])
-
-            body = ""
-            if msg.is_multipart():
-                for part in msg.walk():
-                    if part.get_content_type() == "text/plain":
-                        body = part.get_payload(decode=True).decode(errors="ignore")
-                        break
-            else:
-                body = msg.get_payload(decode=True).decode(errors="ignore")
-
-            match = re.search(r'account\D*(\d{6})', body, re.IGNORECASE)
-            if match:
-                code = match.group(1)
-                log.info("MFA code extracted from email.")
-                mail.logout()
-                return code
-
-        mail.logout()
-        raise MFAError("MFA code not found in recent Garmin emails.")
-
-    def _persist_session_to_db(self) -> None:
-        log.info("Persisting fresh session to database...")
-        with psycopg2.connect(self.conn_str, sslmode="require") as conn:
-            conn.autocommit = True
-            with conn.cursor() as cur:
-                for key, fname in [
-                    ("garth_oauth2_token", "oauth2_token.json"),
-                    ("garth_oauth1_token", "oauth1_token.json"),
-                ]:
-                    token_path = Path(self.session_dir) / fname
-                    if not token_path.exists():
-                        raise DatabaseError(f"Token file missing after login: {fname}")
-                    cur.execute("""
-                        INSERT INTO app_config (key, value, updated_at)
-                        VALUES (%s, %s, NOW())
-                        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
-                    """, (key, token_path.read_text()))
-
+    # ── auth / API ────────────────────────────────────────────
     def authenticate(self) -> None:
-        """
-        Always performs a fresh login with credentials + MFA.
-        On success, persists the new tokens to DB for future use.
-        On failure, raises AuthenticationError with the exact cause.
-        """
-        log.info("Performing fresh login with MFA.")
-
-        def mfa_callback() -> str:
-            log.info("Waiting 15s for MFA email delivery...")
-            time.sleep(15)
-            return self._get_mfa_code_from_email()
-
+        """Exchange the Personal API key (GARMIN_TOKEN) for a JWT."""
         try:
-            garth.login(self.email, self.password, prompt_mfa=mfa_callback)
-        except Exception as e:
-            raise AuthenticationError(
-                f"Fresh Garmin login failed: {type(e).__name__}: {e}"
-            ) from e
-
+            if self.api is None:
+                self.api = GarminPersonalAPI()
+            self.api.authenticate()
+        except GarminAuthError as e:
+            raise AuthenticationError(str(e)) from e
         self.authenticated = True
-        Path(self.session_dir).mkdir(parents=True, exist_ok=True)
-        garth.save(self.session_dir)
-        self._persist_session_to_db()
-        log.info("Fresh login complete. Tokens persisted to DB.")
+        log.info("Garmin Personal API authenticated.")
 
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=2, min=2, max=30),
-        retry=retry_if_exception_type((ConnectionError, TimeoutError, OSError)),
-        reraise=True
-    )
-    def _api_call(self, endpoint: str) -> Any:
-        return garth.client.connectapi(endpoint)
+    def _call(self, source: str, path: str, **params: Any) -> Any:
+        """GET with per-source failure accounting; returns None on failure/204/404."""
+        try:
+            return self.api.get(path, **params)
+        except GarminNotAvailable:
+            if source not in self.unavailable:
+                log.warning("Endpoint for '%s' is not available via the Personal API (404).", source)
+                self.unavailable.add(source)
+            self.failures[source] += 1
+            return None
+        except GarminAuthError:
+            raise
+        except GarminAPIError as e:
+            self.failures[source] += 1
+            log.warning("%s failed: %s", source, e)
+            return None
 
     def _apply_quality_fixes(self, daily: Dict[str, Dict]) -> Dict[str, Dict]:
         for d, row in daily.items():
@@ -219,26 +227,39 @@ class EnhancedGarminDataFetcher:
                 row["tr_hrv_weekly_avg"] = None
         return daily
 
-    def fetch_and_store(self, days: int = 7) -> Dict[str, int]:
+    # ── main entry ────────────────────────────────────────────
+    def fetch_and_store(self, days: Optional[int] = 7, start: Optional[date] = None,
+                        end: Optional[date] = None) -> Dict[str, int]:
         if not self.authenticated:
             raise AuthenticationError("Fetcher not authenticated.")
 
-        start = date.today() - timedelta(days=days)
-        end = date.today()
+        end = end or date.today()
+        if start is None:
+            start = end - timedelta(days=days if days is not None else 7)
+        if start > end:
+            raise GarminFetcherError(f"start {start} is after end {end}")
 
-        log.info("Fetching data for %d days (%s to %s)", days, start, end)
-        self._last_data = self._fetch_all_sources(start, end, days)
+        log.info("Fetching data %s to %s (%s mode)", start, end, "local" if self.local else "database")
+        self.failures.clear()
+        self._last_data = self._fetch_all_sources(start, end)
         daily = self._build_daily_rows(self._last_data)
         daily = self._apply_quality_fixes(daily)
 
+        if self.failures:
+            log.warning("Endpoint failures: %s", dict(self.failures))
+
+        if self.local:
+            return self._store_local(daily, self._last_data.get("activities"))
+
+        import psycopg2  # lazy: not needed in local mode
         log.info("Writing results to database...")
-        with psycopg2.connect(self.conn_str, sslmode="require") as conn:
+        with psycopg2.connect(self.conn_str) as conn:
             conn.autocommit = True
             with conn.cursor() as cur:
                 return {
                     "daily_metrics": self._upsert_daily_metrics(cur, daily),
                     "activities": self._upsert_activities(cur, self._last_data.get("activities")),
-                    "bb_events": self._upsert_bb_events(cur, self._last_data.get("body_battery"))
+                    "bb_events": self._upsert_bb_events(cur, self._last_data.get("body_battery")),
                 }
 
     def classify_training_intensity(self) -> Dict[str, Any]:
@@ -246,15 +267,16 @@ class EnhancedGarminDataFetcher:
             return {}
 
         df = self._last_data["activities"]
-        if df.empty: return {}
+        if df is None or df.empty: return {}
 
         training = {}
         for _, r in df.iterrows():
             d = str(r.get("start_time_local", ""))[:10]
             if not d: continue
 
-            dur = r.get("duration", 0) / 60.0
-            hr_avg = r.get("average_hr", 0)
+            dur = _safe_val(r.get("duration")) or 0
+            dur = dur / 60.0
+            hr_avg = _safe_val(r.get("average_hr")) or 0
 
             intensity = "recovery"
             if hr_avg > 150: intensity = "high"
@@ -271,66 +293,294 @@ class EnhancedGarminDataFetcher:
                 training[d]["intensity"] = "moderate"
         return training
 
-    def _fetch_all_sources(self, start: date, end: date, days: int) -> Dict[str, Any]:
-        results: Dict[str, Any] = {}
-        core_endpoints = {
-            "heart_rate": f"/usersummary-service/stats/heartRate/daily/{start}/{end}",
-            "body_battery": f"/wellness-service/wellness/bodyBattery/reports/daily?startDate={start}&endDate={end}",
-            "steps_raw": f"/usersummary-service/stats/steps/daily/{start}/{end}",
-            "training_readiness": f"/metrics-service/metrics/trainingreadiness/{start}/{end}",
-            "stress": f"/usersummary-service/stats/stress/daily/{start}/{end}",
-            "hrv": f"/hrv-service/hrv/daily/{start}/{end}"
-        }
+    # ── fetching ──────────────────────────────────────────────
+    def _save_raw(self, source: str, key: str, payload: Any) -> None:
+        if not self.local or payload is None:
+            return
+        folder = self.data_dir / "raw" / source
+        folder.mkdir(parents=True, exist_ok=True)
+        with open(folder / f"{key}.json", "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False)
 
-        for name, url in core_endpoints.items():
-            res = self._api_call(url)
-            if name == "hrv":
-                results[name] = pd.json_normalize(res.get("hrvSummaries", []))
+    def _fetch_range(self, source: str, path_tpl: str, start: date, end: date,
+                     params_style: bool = False, unwrap: Optional[str] = None) -> List[Any]:
+        """Fetch a ranged endpoint in <=28-day chunks and concatenate list results."""
+        out: List[Any] = []
+        for s, e in date_chunks(start, end):
+            if params_style:
+                res = self._call(source, path_tpl, startDate=s.isoformat(), endDate=e.isoformat())
             else:
-                results[name] = pd.json_normalize(res)
+                res = self._call(source, path_tpl.format(start=s, end=e))
+            self._save_raw(source, f"{s}_{e}", res)
+            if unwrap and isinstance(res, dict):
+                res = res.get(unwrap)
+            if isinstance(res, list):
+                out.extend(res)
+        return out
 
-        results["intensity"] = pd.json_normalize([deep_vars(o) for o in garth.DailyIntensityMinutes.list(str(start), days)])
-        results["weight"] = pd.json_normalize([deep_vars(o) for o in garth.WeightData.list(str(start), days)])
+    def _fetch_per_day(self, source: str, path: str, param: str, start: date, end: date) -> Dict[str, Any]:
+        out: Dict[str, Any] = {}
+        failed: List[date] = []
+        d = start
+        while d <= end:
+            before = self.failures[source]
+            res = self._call(source, path, **{param: d.isoformat()})
+            if isinstance(res, dict) and res:
+                out[d.isoformat()] = res
+                self._save_raw(source, d.isoformat(), res)
+            elif self.failures[source] > before and source not in self.unavailable:
+                failed.append(d)  # e.g. 429 after backoff: retry once at the end
+            d += timedelta(days=1)
+        if failed:
+            log.info("Retrying %d failed %s day(s) after a pause.", len(failed), source)
+            time.sleep(30)
+            for d in failed:
+                res = self._call(source, path, **{param: d.isoformat()})
+                if isinstance(res, dict) and res:
+                    out[d.isoformat()] = res
+                    self._save_raw(source, d.isoformat(), res)
+                    self.failures[source] -= 1
+        return out
 
-        acts = garth.Activity.list(limit=50)
-        act_rows = [
-            {k: v for k, v in vars(a).items() if not k.startswith("_")}
-            for a in acts
-            if "start_time_local" in vars(a) and isinstance(vars(a)["start_time_local"], str)
-        ]
-        df = pd.DataFrame(act_rows)
-        if not df.empty:
-            results["activities"] = df[df["start_time_local"].str[:10].between(str(start), str(end))]
+    def _fetch_activities(self, start: date, end: date) -> List[Dict[str, Any]]:
+        acts: List[Dict[str, Any]] = []
+        page, offset = 100, 0
+        while True:
+            res = self._call("activities", "/activitylist-service/activities/search/activities",
+                             start=offset, limit=page, startDate=start.isoformat(), endDate=end.isoformat())
+            if not isinstance(res, list) or not res:
+                break
+            acts.extend(res)
+            if len(res) < page:
+                break
+            offset += page
+        self._save_raw("activities", f"{start}_{end}", acts)
+        return acts
 
-        return results
+    def _fetch_all_sources(self, start: date, end: date) -> Dict[str, Any]:
+        raw: Dict[str, Any] = {}
+        raw["daily_summaries"] = self._fetch_range(
+            "daily_summaries", "/usersummary-service/v2/dailysummaries", start, end,
+            params_style=True, unwrap="data")
+        raw["steps"] = self._fetch_range(
+            "steps", "/usersummary-service/stats/steps/daily/{start}/{end}", start, end)
+        raw["stress"] = self._fetch_range(
+            "stress", "/usersummary-service/stats/stress/daily/{start}/{end}", start, end)
+        raw["body_battery"] = self._fetch_range(
+            "body_battery", "/wellness-service/wellness/bodyBattery/reports/daily", start, end,
+            params_style=True)
+        raw["hrv"] = self._fetch_range(
+            "hrv", "/hrv-service/hrv/daily/{start}/{end}", start, end, unwrap="hrvSummaries")
+
+        weight: List[Any] = []
+        for s, e in date_chunks(start, end, max_days=366):
+            res = self._call("weight", f"/weight-service/weight/range/{s}/{e}", includeAll="true")
+            self._save_raw("weight", f"{s}_{e}", res)
+            if isinstance(res, dict):
+                weight.extend(res.get("dailyWeightSummaries") or [])
+        raw["weight"] = weight
+
+        raw["heart_rate"] = self._fetch_per_day("heart_rate", "/wellness-service/wellness/dailyHeartRate", "date", start, end)
+        raw["sleep"] = self._fetch_per_day("sleep", "/sleep-service/sleep/dailySleep", "date", start, end)
+
+        # Training readiness / status are not exposed by the Personal API.
+        log.info("Training readiness is not exposed by the Personal API; tr_* columns stay empty.")
+
+        acts = self._fetch_activities(start, end)
+        raw["activities"] = self._activities_frame(acts)
+        return raw
+
+    # ── mapping ───────────────────────────────────────────────
+    @staticmethod
+    def _activities_frame(acts: List[Dict[str, Any]]) -> pd.DataFrame:
+        rows = []
+        for a in acts or []:
+            if not isinstance(a, dict) or a.get("activityId") is None:
+                continue
+            zones = {f"hr_zone_{i}_sec": a.get(f"hrTimeInZone_{i}") for i in range(1, 6)}
+            rows.append({
+                "activity_id": a.get("activityId"),
+                "date": str(a.get("startTimeLocal") or "")[:10],
+                "start_time_local": a.get("startTimeLocal"),
+                "name": a.get("activityName"),
+                "type_key": _get(a, "activityType", "typeKey"),
+                "duration": a.get("duration"),
+                "elapsed_duration": a.get("elapsedDuration"),
+                "distance": a.get("distance"),
+                "calories": a.get("calories"),
+                "average_hr": a.get("averageHR"),
+                "max_hr": a.get("maxHR"),
+                "steps": a.get("steps"),
+                "aerobic_te": a.get("aerobicTrainingEffect"),
+                "anaerobic_te": a.get("anaerobicTrainingEffect"),
+                "training_load": a.get("activityTrainingLoad"),
+                "moderate_intensity_min": a.get("moderateIntensityMinutes"),
+                "vigorous_intensity_min": a.get("vigorousIntensityMinutes"),
+                "bb_difference": a.get("differenceBodyBattery"),
+                "total_sets": a.get("totalSets"),
+                "total_reps": a.get("totalReps"),
+                "elevation_gain": a.get("elevationGain"),
+                "avg_speed": a.get("averageSpeed"),
+                "water_estimated_ml": a.get("waterEstimated"),
+                **zones,
+            })
+        return pd.DataFrame(rows, columns=ACTIVITY_COLS)
 
     def _build_daily_rows(self, raw: Dict[str, Any]) -> Dict[str, Dict]:
         daily: Dict[str, Dict] = {}
-        for name, df in raw.items():
-            if not isinstance(df, pd.DataFrame) or df.empty: continue
 
-            date_col = next((c for c in ["calendarDate", "date", "calendar_date"] if c in df.columns), None)
-            if not date_col: continue
+        def row(d: Any) -> Optional[Dict]:
+            if not d:
+                return None
+            d = str(d)[:10]
+            return daily.setdefault(d, {"date": d})
 
-            for _, r in df.iterrows():
-                d = str(r[date_col])
-                daily.setdefault(d, {"date": d})
+        def put(r: Dict, **kv: Any) -> None:
+            for k, v in kv.items():
+                v = _safe_val(v)
+                if v is not None:
+                    r[k] = v
 
-                if name == "heart_rate":
-                    daily[d].update({
-                        "resting_hr": r.get("values.restingHR"),
-                        "max_hr": r.get("values.wellnessMaxAvgHR"),
-                        "min_hr": r.get("values.wellnessMinAvgHR")
-                    })
-                elif name == "hrv":
-                    daily[d].update({"hrv_last_night": r.get("lastNightAvg"), "hrv_status": r.get("status")})
-                elif name == "training_readiness" and r.get("inputContext") == "AFTER_WAKEUP_RESET":
-                    daily[d].update({"training_readiness": r.get("score"), "tr_recovery_time": r.get("recoveryTime")})
+        # 1) combined daily summaries (fallback values, overridden by specific endpoints)
+        for s in raw.get("daily_summaries") or []:
+            r = row(s.get("calendarDate"))
+            if r is None:
+                continue
+            sleep_evt = next((e for e in (_get(s, "bodyBattery", "activityEvents") or [])
+                              if e.get("eventType") == "SLEEP"), None)
+            put(r,
+                total_steps=_get(s, "movement", "steps", "value"),
+                total_distance_m=_get(s, "movement", "steps", "distanceInMeters"),
+                step_goal=_get(s, "movement", "steps", "goal"),
+                resting_hr=_get(s, "heartRate", "restingValue"),
+                max_hr=_get(s, "heartRate", "maxValue"),
+                min_hr=_get(s, "heartRate", "minValue"),
+                moderate_intensity_min=_get(s, "intensityMinutes", "moderate"),
+                vigorous_intensity_min=_get(s, "intensityMinutes", "vigorous"),
+                intensity_goal=_get(s, "intensityMinutes", "goal"),
+                stress_level=_nonneg(_get(s, "stress", "avgLevel")),
+                bb_charged=_get(s, "bodyBattery", "chargedValue"),
+                bb_drained=_get(s, "bodyBattery", "drainedValue"),
+                bb_peak=_get(s, "bodyBattery", "maxValue"),
+                bb_low=_get(s, "bodyBattery", "minValue"),
+                body_battery_change=sleep_evt.get("bodyBatteryImpact") if sleep_evt else None,
+                hydration_goal_ml=_get(s, "hydration", "goalInMl"),
+                hydration_value_ml=_get(s, "hydration", "consumedInMl"),
+                sweat_loss_ml=_get(s, "hydration", "sweatLossInMl"))
+            for key, src in (("rest_stress_sec", "restDurationInMillis"), ("low_stress_sec", "lowStressDurationInMillis"),
+                             ("medium_stress_sec", "mediumStressDurationInMillis"),
+                             ("high_stress_sec", "highStressDurationInMillis")):
+                ms = _get(s, "stress", src)
+                if ms is not None:
+                    put(r, **{key: int(ms // 1000)})
 
+        # 2) steps
+        for s in raw.get("steps") or []:
+            r = row(s.get("calendarDate"))
+            if r is not None:
+                put(r, total_steps=s.get("totalSteps"), total_distance_m=s.get("totalDistance"),
+                    step_goal=s.get("stepGoal"))
+
+        # 3) stress
+        for s in raw.get("stress") or []:
+            r = row(s.get("calendarDate"))
+            v = s.get("values") or {}
+            if r is not None:
+                put(r, stress_level=_nonneg(v.get("overallStressLevel")),
+                    rest_stress_sec=v.get("restStressDuration"), low_stress_sec=v.get("lowStressDuration"),
+                    medium_stress_sec=v.get("mediumStressDuration"), high_stress_sec=v.get("highStressDuration"))
+
+        # 4) body battery
+        for b in raw.get("body_battery") or []:
+            r = row(b.get("date"))
+            if r is None:
+                continue
+            vals = [p[1] for p in (b.get("bodyBatteryValuesArray") or [])
+                    if isinstance(p, (list, tuple)) and len(p) > 1 and isinstance(p[1], (int, float))]
+            put(r, bb_charged=b.get("charged"), bb_drained=b.get("drained"),
+                bb_peak=max(vals) if vals else None, bb_low=min(vals) if vals else None)
+
+        # 5) HRV
+        for h in raw.get("hrv") or []:
+            r = row(h.get("calendarDate"))
+            if r is not None:
+                put(r, hrv_last_night=h.get("lastNightAvg"), hrv_5min_high=h.get("lastNight5MinHigh"),
+                    hrv_weekly_avg=h.get("weeklyAvg"), hrv_status=h.get("status"))
+
+        # 6) heart rate (per day)
+        for d, h in (raw.get("heart_rate") or {}).items():
+            r = row(d)
+            if r is not None:
+                put(r, resting_hr=h.get("restingHeartRate"), max_hr=h.get("maxHeartRate"),
+                    min_hr=h.get("minHeartRate"))
+
+        # 7) sleep (per day; empty days come back with all-null fields)
+        for d, s in (raw.get("sleep") or {}).items():
+            total = s.get("sleepTimeSeconds")
+            if not total:
+                continue
+            r = row(s.get("calendarDate") or d)
+            put(r,
+                sleep_seconds=total,
+                deep_sleep_sec=s.get("deepSleepSeconds"), light_sleep_sec=s.get("lightSleepSeconds"),
+                rem_sleep_sec=s.get("remSleepSeconds"), awake_sleep_sec=s.get("awakeSleepSeconds"),
+                sleep_score=_get(s, "sleepScores", "overall", "value"),
+                sleep_score_qualifier=_get(s, "sleepScores", "overall", "qualifierKey"),
+                avg_respiration=s.get("averageRespirationValue"),
+                lowest_respiration=s.get("lowestRespirationValue"),
+                highest_respiration=s.get("highestRespirationValue"),
+                avg_sleep_stress=s.get("avgSleepStress"), awake_count=s.get("awakeCount"),
+                sleep_start_local=_ms_to_local_str(s.get("sleepStartTimestampLocal")),
+                sleep_end_local=_ms_to_local_str(s.get("sleepEndTimestampLocal")),
+                skin_temp_deviation=s.get("skinTempDeviation") or s.get("avgSkinTempDeviation"),
+                sleep_need_baseline_min=_get(s, "sleepNeed", "baseline"),
+                sleep_need_actual_min=_get(s, "sleepNeed", "actual"),
+                deep_sleep_pct=_pct(s.get("deepSleepSeconds"), total),
+                light_sleep_pct=_pct(s.get("lightSleepSeconds"), total),
+                rem_sleep_pct=_pct(s.get("remSleepSeconds"), total))
+
+        # 8) weight (grams -> kg)
+        for w in raw.get("weight") or []:
+            r = row(w.get("summaryDate") or _get(w, "latestWeight", "calendarDate"))
+            grams = _get(w, "latestWeight", "weight") or w.get("minWeight")
+            if r is not None and grams:
+                put(r, weight_grams=grams, weight_kg=round(grams / 1000.0, 2))
+
+        daily = {d: v for d, v in daily.items() if len(v) > 1}
         if not daily:
             raise GarminFetcherError("No daily metrics could be constructed from raw data.")
         return daily
 
+    # ── local storage ─────────────────────────────────────────
+    @staticmethod
+    def _merge_csv(path: Path, new: pd.DataFrame, key: str, cols: List[str]) -> pd.DataFrame:
+        """Upsert ``new`` into the CSV at ``path`` by ``key``; new non-null values win."""
+        new = new.reindex(columns=cols).astype(object)
+        if path.exists():
+            old = pd.read_csv(path, dtype=object)
+            old = old.reindex(columns=cols)
+            new[key] = new[key].astype(str)
+            old[key] = old[key].astype(str)
+            merged = new.set_index(key).combine_first(old.set_index(key)).reset_index()
+        else:
+            merged = new
+        merged = merged.reindex(columns=cols).sort_values(key).reset_index(drop=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        merged.to_csv(path, index=False)
+        return merged
+
+    def _store_local(self, daily: Dict[str, Dict], acts: Optional[pd.DataFrame]) -> Dict[str, int]:
+        daily_df = pd.DataFrame([daily[d] for d in sorted(daily)])
+        merged = self._merge_csv(self.data_dir / "daily_metrics.csv", daily_df, "date", DAILY_COLS)
+        n_acts = 0
+        if acts is not None and not acts.empty:
+            a = self._merge_csv(self.data_dir / "activities.csv", acts, "activity_id", ACTIVITY_COLS)
+            n_acts = len(acts)
+            log.info("activities.csv now has %d rows", len(a))
+        log.info("Local data written to %s (daily_metrics.csv: %d rows)", self.data_dir, len(merged))
+        return {"daily_metrics": len(daily_df), "activities": n_acts, "bb_events": 0}
+
+    # ── database storage ──────────────────────────────────────
     def _upsert_daily_metrics(self, cur: Any, daily: Dict[str, Dict]) -> int:
         count = 0
         for d_key in sorted(daily):
@@ -351,15 +601,32 @@ class EnhancedGarminDataFetcher:
         return count
 
     def _upsert_activities(self, cur: Any, df: pd.DataFrame) -> int:
-        if df is None or df.empty: return 0
+        """Upsert activities (all rich fields) by activity_id; new non-null values win."""
+        if df is None or df.empty:
+            return 0
+        n = 0
         for _, r in df.iterrows():
+            rec = {}
+            for src, dst in ACTIVITY_DB_MAP.items():
+                v = _safe_val(r.get(src))
+                if src == "date" and not v:
+                    v = str(r.get("start_time_local", ""))[:10] or None
+                rec[dst] = v
+            if rec.get("activity_id") is None:
+                continue
+            rec["activity_id"] = int(rec["activity_id"])
+            rec["sport_type"] = rec.get("activity_type")
+            cols = [c for c, v in rec.items() if v is not None]
+            upd = ", ".join(f"{c} = COALESCE(EXCLUDED.{c}, activities.{c})" for c in cols if c != "activity_id")
             cur.execute(
-                "INSERT INTO activities (activity_id, date) VALUES (%s, %s) ON CONFLICT DO NOTHING",
-                (r.get("activity_id"), str(r.get("start_time_local", ""))[:10])
+                f"INSERT INTO activities ({','.join(cols)}) VALUES ({','.join(['%s'] * len(cols))}) "
+                f"ON CONFLICT (activity_id) DO UPDATE SET {upd}, updated_at = NOW()",
+                [rec[c] for c in cols],
             )
-        return len(df)
+            n += 1
+        return n
 
-    def _upsert_bb_events(self, cur: Any, df: pd.DataFrame) -> int:
+    def _upsert_bb_events(self, cur: Any, df: Any) -> int:
         return 0
 
 

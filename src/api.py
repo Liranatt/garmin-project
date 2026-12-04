@@ -88,7 +88,13 @@ async def _lifespan(application: FastAPI):
 
 # ─── App setup ─────────────────────────────────────────────
 
-app = FastAPI(title="Garmin Health API", version="1.0.0", lifespan=_lifespan)
+try:
+    # Newer FastAPI ships native OpenTelemetry hooks that crash with some opentelemetry-api
+    # versions (get_logger signature mismatch -> every request 500s); we don't use them.
+    app = FastAPI(title="Garmin Health API", version="1.0.0", lifespan=_lifespan,
+                  telemetry={"tracing": False, "metrics": False, "logs": False})
+except TypeError:  # older FastAPI without the `telemetry` argument
+    app = FastAPI(title="Garmin Health API", version="1.0.0", lifespan=_lifespan)
 
 if _HAS_SLOWAPI and _limiter:
     app.state.limiter = _limiter

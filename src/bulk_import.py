@@ -41,6 +41,7 @@ sys.path.append(str(PROJECT_ROOT))
 sys.path.append(str(PROJECT_ROOT / "mass_donwload_code_decoder"))
 import config
 import db
+from src.db_utils import get_conn_str
 
 load_dotenv()
 
@@ -428,7 +429,7 @@ def extract_zip_recursively(zip_path: Path) -> Path:
 def get_latest_db_date():
     """Get the latest date from production DB to determine incremental start."""
     try:
-        conn = psycopg2.connect(os.getenv("POSTGRES_CONNECTION_STRING"))
+        conn = psycopg2.connect(get_conn_str())
         cur = conn.cursor()
         cur.execute("SELECT MAX(date) FROM daily_metrics")
         row = cur.fetchone()

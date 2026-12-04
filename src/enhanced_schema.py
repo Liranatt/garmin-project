@@ -2,7 +2,7 @@
 Enhanced Database Schema
 =========================
 Adds supplementary tables on top of the core schema (daily_metrics,
-activities) which lives in garmin_health_tracker.py.
+activities) which are created by base_schema.py.
 
 Tables added here:
   - wellness_log          (daily questionnaire data)
@@ -281,12 +281,23 @@ def upgrade_database(conn_str: str = None):
     from dotenv import load_dotenv
     load_dotenv()
 
-    conn_str = conn_str or os.getenv("POSTGRES_CONNECTION_STRING", "")
+    try:
+        from .db_utils import get_conn_str, with_sslmode
+    except ImportError:
+        from db_utils import get_conn_str, with_sslmode
+    conn_str = with_sslmode(conn_str) if conn_str else get_conn_str()
 
     try:
         conn = psycopg2.connect(conn_str)
         conn.autocommit = True
         cur = conn.cursor()
+
+        # Core tables first (the views below depend on daily_metrics)
+        try:
+            from .base_schema import bootstrap_base_schema
+        except ImportError:
+            from base_schema import bootstrap_base_schema
+        bootstrap_base_schema(cur)
 
         # Enhanced tables + views
         for statement in ENHANCED_SCHEMA_SQL.split(';'):

@@ -44,6 +44,11 @@ from statsmodels.tsa.stattools import adfuller
 from dotenv import load_dotenv
 from analytics.markov_layer import compute_markov_layer
 
+try:
+    from .db_utils import get_conn_str, with_sslmode
+except ImportError:
+    from db_utils import get_conn_str, with_sslmode
+
 load_dotenv()
 
 log = logging.getLogger("correlation_engine")
@@ -182,7 +187,7 @@ class CorrelationEngine:
     """
 
     def __init__(self, conn_str: Optional[str] = None):
-        self.conn_str = conn_str or os.getenv("POSTGRES_CONNECTION_STRING", "")
+        self.conn_str = with_sslmode(conn_str) if conn_str else get_conn_str()
 
     # ג”€ג”€ג”€ Schema bootstrap ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€ג”€
 
@@ -258,6 +263,8 @@ class CorrelationEngine:
         if training_days:
             # Normalize to datetime.date to avoid Timestamp vs date comparison
             def _to_date(val):
+                if isinstance(val, str):  # classify_training_intensity keys are ISO strings
+                    return date.fromisoformat(val[:10])
                 if hasattr(val, "date"):
                     return val.date()
                 return val
@@ -791,6 +798,15 @@ class CorrelationEngine:
             return None, []
 
         log.info(f"   Loaded {len(df)} days ({df['date'].min()} ג†’ {df['date'].max()})")
+
+        # All-NULL / NUMERIC columns arrive as object dtype (None/Decimal); make them
+        # numeric so np.log etc. work.  Genuinely textual columns are left untouched.
+        for _c in df.columns:
+            if _c != "date" and df[_c].dtype == object:
+                try:
+                    df[_c] = pd.to_numeric(df[_c])
+                except (ValueError, TypeError):
+                    pass
 
         # Fix 0: Enforce daily continuity ג€” fill date gaps with NaN rows
         # so that .shift(1) and positional [1:]/[:-1] operations correctly

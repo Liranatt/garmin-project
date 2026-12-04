@@ -239,7 +239,7 @@ class TestPipelineInit:
         pipeline = WeeklySyncPipeline(fetch_days=14)
         assert pipeline.fetch_days == 14
 
-    @patch.dict(os.environ, {"POSTGRES_CONNECTION_STRING": "postgresql://test"})
+    @patch.dict(os.environ, {"POSTGRES_CONNECTION_STRING": "postgresql://test", "POSTGRES_SSLMODE": "prefer"})
     def test_reads_conn_str_from_env(self):
         pipeline = WeeklySyncPipeline()
-        assert pipeline.conn_str == "postgresql://test"
+        assert pipeline.conn_str == "postgresql://test?sslmode=prefer"

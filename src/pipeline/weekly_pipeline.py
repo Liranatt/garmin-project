@@ -9,22 +9,37 @@ import traceback
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, Optional
 
-import psycopg2
+try:
+    import psycopg2
+except ImportError:  # DB driver is optional in local mode
+    psycopg2 = None
 
 try:
-    from ..correlation_engine import CorrelationEngine
-    from ..email_notifier import send_weekly_email
-    from ..enhanced_agents import AdvancedHealthAgents
+    from ..db_utils import get_conn_str
     from ..enhanced_fetcher import EnhancedGarminDataFetcher
-    from .migrations import ensure_startup_schema
     from .summary_builder import build_concise_summary
 except ImportError:
-    from correlation_engine import CorrelationEngine
-    from email_notifier import send_weekly_email
-    from enhanced_agents import AdvancedHealthAgents
+    from db_utils import get_conn_str
     from enhanced_fetcher import EnhancedGarminDataFetcher
-    from pipeline.migrations import ensure_startup_schema
     from pipeline.summary_builder import build_concise_summary
+
+# DB / AI dependencies: optional so that `--fetch --local` works without them.
+try:
+    try:
+        from ..correlation_engine import CorrelationEngine
+        from ..email_notifier import send_weekly_email
+        from ..enhanced_agents import AdvancedHealthAgents
+        from .migrations import ensure_startup_schema
+    except ImportError:
+        from correlation_engine import CorrelationEngine
+        from email_notifier import send_weekly_email
+        from enhanced_agents import AdvancedHealthAgents
+        from pipeline.migrations import ensure_startup_schema
+except Exception as _e:  # noqa: BLE001 - ImportError or DLL/OS errors
+    CorrelationEngine = send_weekly_email = AdvancedHealthAgents = ensure_startup_schema = None
+    _OPTIONAL_IMPORT_ERROR = _e
+else:
+    _OPTIONAL_IMPORT_ERROR = None
 
 log = logging.getLogger("weekly_sync")
 
@@ -32,9 +47,14 @@ log = logging.getLogger("weekly_sync")
 class WeeklySyncPipeline:
     """Automated weekly data sync and analysis."""
 
-    def __init__(self, fetch_days: int = 7):
-        self.conn_str = os.getenv("POSTGRES_CONNECTION_STRING", "")
+    def __init__(self, fetch_days: int = 7, start: Optional[date] = None,
+                 end: Optional[date] = None, local: bool = False):
+        self.conn_str = get_conn_str()
         self.fetch_days = fetch_days
+        self.start = start
+        self.end = end
+        # Local mode: forced by flag, or implied when no DB connection string is configured.
+        self.local = bool(local) or not self.conn_str
 
     def run(self, skip_fetch: bool = False, skip_ai: bool = False) -> bool:
         """Execute the full weekly pipeline and persist machine-readable status."""
@@ -61,14 +81,26 @@ class WeeklySyncPipeline:
         insights: str = "(no insights generated)"
 
         try:
-            log.info("Step 0/5: Running startup migrations...")
-            ensure_startup_schema(self.conn_str)
+            if self.local:
+                log.info("Local mode (no DB): skipping migrations, correlations and AI analysis; fetch only.")
+                skip_ai = True
+                pipeline_status["agents_ok"] = pipeline_status["insights_ok"] = True
+            else:
+                log.info("Step 0/5: Running startup migrations...")
+                ensure_startup_schema(self.conn_str)
             if not skip_fetch:
-                log.info("Step 1/5: Fetching last %s days from Garmin...", self.fetch_days)
+                log.info("Step 1/5: Fetching from Garmin (%s)...",
+                         f"{self.start or 'start'} to {self.end or 'today'}" if (self.start or self.end)
+                         else f"last {self.fetch_days} days")
                 counts, training = self._fetch_data()
                 pipeline_status["fetch_ok"] = True
             else:
                 log.info("Step 1/5: SKIPPED (--analyze mode)")
+
+            if self.local:
+                pipeline_status["analysis_status"] = "skipped_local"
+                pipeline_status["correlation_ok"] = True
+                return True
 
             log.info("Step 2/5: Computing correlation matrices...")
             corr_result = self._compute_correlations(training or None)
@@ -84,7 +116,14 @@ class WeeklySyncPipeline:
                     ", ".join(pipeline_status["degraded_reasons"]) or "no details",
                 )
 
-            if not skip_ai:
+            if not skip_ai and not os.getenv("GOOGLE_API_KEY"):
+                log.warning("Step 3-5/5: SKIPPED - GOOGLE_API_KEY is not set, AI agents (CrewAI/Gemini) "
+                            "will not run. Fetch and correlation analysis completed.")
+                pipeline_status["agents_skipped"] = "GOOGLE_API_KEY not set"
+                pipeline_status["agents_ok"] = pipeline_status["insights_ok"] = True
+                pipeline_status["email_ok"] = True
+                insights = "(AI analysis skipped: GOOGLE_API_KEY not set)"
+            elif not skip_ai:
                 log.info("Step 3/5: Running AI analysis...")
                 insights = self._analyze_week(corr_result)
                 pipeline_status["agents_ok"] = True
@@ -124,9 +163,9 @@ class WeeklySyncPipeline:
 
     def _fetch_data(self):
         """Fetch Garmin data and write to PostgreSQL. Raises on any failure."""
-        fetcher = EnhancedGarminDataFetcher()
+        fetcher = EnhancedGarminDataFetcher(local=self.local)
         fetcher.authenticate()
-        counts = fetcher.fetch_and_store(days=self.fetch_days)
+        counts = fetcher.fetch_and_store(days=self.fetch_days, start=self.start, end=self.end)
         training = fetcher.classify_training_intensity()
 
         log.info(
@@ -295,6 +334,11 @@ class WeeklySyncPipeline:
             log.info("  Degraded reasons: %s", ", ".join(reasons))
         log.info("  Overall status: %s", status.get("overall_status"))
 
+        if self.local:
+            return
+        if status.get("agents_skipped"):
+            log.info("AI insights: skipped (%s); nothing saved to weekly_summaries", status["agents_skipped"])
+            return
         preview = str(insights)[:500]
         log.info("AI INSIGHTS (preview): %s...", preview)
         log.info("Full insights saved to database")

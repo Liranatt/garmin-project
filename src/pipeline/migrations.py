@@ -10,8 +10,10 @@ import psycopg2
 from dotenv import load_dotenv
 
 try:
+    from ..db_utils import get_conn_str, with_sslmode
     from ..enhanced_schema import upgrade_database
 except ImportError:
+    from db_utils import get_conn_str, with_sslmode
     from enhanced_schema import upgrade_database
 
 log = logging.getLogger("pipeline.migrations")
@@ -19,7 +21,7 @@ log = logging.getLogger("pipeline.migrations")
 
 def _resolve_conn_str(conn_str: str | None) -> str:
     load_dotenv()
-    return (conn_str or os.getenv("POSTGRES_CONNECTION_STRING") or os.getenv("DATABASE_URL") or "").strip()
+    return with_sslmode(conn_str.strip()) if conn_str and conn_str.strip() else get_conn_str()
 
 
 def ensure_startup_schema(conn_str: str | None = None) -> None:
