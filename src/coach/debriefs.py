@@ -381,7 +381,7 @@ def scan(cur, days: int = 3) -> Dict[str, int]:
     """Link the owner's logged workouts to their Garmin activities first, so a debrief created now already uses
     the owner's sets; then create pending debriefs and refresh the ones that were waiting."""
     linked = 0
-    cur.execute("SELECT to_regclass('workouts') IS NOT NULL AS ok")
+    cur.execute("SELECT to_regclass(format('%I.%I', current_schema(), 'workouts')) IS NOT NULL AS ok")
     if cur.fetchone()["ok"]:
         from .workouts import link_activities
 

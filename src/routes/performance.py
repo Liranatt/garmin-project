@@ -314,7 +314,7 @@ def _safe_rows(cur, sql: str, params: Tuple = ()) -> List[Dict[str, Any]]:
 
 def sets_view_name(cur) -> str:
     for name in (SETS_VIEW, SETS_VIEW_FALLBACK):
-        rows = _safe_rows(cur, "SELECT to_regclass(%s) AS r", (name,))
+        rows = _safe_rows(cur, "SELECT to_regclass(format('%%I.%%I', current_schema(), %s)) AS r", (name,))
         if rows and rows[0]["r"]:
             return name
     return SETS_VIEW_FALLBACK

@@ -10,8 +10,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <style>
 /* Design language borrowed from the study site: white/black sections, one mint accent, very large type, 22px cards with
    no shadows, thin hairlines, pill chips, translucent fixed header with a mint-underlined nav, light + dark themes.
@@ -474,6 +472,53 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
 .tinfo { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); padding: 10px 0 4px; } .tinfo b { color: var(--ink); }
 .trow .how { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
 .trow .opt-tag { font-size: 11.5px; font-weight: 700; color: var(--ink-3); background: var(--sunk); border-radius: 99px; padding: 1px 8px; margin-inline-start: 6px; }
+
+/* workouts: bookmarks with checkboxes */
+.wk-list { display: grid; gap: 10px; margin-top: 12px; } .wk-src { margin: 4px 0 0; }
+.wkb { border: 1px solid var(--line); border-radius: 18px; background: var(--card); overflow: hidden; }
+.wkb[open] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.wkb-h { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 14px 16px; min-height: 56px; cursor: pointer; }
+.wkb-h::-webkit-details-marker { display: none; } .wkb-h:hover { background: var(--sunk); }
+.wkb-n { font-weight: 700; font-size: 16px; flex: 1 1 140px; min-width: 0; }
+.wkb-h .car { width: 16px; height: 16px; color: var(--ink-3); transition: transform .2s; transform: rotate(180deg); flex: none; } .wkb[open] .wkb-h .car { transform: rotate(90deg); }
+.wkb-b { padding: 4px 16px 16px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.wkb-when { display: grid; gap: 8px; padding-top: 10px; } .wkw-t { font-weight: 700; font-size: 14px; }
+.wkw-c { display: grid; gap: 6px; } .wkw-b { text-align: start; border: 1px solid var(--line); background: var(--sunk); border-radius: 14px; padding: 12px 14px; min-height: 48px; cursor: pointer; font-size: 14px; }
+.wkw-b:hover { border-color: var(--accent); }
+.wkw-d { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .wkw-d .inp { width: auto; min-width: 150px; flex: 1 1 150px; min-height: 46px; }
+.wkw-d .btn, .wkb-act .btn, .wkx .btn { min-height: 46px; justify-content: center; }
+.btn.sure { background: var(--down-soft); color: var(--down); }
+.wkb-proto { background: var(--sunk); border-radius: 14px; padding: 10px 14px; font-size: 13.5px; color: var(--ink-2); } .wkb-proto summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+.wkb-proto ol { margin: 8px 0 0; padding-inline-start: 20px; display: grid; gap: 3px; }
+.wki-list { display: grid; gap: 10px; }
+.wki { border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: grid; gap: 10px; background: var(--bg); }
+.wki.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.wki-top { display: flex; gap: 12px; align-items: flex-start; } .wki-t { flex: 1; min-width: 0; } .wki-n { font-weight: 700; font-size: 15.5px; }
+.wki-chk { flex: none; width: 44px; height: 44px; border-radius: 14px; border: 2px solid var(--ink-3); background: var(--card); color: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.wki-chk svg { width: 24px; height: 24px; } .wki.on .wki-chk { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.wki-sets { display: grid; gap: 8px; }
+.wks { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.wks-n { display: none; flex: 1 0 100%; font-size: 12px; font-weight: 700; color: var(--ink-3); } .wki-sets.multi .wks-n { display: block; }
+.wkf { display: grid; gap: 3px; flex: 1 1 110px; min-width: 0; } .wkf span { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.wkf .inp { min-height: 48px; font-size: 18px; font-weight: 700; text-align: center; background: var(--card); } .wkf .inp.bad { outline: 2px solid var(--down); }
+.wks-s { font-size: 12px; color: var(--ink-3); min-width: 54px; } .wks-s.ok { color: var(--up); } .wks-s.bad { color: var(--down); }
+.wks-x { display: none; border: 0; background: var(--sunk); color: var(--ink-2); border-radius: 12px; width: 40px; height: 40px; font-size: 22px; line-height: 1; cursor: pointer; flex: none; }
+.wki-sets.multi .wks-x, .wki-top .wks-x { display: inline-grid; place-items: center; }
+.wk-sm { padding: 8px 14px; font-size: 13px; min-height: 40px; }
+.wkx { display: grid; gap: 8px; } .wkx-f { display: flex; flex-wrap: wrap; gap: 8px; } .wkx-f .inp { flex: 1 1 200px; min-height: 46px; }
+.wkb-act { display: flex; flex-wrap: wrap; gap: 8px; }
+/* calendar: workout tag */
+.wtag { display: inline-block; border-radius: 99px; padding: 0 8px; font: 700 11px/1.7 var(--txt); background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent); color: var(--ink); }
+.cev.cc-training .wtag { background: rgba(255,255,255,.28); color: #fff; }
+.wev .ew { font: 600 11px/1.3 var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .95; }
+/* performance */
+.pf-lifts { display: grid; gap: 18px; } .pf-lift { border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 8px; } .pf-lift:first-child { border-top: 0; padding-top: 0; }
+.pf-lift h3 { margin: 0; font-size: 16px; }
+.pf-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.pf-g { border-radius: 16px; padding: 12px 8px; text-align: center; display: grid; gap: 2px; background: var(--sunk); } .pf-g b { font: 800 30px/1 var(--num); } .pf-g span { font-size: 13px; color: var(--ink-2); }
+.pf-g.u, .pf-c.u, .pf-k.u { background: var(--warn-soft); } .pf-g.o, .pf-c.o, .pf-k.o { background: var(--up-soft); } .pf-g.x, .pf-c.x, .pf-k.x { background: var(--down-soft); } .pf-g.z, .pf-c.z { background: var(--sunk); color: var(--ink-3); }
+.pf-leg { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .pf-k { border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+.pf-t th:first-child, .pf-t td:first-child { text-align: start; } .pf-c { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 8px; border: 3px solid var(--card); }
 </style>
 </head>
 <body>
@@ -488,7 +533,7 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
       <a href="#nutrition" data-v="nutrition">תזונה</a>
       <a href="#plan" data-v="plan">תוכנית</a>
       <a href="#trends" data-v="trends">מגמות</a>
-      <a href="#lab" data-v="lab">מעבדה</a>
+      <a href="#performance" data-v="performance">ביצועים</a>
       <a href="#start" data-v="start" id="navStart" hidden>התחלה<i id="navBadge" hidden></i></a>
     </nav>
     <span class="api" id="apiStat" title="מצב ה-API"><i></i><span>בודק</span></span>
@@ -568,21 +613,13 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
 <!-- TRENDS -->
 <section class="view" id="v-trends" hidden>
   <div class="hero">
-    <div><span class="eyebrow">מגמות</span><h1>התאוששות לאורך זמן</h1>
-    <p class="lead">דופק מנוחה, HRV, שינה, מתח וסוללת גוף, עם ממוצע נע של 7 ימים מאחורי כל קו.</p></div>
+    <div><span class="eyebrow">מגמות</span><h1>לאורך זמן</h1>
+    <p class="lead">דופק מנוחה, צעדים, משקל ושינה מהצ'ק-אין, עם ממוצע נע של 7 ימים מאחורי קו הדופק והצעדים. <span id="trendsSpan"></span></p></div>
     <div class="seg" data-range aria-label="טווח זמן"></div>
   </div>
   <div class="stackv">
-    <div class="card">
-      <div class="head"><h2>מדדים יומיים</h2><span class="muted" id="trendsSpan"></span></div>
-      <div class="chips" id="metricToggles" style="margin-bottom:10px"></div>
-      <div class="ch lg"><canvas id="timelineChart"></canvas></div>
-      <div id="trendsEmpty"></div>
-    </div>
-    <div class="card">
-      <div class="head"><h2>ממוצעים בטווח הזה</h2></div>
-      <div class="kpis sm" id="trendKpis"></div>
-    </div>
+    <div class="kpis sm" id="trendKpis"></div>
+    <div class="stackv" id="trendsBody"><div class="card"><div class="skeleton" style="height:200px"></div></div></div>
   </div>
 </section>
 
@@ -609,70 +646,13 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
   </div>
 </section>
 
-<!-- PATTERNS -->
-<section class="view" id="v-lab" hidden>
+<!-- PERFORMANCE -->
+<section class="view" id="v-performance" hidden>
   <div class="hero">
-    <div><span class="eyebrow">מעבדה</span><h1>מה משפיע על מה</h1>
-    <p class="lead">מתאמים בין אימון להתאוששות ביום שאחריו, וצלילה סטטיסטית: התמדה, מעברי מצב ותנודתיות.</p></div>
-    <div class="seg" data-range aria-label="טווח זמן"></div>
+    <div><span class="eyebrow">ביצועים</span><h1>איך אני מתקדם</h1>
+    <p class="lead">כוח, נפח שבועי לשריר, עמידה בהתחייבות, עומס, ריצה, שחייה, התאוששות, גוף ותזונה ומבחנים, בשמונת השבועות האחרונים.</p></div>
   </div>
-  <div class="stackv">
-    <div class="card dd" id="crossCard">
-      <span class="eyebrow">אימון &larr; התאוששות למחרת</span>
-      <div class="head" style="margin-top:10px"><h2>האם אימון משנה את ההתאוששות שלי?</h2></div>
-      <p class="lbl" style="margin:0 0 10px">מתאם בין ביצוע כל ענף ספורט ביום מסוים לבין המדד של היום שאחריו, ממנוע המתאמים בשרת.</p>
-      <div id="crossBody"></div>
-    </div>
-    <div class="card dd" id="pearsonCard">
-      <span class="eyebrow">ניתוח מתאמים</span>
-      <div class="head" style="margin-top:10px"><h2>איך מדדי הבריאות זזים יחד?</h2></div>
-      <p><strong>מתאם פירסון</strong> אומר אם שני מדדים עולים ויורדים יחד (+1), מנוגדים זה לזה (&minus;1) או לא קשורים (0).</p>
-      <div class="formula" id="pearsonFormula" dir="ltr"></div>
-      <div class="scroll" id="pearsonHeatmap"></div>
-      <div class="ch" style="margin-top:18px"><canvas id="pearsonTimeSeriesChart"></canvas></div>
-      <div id="pearsonFindings"></div><div id="pearsonCaveats"></div>
-    </div>
-    <div class="card dd" id="arCard">
-      <span class="eyebrow">התמדה</span>
-      <div class="head" style="margin-top:10px"><h2>כמה כל מדד &quot;דביק&quot; מיום ליום?</h2></div>
-      <p><strong>מקדם AR(1)</strong> מודד כמה מהערך של היום עובר למחר. קרוב ל-1 = דביק מאוד; קרוב ל-0 = כל יום עומד בפני עצמו.</p>
-      <div class="formula" id="arFormula" dir="ltr"></div>
-      <div id="arCoefficients" class="ar-grid"></div>
-      <div class="ch"><canvas id="arScatterChart"></canvas></div>
-      <p style="margin-top:18px"><strong>שינוי יומי:</strong> התמדה גבוהה אומרת קפיצות קטנות; התמדה נמוכה אומרת תנודות גדולות.</p>
-      <div class="ch"><canvas id="arDeltaChart"></canvas></div>
-      <div id="arFindings"></div><div id="arCaveats"></div>
-    </div>
-    <div class="card dd" id="markovCard">
-      <span class="eyebrow">מעברי מצב</span>
-      <div class="head" style="margin-top:10px"><h2>מצב ההתאוששות לאורך זמן</h2></div>
-      <p>שיא סוללת הגוף של כל יום הוא מצב: <strong>נמוך</strong> (&lt;30), <strong>בינוני</strong> (30&ndash;54), <strong>טוב</strong> (55&ndash;74), <strong>גבוה</strong> (&ge;75). המטריצה מראה את הסיכוי לעבור ממצב אחד למצב אחר.</p>
-      <div class="ch xs"><canvas id="markovTimeline"></canvas></div>
-      <div class="formula" id="markovFormula" dir="ltr"></div>
-      <div class="scroll" id="markovMatrix"></div>
-      <div id="markovFindings"></div>
-    </div>
-    <div class="card dd" id="distributionCard">
-      <span class="eyebrow">התפלגות ותנודתיות</span>
-      <div class="head" style="margin-top:10px"><h2>כמה פזורים הערכים היומיים?</h2></div>
-      <p>ממוצעים מסתירים שונות. הקווים הדקים מראים את הטווח המלא, הפס העבה את הטווח הבין-רבעוני, ו-<strong>CV</strong> את התנודתיות היחסית.</p>
-      <div class="ch sm"><canvas id="distributionChart"></canvas></div>
-      <p style="margin-top:18px"><strong>הערכים היומיים בפועל</strong> של ארבעת המדדים התנודתיים ביותר.</p>
-      <div class="ch"><canvas id="distributionSparklines"></canvas></div>
-      <div class="scroll" id="distributionTable" style="margin-top:14px"></div>
-      <div id="distributionFindings"></div><div id="distributionCaveats"></div>
-    </div>
-    <div class="card dd" id="effectsCard">
-      <span class="eyebrow">השפעות אימון</span>
-      <div class="head" style="margin-top:10px"><h2>איך אימון משפיע על ההתאוששות למחרת?</h2></div>
-      <p>מדדי היום שאחרי <strong>ימי אימון</strong> לעומת <strong>ימי מנוחה</strong>.</p>
-      <div class="ch sm"><canvas id="effectsChart"></canvas></div>
-      <p style="margin-top:18px"><strong>יום אחר יום:</strong> עמודות ירוקות באות אחרי יום אימון, עמודות אפורות אחרי יום מנוחה.</p>
-      <div class="ch"><canvas id="effectsTimelineChart"></canvas></div>
-      <div class="scroll" id="effectsContent" style="margin-top:14px"></div>
-      <div id="effectsFindings"></div><div id="effectsCaveats"></div>
-    </div>
-  </div>
+  <div class="stackv" id="perfBody"><div class="card"><div class="skeleton" style="height:200px"></div></div></div>
 </section>
 
 <!-- NUTRITION -->
@@ -736,6 +716,7 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
 </section>
 
 <div class="lb" id="lb" hidden><button class="lbx" type="button" aria-label="סגירת תמונה">&times;</button><img id="lbImg" alt="תמונה במסך מלא" /></div>
+<datalist id="wkExList"></datalist>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="cal-ov" id="calOv" hidden><div class="cal-sheet" id="calSheet" role="dialog" aria-modal="true" aria-labelledby="calSheetT"></div></div>
 
@@ -759,7 +740,7 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
         <div class="day"><b>שבת</b><span>אין אימון מתוכנן</span></div>
       </div>
     </div>
-    <div class="card" id="p-tests"></div>
+    <div class="card" id="p-workouts"></div>
     <div class="card">
       <div class="head"><h2>כוח: האימון האחרון לכל תרגיל</h2><span class="muted">מאימוני Garmin שנרשמו</span></div>
       <div class="scroll" id="planLast"></div>
@@ -792,18 +773,14 @@ const API_BASE = resolveApiBase();
 
 /* ─── constants ──────────────────────────────── */
 const METRICS = [
-  { key: "restingHr", label: "דופק מנוחה",  unit: "פעימות לדקה", color: "#eb6834", higherBetter: false, snap: ["resting_hr", "rhr"] },
-  { key: "hrv",       label: "HRV",         unit: "מ״ש",  color: "#0fa77a", higherBetter: true,  snap: ["hrv", "hrv_ms"] },
-  { key: "sleep",     label: "ציון שינה", unit: "/100", color: "#2a78d6", higherBetter: true, snap: ["sleep_score", "sleep"] },
-  { key: "stress",    label: "מתח",      unit: "/100", color: "#e0a100", higherBetter: false, snap: ["stress", "stress_score"] },
-  { key: "battery",   label: "סוללת גוף", unit: "שיא", color: "#7c5cff", higherBetter: true, snap: ["battery", "body_battery"] },
+  { key: "restingHr", label: "דופק מנוחה", unit: "פעימות לדקה", color: "#eb6834", roll: true },
+  { key: "steps",     label: "צעדים",      unit: "צעדים ליום", color: "#2a78d6", roll: true, int: true },
+  { key: "weight",    label: "משקל",       unit: 'ק"ג',        color: "#0fa77a", roll: false },
 ];
 const SPORT_COLORS = { running: "#0fa77a", cycling: "#2a78d6", "road biking": "#2a78d6", "indoor cycling": "#5aa0ec", walking: "#e0a100", "strength training": "#eb6834", basketball: "#7c5cff", "lap swimming": "#19b6d9", swimming: "#19b6d9", hiking: "#6aa84f", pilates: "#c77dba", yoga: "#c77dba", mobility: "#c77dba", "indoor cardio": "#ff7eb3", other: "#64748b" };
-const EVENTS = [{ date: "2026-02-28", label: "מילואים" }];
-const OUTCOME_LABEL = { sleep: "שינה", stress: "מתח", hrv: "HRV", rhr: "דופק מנוחה" };
 const KG = 'ק"ג', KM = 'ק"מ', CM = 'ס"מ', MIN = "דק'", SEC = "שנ'", BPM = "פעימות לדקה";
 
-const state = { snap: null, history: [], workouts: [], wsummary: null, cross: null, range: 90, active: new Set(["restingHr", "hrv", "sleep", "battery"]), sport: "all", showAllWorkouts: false, apiOk: null };
+const state = { snap: null, history: [], workouts: [], wsummary: null, range: 90, sport: "all", showAllWorkouts: false, apiOk: null };
 
 /* ─── helpers ────────────────────────────────── */
 const $ = (id) => document.getElementById(id);
@@ -822,21 +799,22 @@ const rolling = (vals, w = 7) => vals.map((_, i) => { const sl = vals.slice(Math
 const cssv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const prettySport = (t) => String(t || "other").replace(/_/g, " ");
 const sportColor = (t) => SPORT_COLORS[prettySport(t).toLowerCase()] || SPORT_COLORS.other;
-const mdef = (k) => METRICS.find((m) => m.key === k);
 const SPORT_HE = { running: "ריצה", cycling: "רכיבה", "road biking": "רכיבת כביש", "indoor cycling": "רכיבה במקום", walking: "הליכה", "strength training": "אימון כוח", basketball: "כדורסל", "lap swimming": "שחייה", swimming: "שחייה", hiking: "טיול רגלי", pilates: "פילאטיס", yoga: "יוגה", mobility: "גמישות", stretching: "מתיחות", "indoor cardio": "אירובי במקום", elliptical: "אליפטיקל", rowing: "חתירה", skiing: "סקי", other: "אחר" };
 const sportLabel = (t) => SPORT_HE[String(t || "other").toLowerCase()] || prettySport(t);
 const UNIT_HE = { kg: 'ק"ג', reps: "חזרות", s: "שנ'", cm: 'ס"מ', bpm: "פעימות לדקה", min: "דק'", m: "מ'", km: 'ק"מ' };
 const unitHe = (u) => UNIT_HE[u] || u || "";
 const plr = (n, one, many) => (n === 1 ? one : many);
 const BACKEND_HE = { "Dumbbell weights are logged as the TOTAL of both dumbbells.": "משקלי משקולות היד נרשמים כסכום של שתי המשקולות." };
-const heText = (s) => { const t = String(s == null ? "" : s); if (BACKEND_HE[t]) return BACKEND_HE[t]; if (/TOTAL of both dumbbells/i.test(t)) return BACKEND_HE["Dumbbell weights are logged as the TOTAL of both dumbbells."]; return t; };
-function pearson(a, b) {
-  const xs = [], ys = []; for (let i = 0; i < a.length; i++) if (a[i] != null && b[i] != null) { xs.push(a[i]); ys.push(b[i]); }
-  if (xs.length < 5) return null;
-  const mx = avg(xs), my = avg(ys); let nu = 0, dx = 0, dy = 0;
-  for (let i = 0; i < xs.length; i++) { const x = xs[i] - mx, y = ys[i] - my; nu += x * y; dx += x * x; dy += y * y; }
-  return dx === 0 || dy === 0 ? null : nu / Math.sqrt(dx * dy);
+const NOTE_SUB = { "Strength load": "עומס כוח", "Strength duration": "משך אימוני כוח", "Running speed": "מהירות ריצה", "Running cadence": "קדנס ריצה" };
+const NOTE_FIX = [["Not enough running data points yet.", "אין עדיין מספיק נתוני ריצה."], ["Not enough data points yet.", "אין עדיין מספיק נקודות נתונים."], ["No strength-specific signal found in available columns.", "לא נמצא אות ייחודי לאימוני כוח בנתונים הזמינים."], ["No activities date column found.", "לא נמצאה עמודת תאריך בפעילויות."]];
+function heNote(s) {
+  let x = String(s == null ? "" : s);
+  x = x.replace(/(Strength load|Strength duration|Running speed|Running cadence) (improved|declined) ([\d.]+)% between early and recent window\./g, (m, a, d, n) => `${NOTE_SUB[a]} ${d === "improved" ? "השתפר" : "ירד"} ב-${n}% בין התקופה המוקדמת לאחרונה.`);
+  NOTE_FIX.forEach((f) => { x = x.split(f[0]).join(f[1]); });
+  Object.keys(NOTE_SUB).forEach((k) => { x = x.split(k).join(NOTE_SUB[k]); });
+  return x;
 }
+const heText = (s) => { const t = String(s == null ? "" : s); if (BACKEND_HE[t]) return BACKEND_HE[t]; if (/TOTAL of both dumbbells/i.test(t)) return BACKEND_HE["Dumbbell weights are logged as the TOTAL of both dumbbells."]; return t; };
 const ICONS = {
   utensils: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg>',
   chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg>',
@@ -867,12 +845,9 @@ function normalizeHistory(p) {
   const rows = Array.isArray(p) ? p : Array.isArray(p && p.data) ? p.data : Array.isArray(p && p.history) ? p.history : [];
   return rows.map((r) => ({
     date: dateStr(first(r, ["date", "timestamp", "as_of"])),
-    restingHr: num(first(r, ["resting_hr", "restingHr", "rhr"])), hrv: num(first(r, ["hrv", "hrv_last_night", "hrv_ms", "rmssd"])),
-    sleep: num(first(r, ["sleep_score", "sleepScore", "sleep"])), stress: num(first(r, ["stress", "stress_level", "stress_score", "avg_stress"])),
-    battery: num(first(r, ["battery", "body_battery", "bb_peak"])), steps: num(first(r, ["total_steps", "steps"])),
-    load: num(first(r, ["training_load", "daily_load_acute", "load", "acute_load"])),
+    restingHr: num(first(r, ["resting_hr", "restingHr", "rhr"])), steps: num(first(r, ["total_steps", "steps"])),
     weight: num(first(r, ["weight_kg", "weight", "body_weight_kg"])),
-  })).filter((r) => r.date && [r.restingHr, r.hrv, r.sleep, r.stress, r.battery, r.steps, r.load].some((v) => v !== null)).sort((a, b) => a.date.localeCompare(b.date));
+  })).filter((r) => r.date && [r.restingHr, r.steps, r.weight].some((v) => v !== null)).sort((a, b) => a.date.localeCompare(b.date));
 }
 function normalizeWorkouts(p) {
   const rows = Array.isArray(p && p.data) ? p.data : Array.isArray(p) ? p : [];
@@ -889,8 +864,6 @@ function lastDataDate() { const h = state.history; return h.length ? h[h.length 
 function cutoff() { if (!isFinite(state.range)) return "0000-00-00"; const d = new Date(lastDataDate() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - state.range + 1); return d.toISOString().slice(0, 10); }
 const histWin = () => { const c = cutoff(); return state.history.filter((r) => r.date >= c); };
 const workWin = () => { const c = cutoff(); return state.workouts.filter((r) => r.date >= c); };
-const hasData = (key) => state.history.some((r) => r[key] != null);
-const availMetrics = () => METRICS.filter((m) => hasData(m.key));
 
 /* ─── charts ─────────────────────────────────── */
 const charts = {};
@@ -911,35 +884,6 @@ function axes(o = {}) {
 function tooltipOpts(cb = {}) { return { backgroundColor: "rgba(10,12,13,.94)", titleColor: "#fff", bodyColor: "#e8eeee", borderColor: "rgba(255,255,255,.1)", borderWidth: 1, rtl: true, textDirection: "rtl", padding: 10, cornerRadius: 12, boxPadding: 4, callbacks: cb }; }
 function legendOpts(show = true) { return { display: show, rtl: true, textDirection: "rtl", labels: { color: cssv("--ink-2"), font: { size: 12 }, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 14 } }; }
 function titleOpts(t) { return { display: !!t, text: t, color: cssv("--ink-3"), font: { size: 12, weight: "600" }, padding: { bottom: 8 } }; }
-function eventPlugin(labels) {
-  const hits = EVENTS.map((e) => ({ ...e, idx: labels.indexOf(e.date) })).filter((e) => e.idx >= 0);
-  if (!hits.length) return [];
-  return [{ id: "events", afterDraw(chart) {
-    const meta = chart.getDatasetMeta(0); const c = chart.ctx; const col = cssv("--ink-3");
-    hits.forEach((e) => { const pt = meta.data[e.idx]; if (!pt) return; c.save(); c.strokeStyle = col; c.globalAlpha = .55; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(pt.x, chart.chartArea.top); c.lineTo(pt.x, chart.chartArea.bottom); c.stroke(); c.globalAlpha = .9; c.fillStyle = col; c.font = "600 10px Inter, sans-serif"; c.fillText(e.label, pt.x + 5, chart.chartArea.top + 11); c.restore(); });
-  } }];
-}
-function lineChart(view, id, rows, active, o = {}) {
-  const labels = rows.map((r) => r.date); const ds = [];
-  availMetrics().forEach((m) => {
-    const vals = rows.map((r) => r[m.key]); if (!vals.some((v) => v != null)) return; const on = active.has(m.key);
-    ds.push({ label: m.label, data: vals, borderColor: m.color, backgroundColor: m.color + "22", borderWidth: 2, pointRadius: rows.length > 120 ? 0 : 2, pointHoverRadius: 5, tension: .3, spanGaps: true, hidden: !on, _k: m.key });
-    if (o.rolling !== false) ds.push({ label: m.label + " (ממוצע 7 ימים)", data: rolling(vals), borderColor: m.color + "99", borderWidth: 1.5, borderDash: [6, 3], pointRadius: 0, tension: .4, spanGaps: true, hidden: !on, _k: m.key, _r: true });
-  });
-  return mk(view, id, { type: "line", data: { labels, datasets: ds }, plugins: eventPlugin(labels), options: chartBase({ interaction: { mode: "index", intersect: false },
-    plugins: { legend: { display: false }, tooltip: Object.assign(tooltipOpts({ title: (it) => shortDate(it[0].label), label: (it) => ` ${it.dataset.label}: ${fmt(it.raw)}` }), { filter: (it) => !it.dataset._r }) },
-    scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }) });
-}
-function toggles(containerId, rerender) {
-  const box = $(containerId); if (!box) return;
-  box.innerHTML = availMetrics().map((m) => `<button type="button" class="chip" data-m="${m.key}" aria-pressed="${state.active.has(m.key)}"><span class="dot" style="background:${m.color}"></span>${esc(m.label)}</button>`).join("");
-  box.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
-    const k = b.dataset.m; if (state.active.has(k)) { if (state.active.size > 1) state.active.delete(k); } else state.active.add(k);
-    document.querySelectorAll(".chip[data-m]").forEach((x) => x.setAttribute("aria-pressed", String(state.active.has(x.dataset.m))));
-    ["home", "trends"].forEach((v) => (charts[v] || []).forEach((c) => { if (c.config.type === "line" && c.data.datasets.some((d) => d._k)) { c.data.datasets.forEach((d) => { if (d._k) d.hidden = !state.active.has(d._k); }); c.update(); } }));
-  }));
-}
-
 /* ─── HOME (coach home) ─────────────────────── */
 const FRIENDLY_LOC = { building_gym: "חדר כושר בבניין", home_bodyweight: "בבית, משקל גוף", big_gym: "חדר כושר גדול", pool: "בריכה", building_pilates: "פילאטיס בבניין", outdoor_run: "ריצה בחוץ" };
 const LOC_KEYS = ["building_gym", "home_bodyweight", "big_gym", "pool", "building_pilates", "outdoor_run"];
@@ -1069,7 +1013,7 @@ function todayHtml(day, pl, today) {
     ${calendarNotice(day.calendar, pl && !(pl.items || []).length)}
     <div class="sub">יומן</div>${evs || '<div class="muted">אין אירועים ביומן היום.</div>'}<div style="margin-top:8px"><a href="#calendar">פתיחת לוח השנה &larr;</a></div>
     <div class="sub">חלונות פנויים</div>${slotsHtml}
-    <div class="sub">אימון מתוכנן</div><div class="finding">אין תוכנית עדיין: התוכנית השבועית מתחילה אחרי בסיס התזונה ושבוע בדיקות הכושר. <a href="#plan">תוכנית</a></div>
+    <div class="sub">אימון להיום</div><div id="hWorkouts"><div class="skeleton" style="height:48px"></div></div>
     <div class="sub">משימות תזונה</div><div id="hNutri"><div class="skeleton" style="height:40px"></div></div>`;
 }
 async function homeToday() {
@@ -1077,7 +1021,7 @@ async function homeToday() {
   try { [day, pl] = await Promise.all([getJson("/api/v1/schedule/today"), getJson("/api/v1/places").catch(() => null)]); }
   catch (e) { box.innerHTML = sectionErr("היום", e, "h-today"); return; }
   if (pl) hm.places = pl;
-  box.innerHTML = todayHtml(day, pl, today); homeNutri();
+  box.innerHTML = todayHtml(day, pl, today); homeNutri(); homeWorkouts();
 }
 function loadNutriToday() {
   if (!hm.nutP) { const t = localISO(new Date()); hm.nutP = Promise.all([getJson("/api/v1/nutrition/day?date=" + t).catch(() => null), getJson("/api/v1/checkin?date=" + t).catch(() => null)]).then(([day, ci]) => { hm.ci = ci; return { day, ci }; }); }
@@ -1233,14 +1177,451 @@ function initHome() {
 }
 
 
+/* ─── PERFORMANCE ────────────────────────────── */
+const perf = { p: null };
+const MG_HE = { back: "גב", chest: "חזה", legs: "רגליים", shoulders: "כתפיים", arms: "ידיים", core: "בטן", other: "אחר" };
+function getPerf() { if (!perf.p) perf.p = getJson("/api/v1/performance", 30000).catch((e) => { perf.p = null; throw e; }); return perf.p; }
+const pfCard = (title, sub, body) => `<div class="card">${sectionHead(title, sub ? `<span class="muted">${esc(sub)}</span>` : "")}${body}</div>`;
+const pfTile = (label, v, unit, cap) => tile(label, v == null ? null : fmt(Number(v), 1), unit, cap ? cap2(cap) : "");
+const pfTick = (labels) => ({ callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 6, maxRotation: 0 });
+function pfChart(id, type, labels, datasets, o = {}) {
+  const ax = axes({ x: { ticks: pfTick(labels) }, y: Object.assign({ beginAtZero: !!o.zero }, o.y || {}) });
+  if (o.y1) ax.y1 = Object.assign({ position: "right", grid: { drawOnChartArea: false }, ticks: { color: cssv("--ink-3"), font: { size: 11 } }, border: { display: false }, beginAtZero: true }, o.y1);
+  return mk("performance", id, { type, data: { labels, datasets }, options: chartBase({ interaction: { mode: "index", intersect: false }, plugins: { legend: legendOpts(!!o.legend), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: ax }) });
+}
+const pfLn = (label, data, color, o = {}) => Object.assign({ type: "line", label, data, borderColor: color, backgroundColor: color, borderWidth: 2.2, pointRadius: data.length > 40 ? 0 : 3, tension: .25, spanGaps: true }, o);
+const secHe = (v) => (v == null ? "—" : v >= 60 ? mmss(Math.round(v)) : fmt(Number(v), 1) + " שנ'");
+function pfLifts(p) {
+  const L = p.lifts || [];
+  if (!L.length) return { html: pfCard("כוח", "", emptyBlock("יתמלא אחרי האימונים הראשונים", "אחרי אימוני כוח עם משקל וחזרות יופיעו כאן השיאים וההתקדמות של תרגילי המפתח.", "dumbbell")) };
+  const html = L.map((l, i) => {
+    const u = l.metric === "max_reps" ? "חזרות" : 'ק"ג', d = l.latest != null && l.first != null ? l.latest - l.first : null;
+    return `<div class="pf-lift"><div class="head"><h3 dir="auto">${esc(LIFT_HE[l.key] || l.label)}</h3>${d != null && l.sessions.length > 1 ? dpill(d, signed(d) + " " + u + " מההתחלה", "up") : ""}</div>
+      <div class="kpis tiles">${pfTile("אחרון", l.latest, u)}${pfTile("שיא", l.best, u)}${pfTile("ראשון", l.first, u)}</div>
+      ${l.sessions.length > 1 ? `<div class="ch xs"><canvas id="pf_lift_${i}"></canvas></div>` : '<p class="muted" style="margin:8px 0 0">נדרשים לפחות שני אימונים לגרף.</p>'}
+      <div class="muted">${l.metric === "max_reps" ? "מקסימום חזרות בסט" : "1RM משוער לפי אימון"}</div></div>`;
+  }).join("");
+  return { html: pfCard("כוח", "תרגילי מפתח", `<div class="pf-lifts">${html}</div>`), draw() { L.forEach((l, i) => { if (l.sessions.length > 1) pfChart("pf_lift_" + i, "line", l.sessions.map((s) => s.date), [pfLn(l.metric === "max_reps" ? "חזרות" : 'ק"ג', l.sessions.map((s) => s[l.metric]), cssv("--accent-2"))]); }); } };
+}
+function pfSets(p) {
+  const ws = p.weekly_sets || { weeks: [] }, band = ws.target_range || [10, 20], lo = band[0], hi = band[1];
+  if (!ws.weeks.some((w) => w.total > 0)) return { html: pfCard("סטים שבועיים לקבוצת שריר", `יעד ${lo}–${hi}`, emptyBlock("יתמלא אחרי האימונים הראשונים", "אחרי אימוני כוח עם סטים רשומים תראו כאן כמה סטים קשים עשיתם לכל קבוצת שריר בשבוע.", "dumbbell")) };
+  const gs = (ws.groups || Object.keys(MG_HE)).filter((g) => g !== "other" || ws.weeks.some((w) => w.sets[g] > 0));
+  const cl = (v) => (v === 0 ? "z" : v < lo ? "u" : v <= hi ? "o" : "x");
+  const cur = ws.weeks[ws.weeks.length - 1];
+  const now = `<div class="pf-now">${gs.map((g) => `<div class="pf-g ${cl(cur.sets[g] || 0)}"><b class="num">${cur.sets[g] || 0}</b><span>${MG_HE[g] || esc(g)}</span></div>`).join("")}</div>`;
+  const rows = ws.weeks.slice().reverse().map((w) => `<tr><th>${esc(shortDate(w.week_start))}${w === cur ? ' <span class="muted">(השבוע)</span>' : ""}</th>${gs.map((g) => `<td class="pf-c ${cl(w.sets[g] || 0)}">${w.sets[g] || 0}</td>`).join("")}<td class="n">${w.total}</td></tr>`).join("");
+  return { html: pfCard("סטים שבועיים לקבוצת שריר", `סטים קשים לשבוע, יעד ${lo}–${hi}`, `<div class="sub" style="margin-top:0">השבוע</div>${now}
+    <div class="pf-leg"><span class="pf-k u">מתחת ל-${lo}</span><span class="pf-k o">${lo}–${hi} (בטווח)</span><span class="pf-k x">מעל ${hi}</span></div>
+    <div class="scroll"><table class="pf-t"><thead><tr><th>שבוע</th>${gs.map((g) => `<th class="n">${MG_HE[g] || esc(g)}</th>`).join("")}<th class="n">סה"כ</th></tr></thead><tbody>${rows}</tbody></table></div>`) };
+}
+function pfAdh(p) {
+  const a = p.adherence || { weeks: [] };
+  if (!a.weeks.some((w) => w.committed > 0 || w.done > 0)) return { html: pfCard("עמידה בהתחייבות", "", emptyBlock("יתמלא אחרי האימונים הראשונים", "סמנו ביומן רשומות מסוג אימון (התחייבות), ובכל שבוע נשווה כמה תכננתם למה שבוצע.", "chart")) };
+  const L = a.weeks.map((w) => w.week_start);
+  return { html: pfCard("עמידה בהתחייבות", "אימונים שתוכננו מול בוצעו", `<div class="sumline" style="margin:0 0 8px"><span class="pill ${a.streak_weeks > 0 ? "up" : "soft"}">רצף: ${a.streak_weeks} ${plr(a.streak_weeks, "שבוע", "שבועות")} ברצף</span></div><div class="ch sm"><canvas id="pf_adh"></canvas></div>`),
+    draw() { pfChart("pf_adh", "bar", L, [{ label: "תוכננו", data: a.weeks.map((w) => w.committed), backgroundColor: cssv("--s6") + "88", borderRadius: 5 }, { label: "בוצעו", data: a.weeks.map((w) => w.done), backgroundColor: cssv("--accent-2"), borderRadius: 5 }], { legend: true, zero: true, y: { ticks: { stepSize: 1, color: cssv("--ink-3") } } }); } };
+}
+function pfLoad(p) {
+  const l = p.load || { weeks: [] };
+  if (!l.weeks.some((w) => w.minutes > 0 || w.srpe > 0)) return { html: pfCard("עומס", "", emptyBlock("יתמלא אחרי האימונים הראשונים", "דקות אימון ועומס (דקות × מאמץ מורגש) יופיעו אחרי אימונים ודיבריפים.", "chart")) };
+  const L = l.weeks.map((w) => w.week_start), jumps = l.weeks.filter((w) => w.jump);
+  return { html: pfCard("עומס", "דקות ו-RPE × דקות לשבוע", `${jumps.map((w) => `<div class="finding warn"><b>שבוע ${esc(shortDate(w.week_start))}:</b> קפיצה של יותר מ-${esc(l.jump_threshold_pct || 30)}% בעומס (${esc(signed(w.change_pct, 0))}%).</div>`).join("")}<div class="ch sm" style="margin-top:10px"><canvas id="pf_load"></canvas></div>`),
+    draw() { pfChart("pf_load", "bar", L, [{ label: "דקות", data: l.weeks.map((w) => w.minutes), backgroundColor: cssv("--s1") + "aa", borderRadius: 5, yAxisID: "y" }, { label: "RPE × דקות", data: l.weeks.map((w) => w.srpe), backgroundColor: l.weeks.map((w) => (w.jump ? cssv("--down") : cssv("--accent-2"))), borderRadius: 5, yAxisID: "y1" }], { legend: true, zero: true, y1: {} }); } };
+}
+function pfRun(p) {
+  const runs = (p.running && p.running.runs) || [], swims = (p.swimming && p.swimming.swims) || [];
+  if (!runs.length && !swims.length) return { html: pfCard("ריצה ושחייה", "", emptyBlock("יתמלא אחרי האימונים הראשונים", "אחרי ריצות ושחיות עם מרחק יופיעו כאן יעילות, קצב ומגמה.", "chart")) };
+  let h = "", draws = [];
+  if (runs.length) {
+    const t = p.running.efficiency_trend_per_30d;
+    const txt = t == null ? "אין עדיין מספיק ריצות עם דופק למגמה (נדרשות 4)." : Math.abs(t) < 0.0005 ? "היעילות יציבה." : t > 0 ? `היעילות משתפרת: ${fmt(t, 3)} מ׳/דק׳ לפעימה בכל 30 יום.` : `היעילות יורדת: ${fmt(Math.abs(t), 3)} מ׳/דק׳ לפעימה בכל 30 יום.`;
+    const eff = runs.filter((r) => r.efficiency != null);
+    h += `<div class="sub" style="margin-top:0">ריצה</div><div class="finding ${t != null && t < -0.0005 ? "warn" : ""}">${esc(txt)}</div>`;
+    if (eff.length > 1) { h += `<div class="ch sm" style="margin-top:10px"><canvas id="pf_eff"></canvas></div><p class="muted" style="margin:6px 0 0">יעילות = מטרים בדקה לכל פעימת דופק (גבוה יותר טוב).</p>`; draws.push(() => pfChart("pf_eff", "line", eff.map((r) => r.date), [pfLn("יעילות", eff.map((r) => r.efficiency), cssv("--accent-2"))])); }
+    h += `<div class="scroll" style="margin-top:10px"><table class="pf-t"><thead><tr><th>תאריך</th><th class="n">ק"מ</th><th class="n">קצב לק"מ</th><th class="n">דופק</th></tr></thead><tbody>${runs.slice(-8).reverse().map((r) => `<tr><td>${esc(shortDate(r.date))}</td><td class="n">${esc(fmt(r.distance_km, 2))}</td><td class="n">${esc(secHe(r.pace_s_per_km))}</td><td class="n">${r.avg_hr != null ? esc(fmt(r.avg_hr, 0)) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+  if (swims.length) {
+    h += `<div class="sub">שחייה</div>`;
+    if (swims.length > 1) { h += `<div class="ch xs"><canvas id="pf_swim"></canvas></div><p class="muted" style="margin:6px 0 0">קצב ל-100 מ' (נמוך יותר טוב).</p>`; draws.push(() => pfChart("pf_swim", "line", swims.map((r) => r.date), [pfLn("שנ' ל-100 מ'", swims.map((r) => r.pace_s_per_100m), cssv("--s1"))])); }
+    h += `<div class="scroll" style="margin-top:10px"><table class="pf-t"><thead><tr><th>תאריך</th><th class="n">מרחק (מ')</th><th class="n">קצב ל-100 מ'</th></tr></thead><tbody>${swims.slice(-8).reverse().map((r) => `<tr><td>${esc(shortDate(r.date))}</td><td class="n">${esc(fmt(r.distance_m, 0))}</td><td class="n">${esc(secHe(r.pace_s_per_100m))}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+  return { html: pfCard("ריצה ושחייה", "180 הימים האחרונים", h), draw() { draws.forEach((f) => f()); } };
+}
+function pfRecovery(p) {
+  const r = p.recovery || {}, h = r.resting_hr || { series: [] }, ci = r.checkin || [], db = r.debriefs || [];
+  if (!h.series.length && !ci.length && !db.length) return { html: pfCard("התאוששות", "", emptyBlock("יתמלא אחרי האימונים הראשונים", "דופק מנוחה, שינה מהצ'ק-אין והרגשה אחרי אימון יופיעו כאן.", "chart")) };
+  let s = "", draws = [];
+  if (h.series.length) {
+    s += `<div class="sub" style="margin-top:0">דופק מנוחה</div><div class="sumline" style="margin:0 0 8px"><span class="pill soft">ממוצע 7 ימים ${h.avg7 != null ? esc(fmt(h.avg7, 0)) : "—"}</span><span class="pill soft">בסיס 28 ימים ${h.baseline28 != null ? esc(fmt(h.baseline28, 0)) : "—"}</span>${h.flag ? `<span class="pill warn">דופק המנוחה גבוה ב-${esc(fmt(h.delta, 1))} מהבסיס: כדאי להקל</span>` : ""}</div><div class="ch sm"><canvas id="pf_rhr"></canvas></div>`;
+    draws.push(() => pfChart("pf_rhr", "line", h.series.map((x) => x.date), [pfLn("דופק מנוחה", h.series.map((x) => x.resting_hr), cssv("--s2"), { borderWidth: 1.5, pointRadius: 2 }), pfLn("ממוצע 7 ימים", h.series.map((x) => x.avg7), cssv("--s2"), { pointRadius: 0, borderWidth: 2.6 }), pfLn("בסיס 28 ימים", h.series.map((x) => x.baseline28), cssv("--ink-3"), { pointRadius: 0, borderDash: [6, 4], borderWidth: 1.5 })], { legend: true, y: { beginAtZero: false } }));
+  }
+  if (ci.length) { s += `<div class="sub">שינה בצ'ק-אין (14 ימים)</div><div class="ch xs"><canvas id="pf_sleep"></canvas></div>`; draws.push(() => pfChart("pf_sleep", "bar", ci.map((x) => x.date), [{ label: "שעות שינה", data: ci.map((x) => x.sleep_hours), backgroundColor: cssv("--s5") + "bb", borderRadius: 5 }], { zero: true })); }
+  if (db.length) s += `<div class="sub">אחרי אימון</div><div class="scroll"><table class="pf-t"><thead><tr><th>תאריך</th><th class="n">הרגשה</th><th class="n">RPE</th><th class="n">הנאה</th></tr></thead><tbody>${db.slice().reverse().map((x) => `<tr><td>${x.date ? esc(shortDate(x.date)) : "—"}</td><td class="n">${x.feeling != null ? esc(x.feeling) : "—"}</td><td class="n">${x.rpe != null ? esc(x.rpe) : "—"}</td><td class="n">${x.enjoyment != null ? esc(x.enjoyment) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
+  return { html: pfCard("התאוששות", "", s), draw() { draws.forEach((f) => f()); } };
+}
+function pfBody(p) {
+  const b = p.body || {}, w = b.weight || {}, wa = b.waist || {}, pr = b.protein || {}, hasW = w.series && w.series.length;
+  if (!hasW && !(wa.series && wa.series.length) && !pr.days_logged) return { html: pfCard("גוף ותזונה", "", emptyBlock("יתמלא אחרי האימונים הראשונים", "שקילות מ-Garmin, היקף מותניים וארוחות יופיעו כאן.", "chart")) };
+  const g = w.goal, tiles = [pfTile("מגמת משקל", w.trend_kg, 'ק"ג', w.latest ? "אחרון " + fmt(w.latest.weight_kg, 1) : ""), pfTile("יעד", g ? g.goal_kg : null, 'ק"ג', g ? "עד " + shortDate(g.goal_date) : "לא הוגדר"), pfTile("מול קו היעד", w.vs_goal_line_kg, 'ק"ג', w.vs_goal_line_kg == null ? "" : w.vs_goal_line_kg > 0 ? "מעל הקו" : "מתחת לקו"), pfTile("קצב", w.rate_kg_per_week, 'ק"ג בשבוע', w.needed_kg_per_week != null ? "נדרש " + fmt(w.needed_kg_per_week, 2) : ""), pfTile("היקף מותניים", wa.latest_cm, 'ס"מ', wa.change_cm != null ? "שינוי " + signed(wa.change_cm) : ""), tile("חלבון ביעד", pr.days_at_target != null ? pr.days_at_target + "/" + pr.days_logged : null, "ימים", cap2(pr.target_g ? `יעד ${pr.target_g} ג׳ · ${pr.window_days} ימים אחרונים` : "אין יעד חלבון"))].join("");
+  return { html: pfCard("גוף ותזונה", "", `<div class="kpis tiles">${tiles}</div>${w.needed_rate_above_safe ? `<div class="finding warn">הקצב הנדרש ליעד גבוה מהקצב הבטוח.</div>` : ""}${hasW && w.series.length > 1 ? `<div class="ch sm" style="margin-top:12px"><canvas id="pf_wt"></canvas></div>` : ""}`),
+    draw() {
+      if (!(hasW && w.series.length > 1)) return;
+      const L = w.series.map((x) => x.date), ds = [pfLn("משקל", w.series.map((x) => x.weight_kg), cssv("--s6"), { showLine: false, pointRadius: 2.5 }), pfLn("מגמה", w.series.map((x) => x.trend_kg), cssv("--accent-2"), { pointRadius: 0, borderWidth: 2.8 })];
+      if (g) { const a = dayNum(g.start_date), z = dayNum(g.goal_date); ds.push(pfLn("קו יעד", L.map((d) => { const n = dayNum(d); return n < a || n > z || z === a ? null : g.start_kg + (g.goal_kg - g.start_kg) * ((n - a) / (z - a)); }), cssv("--s4"), { pointRadius: 0, borderDash: [6, 4], borderWidth: 1.8 })); }
+      pfChart("pf_wt", "line", L, ds, { legend: true, y: { beginAtZero: false } });
+    } };
+}
+function pfTestLabels(ft) { const m = {}; ((ft && ft.catalogue) || []).forEach((c) => { m[c.key] = c.label; (c.extras || []).forEach((e) => { m[e.key] = e.label; }); }); return m; }
+function pfVal(v, u, reps) { return (u === "s" ? secHe(v) : fmt(Number(v), 1) + " " + unitHe(u)) + (reps ? ` × ${reps}` : ""); }
+function pfTests(p, ft) {
+  const T = p.tests || [];
+  if (!T.length) return { html: pfCard("מבחנים", "", emptyBlock("יתמלא אחרי האימונים הראשונים", "אחרי מבחן ראשון ומבחן חוזר תראו כאן את השינוי בכל מבחן.", "dumbbell")) };
+  const lab = pfTestLabels(ft);
+  const rows = T.map((t) => {
+    const ch = t.change, cls = t.improved == null ? "soft" : t.improved ? "up" : "down", arrow = ch == null || ch === 0 ? "•" : ch > 0 ? "▲" : "▼";
+    const chTxt = ch == null ? "מבחן חוזר חסר" : t.unit === "s" ? (ch < 0 ? "−" : "+") + secHe(Math.abs(ch)) : signed(ch) + " " + unitHe(t.unit);
+    return `<tr><td dir="auto">${esc(lab[t.key] || t.key)}</td><td class="n">${esc(pfVal(t.first.value, t.unit, t.first.reps))}</td><td class="n">${esc(pfVal(t.latest.value, t.unit, t.latest.reps))}</td><td class="n"><span class="pill ${cls}">${arrow} ${esc(chTxt)}</span></td></tr>`;
+  }).join("");
+  return { html: pfCard("מבחנים", "ראשון מול אחרון", `<div class="scroll"><table class="pf-t"><thead><tr><th>מבחן</th><th class="n">ראשון</th><th class="n">אחרון</th><th class="n">שינוי</th></tr></thead><tbody>${rows}</tbody></table></div>`) };
+}
+async function renderPerformance() {
+  destroyView("performance"); const box = $("perfBody");
+  if (!state.apiOk) { box.innerHTML = `<div class="card">${emptyBlock("ה-API של הבריאות לא מחובר", "מסך הביצועים צריך את ה-API. נסו שוב כשהוא יחזור.", "cloud", false)}</div>`; return; }
+  box.innerHTML = '<div class="card"><div class="skeleton" style="height:200px"></div></div>';
+  let p, ft;
+  try { [p, ft] = await Promise.all([getPerf(), WK.ft ? WK.ft : getJson("/api/v1/fitness-tests").then((x) => { WK.ft = x; return x; }).catch(() => null)]); }
+  catch (e) { box.innerHTML = `<div class="card">${retryBlock("לא ניתן לטעון את הביצועים", errTxt(e), "pf-retry")}</div>`; rendered.delete("performance"); return; }
+  if (current !== "performance") { rendered.delete("performance"); return; }
+  destroyView("performance");
+  const blocks = [pfLifts, pfSets, pfAdh, pfLoad, pfRun, pfRecovery, pfBody, pfTests].map((fn) => { try { return fn(p, ft); } catch (e) { console.warn("performance block", e); return { html: `<div class="card">${emptyBlock("לא ניתן להציג את הבלוק הזה", "אין מספיק נתונים נקיים.")}</div>` }; } });
+  box.innerHTML = blocks.map((b) => b.html).join("");
+  blocks.forEach((b) => { if (b.draw) { try { b.draw(); } catch (e) { console.warn("performance chart", e); } } });
+}
+
 /* ─── TRENDS ─────────────────────────────────── */
-function renderTrends() {
-  destroyView("trends"); const rows = histWin();
-  toggles("metricToggles");
+async function renderTrends() {
+  destroyView("trends"); const rows = histWin(), box = $("trendsBody");
+  const mets = METRICS.filter((m) => rows.some((r) => r[m.key] != null));
   $("trendsSpan").textContent = rows.length ? `${shortDate(rows[0].date)} עד ${shortDate(rows[rows.length - 1].date)} · ${rows.length} ימים` : "";
-  if (rows.length < 2) { $("trendsEmpty").innerHTML = emptyBlock("אין נתונים בטווח הזה", "בחרו טווח ארוך יותר או בדקו את החיבור ל-API."); $("timelineChart").parentElement.style.display = "none"; }
-  else { $("trendsEmpty").innerHTML = ""; $("timelineChart").parentElement.style.display = ""; lineChart("trends", "timelineChart", rows, state.active); }
-  $("trendKpis").innerHTML = availMetrics().map((m) => { const v = avg(rows.map((r) => r[m.key])); return `<div class="kpi"><div class="lbl">ממוצע ${esc(m.label)}</div><div class="big num">${esc(fmt(v))}<small>${esc(m.unit)}</small></div></div>`; }).join("") || "";
+  let ci = []; try { const p = await getPerf(); ci = (p.recovery && p.recovery.checkin) || []; } catch (e) {}
+  if (current !== "trends") { rendered.delete("trends"); return; }
+  destroyView("trends");
+  const sl = ci.filter((x) => x.sleep_hours != null);
+  if (!mets.length && !sl.length) { $("trendKpis").innerHTML = ""; box.innerHTML = `<div class="card">${emptyBlock("אין נתונים בטווח הזה", "בחרו טווח ארוך יותר או בדקו את החיבור ל-API.")}</div>`; return; }
+  const k = mets.map((m) => { const v = avg(rows.map((r) => r[m.key])); return `<div class="kpi"><div class="lbl">ממוצע ${esc(m.label)}</div><div class="big num">${esc(m.int ? Math.round(v).toLocaleString("he-IL") : fmt(v))}<small>${esc(m.unit)}</small></div></div>`; });
+  if (sl.length) k.push(`<div class="kpi"><div class="lbl">ממוצע שינה (צ'ק-אין)</div><div class="big num">${esc(fmt(avg(sl.map((x) => x.sleep_hours))))}<small>שעות</small></div></div>`);
+  $("trendKpis").innerHTML = k.join("");
+  box.innerHTML = mets.map((m) => `<div class="card"><div class="head"><h2>${esc(m.label)}</h2><span class="muted">${esc(m.unit)}${m.roll ? " · קו מקווקו: ממוצע 7 ימים" : ""}</span></div><div class="ch sm"><canvas id="tr_${m.key}"></canvas></div></div>`).join("")
+    + (sl.length ? `<div class="card"><div class="head"><h2>שינה (צ'ק-אין)</h2><span class="muted">14 הימים האחרונים, שעות</span></div><div class="ch sm"><canvas id="tr_sleep"></canvas></div></div>` : "");
+  mets.forEach((m) => {
+    const vals = rows.map((r) => r[m.key]), labels = rows.map((r) => r.date), ds = [{ label: m.label, data: vals, borderColor: m.color, backgroundColor: m.color + "22", borderWidth: 2, pointRadius: rows.length > 120 ? 0 : 2, tension: .3, spanGaps: true }];
+    if (m.roll) ds.push({ label: m.label + " (ממוצע 7 ימים)", data: rolling(vals), borderColor: m.color + "99", borderWidth: 1.5, borderDash: [6, 3], pointRadius: 0, tension: .4, spanGaps: true });
+    mk("trends", "tr_" + m.key, { type: "line", data: { labels, datasets: ds }, options: chartBase({ interaction: { mode: "index", intersect: false }, plugins: { legend: { display: false }, tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label), label: (it) => ` ${it.dataset.label}: ${fmt(it.raw)}` }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 8, maxRotation: 0 } }, y: { beginAtZero: false } }) }) });
+  });
+  if (sl.length) {
+    const labels = sl.map((x) => x.date);
+    mk("trends", "tr_sleep", { type: "bar", data: { labels, datasets: [{ label: "שעות שינה", data: sl.map((x) => x.sleep_hours), backgroundColor: "#7c5cffbb", borderRadius: 5 }] }, options: chartBase({ plugins: { legend: { display: false }, tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label), label: (it) => { const q = sl[it.dataIndex].sleep_quality; return ` ${fmt(it.raw)} שעות` + (q != null ? ` · איכות ${q}/5` : ""); } }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxRotation: 0 } }, y: { beginAtZero: true } }) }) });
+  }
+}
+
+/* ─── WORKOUTS (collapsible bookmarks with checkboxes) ─────────── */
+const WK = { tpl: null, ft: null, list: [], day: [], cands: [], fresh: new Set(), px: {}, q: {}, p: null, want: null, open: {} };
+try { WK.open = JSON.parse(localStorage.getItem("health-wk-open") || "{}") || {}; } catch (e) {}
+const wkSaveOpen = () => { try { localStorage.setItem("health-wk-open", JSON.stringify(WK.open)); } catch (e) {} };
+const wkTodayISO = () => localISO(new Date());
+const wkDM = (d) => Number(d.slice(8)) + "." + Number(d.slice(5, 7));
+const wkDow = (d) => CAL_DOW[new Date(d + "T00:00:00Z").getUTCDay()];
+const mmss = (v) => { v = Number(v); if (!Number.isFinite(v)) return ""; const m = Math.floor(v / 60), s = Math.round((v - m * 60) * 10) / 10; return m + ":" + (s < 10 ? "0" : "") + s; };
+const wkExName = (k) => exName(k);
+const wkSpecX = (k) => ({ key: k, label: wkExName(k.slice(2)), unit: "kg", how: "", better: "higher", optional: true, extra: true });
+const wkSess = (key) => (WK.tpl || []).find((s) => s.key === key);
+function wkTpl() {
+  if (WK.tpl) return Promise.resolve(WK.tpl);
+  return getJson("/api/v1/workouts/templates").then((r) => { WK.tpl = r.sessions || []; return WK.tpl; });
+}
+async function wkLoad(force) {
+  if (WK.p && !force) return WK.p;
+  WK.p = (async () => {
+    const t = wkTodayISO(), w0 = calWeekStart(t);
+    const [tp, ls, ft, a, b] = await Promise.all([wkTpl(), getJson(`/api/v1/workouts?start=${shiftDate(t, -14)}&end=${shiftDate(t, 30)}`),
+      WK.ft ? WK.ft : getJson("/api/v1/fitness-tests").catch(() => null),
+      getJson("/api/v1/schedule/week?start=" + w0).catch(() => null), getJson("/api/v1/schedule/week?start=" + shiftDate(w0, 7)).catch(() => null)]);
+    WK.list = ls.items || []; if (ft) WK.ft = ft;
+    const lim = shiftDate(t, 14), seen = new Set(); WK.cands = [];
+    [a, b].forEach((wkk) => ((wkk && wkk.days) || []).forEach((d) => (d.events || []).forEach((e) => {
+      const k = e.id + "@" + d.date;
+      if (e.source === "mine" && e.kind === "training" && !e.workout && d.date >= t && d.date <= lim && !seen.has(k)) { seen.add(k); WK.cands.push({ id: e.id, date: d.date, start: e.start, end: e.end, title: e.title }); }
+    })));
+    WK.cands.sort((x, y) => (x.start || "").localeCompare(y.start || ""));
+  })().catch((e) => { WK.p = null; throw e; });
+  return WK.p;
+}
+function wkFor(key) {
+  if (WK.fresh.has(key)) return null;
+  const t = wkTodayISO(), l = WK.list.filter((w) => w.session_key === key);
+  const up = l.filter((w) => w.status === "planned" && w.date >= t).sort((x, y) => x.date.localeCompare(y.date))[0];
+  return up || l.sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id)[0] || null;
+}
+function wkPut(w) {
+  const rep = (arr) => { const i = arr.findIndex((x) => x.id === w.id); if (i >= 0) arr[i] = w; else arr.push(w); };
+  rep(WK.list); WK.fresh.delete(w.session_key);
+  if (w.date === wkTodayISO()) rep(WK.day); else WK.day = WK.day.filter((x) => x.id !== w.id);
+  perf.p = null; rendered.delete("performance"); rendered.delete("start");
+}
+function wkDrop(id) { WK.list = WK.list.filter((x) => x.id !== id); WK.day = WK.day.filter((x) => x.id !== id); delete WK.px[id]; perf.p = null; rendered.delete("performance"); rendered.delete("start"); }
+function wkIsOpen(host, key, w) {
+  const v = WK.open[host + ":" + key];
+  if (v !== undefined) return v;
+  return host === "home" && !!w && w.status === "planned";
+}
+function wkChip(w) {
+  if (!w) return { cls: "soft", text: "לא שובץ" };
+  if (w.status === "done") return { cls: "up", text: "בוצע ✓ " + wkDM(w.date) };
+  if (w.status === "skipped") return { cls: "warn", text: "דולג " + wkDM(w.date) };
+  return { cls: "acc", text: w.date === wkTodayISO() ? "מתוכנן להיום" : "מתוכנן ליום " + wkDow(w.date) + " " + wkDM(w.date) };
+}
+const wkProg = (s, w) => (w ? w.progress.done + "/" + w.progress.required : "0/" + s.items.filter((i) => !i.optional).length);
+function wkItemsOf(s, w) {
+  const known = new Set(s.items.map((i) => i.key)), out = s.items.slice();
+  const add = (k) => { if (k.startsWith("x:") && !known.has(k)) { known.add(k); out.push(wkSpecX(k)); } };
+  if (w) { w.sets.forEach((x) => add(x.item_key)); (WK.px[w.id] || []).forEach(add); }
+  return out;
+}
+function wkSetRow(spec, n, v) {
+  v = v || {};
+  const fi = (f, lbl, val, attrs) => `<label class="wkf"><span>${lbl}</span><input class="inp" data-f="${f}" ${attrs} value="${esc(val)}"></label>`;
+  const num = 'type="number" step="any" min="0" inputmode="decimal"';
+  let f = "";
+  if (spec.unit === "kg") f = fi("weight_kg", 'משקל (ק"ג)', inVal(v.weight_kg), 'type="number" step="0.5" min="0" inputmode="decimal"') + fi("reps", "חזרות", v.reps == null ? "" : v.reps, 'type="number" step="1" min="0" inputmode="numeric"');
+  else if (spec.unit === "reps") f = fi("reps", "חזרות", v.reps == null ? "" : v.reps, 'type="number" step="1" min="0" inputmode="numeric"');
+  else if (spec.unit === "s") f = spec.better === "lower" ? fi("value", "זמן (דק':שנ')", v.value == null ? "" : mmss(v.value), 'type="text" dir="ltr" inputmode="numeric" placeholder="0:00"') : fi("value", "שניות", inVal(v.value), num);
+  else if (spec.unit === "cm") f = fi("value", 'ס"מ', inVal(v.value), num);
+  else if (spec.unit === "bpm") f = fi("value", "דופק", inVal(v.value), num);
+  else f = fi("value", unitHe(spec.unit), inVal(v.value), num);
+  return `<div class="wks" data-n="${n}" data-sd="${v.done ? 1 : 0}" ${v.id ? 'data-ex="1"' : ""}><span class="wks-n">ניסיון ${n}</span>${f}<span class="wks-s" role="status"></span><button type="button" class="wks-x" data-act="wk-delset" aria-label="הסרת הניסיון">&times;</button></div>`;
+}
+function wkItem(spec, w) {
+  const sets = (w ? w.sets.filter((x) => x.item_key === spec.key) : []).sort((a, b) => a.set_index - b.set_index);
+  const done = sets.some((x) => x.done), rows = sets.length ? sets : [{ set_index: 1 }];
+  return `<div class="wki ${done ? "on" : ""}" data-item="${esc(spec.key)}">
+    <div class="wki-top"><button type="button" class="wki-chk" role="checkbox" aria-checked="${done}" data-act="wk-tick" aria-label="סימון: ${esc(spec.label)}">${SI.check}</button>
+    <div class="wki-t"><div class="wki-n" dir="auto">${esc(spec.label)}${spec.optional && !spec.extra ? '<span class="opt-tag">רשות</span>' : ""}</div>${spec.how ? `<div class="how" dir="auto">${esc(spec.how)}</div>` : ""}</div>
+    ${spec.extra ? `<button type="button" class="wks-x on" data-act="wk-delitem" aria-label="הסרת התרגיל">&times;</button>` : ""}</div>
+    <div class="wki-sets ${rows.length > 1 ? "multi" : ""}">${rows.map((r) => wkSetRow(spec, r.set_index, r)).join("")}</div>
+    <div class="wki-foot"><button type="button" class="btn ghost wk-sm" data-act="wk-add">+ ניסיון</button></div></div>`;
+}
+function wkWhen(s, w) {
+  const t = wkTodayISO();
+  const cands = WK.cands.length ? `<div class="wkw-c">${WK.cands.map((c) => `<button type="button" class="wkw-b" data-act="wk-pick" data-eid="${c.id}" data-d="${esc(c.date)}"><b>${wkDow(c.date)} ${wkDM(c.date)}</b> ${esc(String(c.start || "").slice(11, 16))}–${esc(String(c.end || "").slice(11, 16))} <span dir="auto">${esc(c.title || "אימון")}</span></button>`).join("")}</div>` : "";
+  if (!w) return `<div class="wkw-t">מתי?</div>${cands || '<div class="muted">אין רשומות אימון קרובות ביומן. אפשר להוסיף בלוח השנה (סוג &quot;אימון&quot;) או לבחור תאריך.</div>'}
+    <div class="wkw-d"><input class="inp" type="date" data-f="wdate" value="${t}" aria-label="תאריך"><button type="button" class="btn ghost" data-act="wk-plan">שבץ</button></div>`;
+  return `<div class="wkw-d"><input class="inp" type="date" data-f="wdate" value="${esc(w.date)}" aria-label="תאריך האימון"><button type="button" class="btn ghost" data-act="wk-move">שנה תאריך</button>${w.schedule_event_id ? `<button type="button" class="btn ghost" data-act="wk-unlink">נתק מהיומן</button>` : ""}<button type="button" class="btn ghost" data-act="wk-del">מחיקה</button></div>
+    ${!w.schedule_event_id && cands ? `<div class="wkw-t">לקשר לרשומה ביומן?</div>${cands}` : ""}`;
+}
+function wkBookmark(host, s, w) {
+  const chip = wkChip(w), open = wkIsOpen(host, s.key, w);
+  const info = [s.minutes ? `<div><b>משך:</b> כ-${esc(s.minutes)} דק'</div>` : "", s.equipment ? `<div><b>ציוד:</b> <span dir="auto">${esc(s.equipment)}</span></div>` : "", s.warmup ? `<div><b>חימום:</b> <span dir="auto">${esc(s.warmup)}</span></div>` : ""].join("");
+  const proto = WK.ft && (WK.ft.protocol || []).length && s.items.some((i) => i.unit === "kg") ? `<details class="wkb-proto"><summary>איך מבצעים כל בדיקת חזרות מקסימליות</summary><ol>${WK.ft.protocol.map((p) => `<li dir="auto">${esc(p)}</li>`).join("")}</ol></details>` : "";
+  const acts = w && w.status !== "planned" ? `<button type="button" class="btn ghost" data-act="wk-reopen">פתיחה מחדש</button><button type="button" class="btn ghost" data-act="wk-new">תכנון אימון חדש</button>`
+    : `<button type="button" class="btn acc" data-act="wk-done">סיימתי את האימון</button><button type="button" class="btn ghost" data-act="wk-skip">דילגתי</button>`;
+  return `<details class="wkb" data-host="${host}" data-wk="${esc(s.key)}" ${w ? `data-wid="${w.id}"` : ""} ${open ? "open" : ""}>
+    <summary class="wkb-h"><span class="wkb-n" dir="auto">${esc(s.label)}</span><span class="pill ${chip.cls} wkb-chip">${esc(chip.text)}</span><span class="pill soft wkb-pr" title="תרגילי חובה שסומנו">${esc(wkProg(s, w))}</span>${CAR}</summary>
+    <div class="wkb-b"><div class="wkb-when">${wkWhen(s, w)}</div>
+    <div class="tinfo">${info}</div>${proto}
+    <div class="wki-list">${wkItemsOf(s, w).map((i) => wkItem(i, w)).join("")}</div>
+    <div class="wkx"><button type="button" class="btn ghost" data-act="wk-xopen">+ תרגיל נוסף</button>
+      <div class="wkx-f" hidden><input class="inp" list="wkExList" data-f="xname" dir="auto" placeholder="חיפוש תרגיל (או מפתח באנגלית)" aria-label="תרגיל נוסף" autocomplete="off"><button type="button" class="btn acc" data-act="wk-xadd">הוספה</button></div></div>
+    <div class="wkb-act">${acts}</div></div></details>`;
+}
+const WK_SRC = "מה שתרשום כאן הוא הקובע: התרגיל, הסטים, החזרות והמשקל. מגרמין נלקחים רק דופק ומשך. תרגיל שעשית ולא רשמת לא ייספר.";
+function wkPaintPlan() {
+  const box = $("p-workouts"); if (!box) return;
+  const head = `<div class="head"><h2>אימונים</h2><span class="muted">פתחו אימון, סמנו תרגילים ורשמו משקל, חזרות וזמן</span></div><p class="muted wk-src">${esc(WK_SRC)}</p>`;
+  if (!WK.tpl) { box.innerHTML = head + '<div class="skeleton" style="height:140px"></div>'; return; }
+  box.innerHTML = head + `<div class="wk-list">${WK.tpl.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>`;
+  wkGoto();
+}
+function wkPaintHome() {
+  const box = $("hWorkouts"); if (!box) return;
+  if (!WK.tpl) return;
+  box.innerHTML = WK.day.length ? `<div class="wk-list">${WK.day.map((w) => { const s = wkSess(w.session_key); return s ? wkBookmark("home", s, w) : ""; }).join("")}</div><p class="muted wk-src">${esc(WK_SRC)}</p>`
+    : `<div class="finding">אין אימון מתוכנן להיום. <a href="#plan?w=1">לתכנון אימון</a></div>`;
+  wkGoto();
+}
+async function wkPlanLoad() {
+  wkPaintPlan();
+  try { await wkLoad(true); } catch (e) { const b = $("p-workouts"); if (b) b.innerHTML = `<div class="head"><h2>אימונים</h2></div>` + retryBlock("לא ניתן לטעון את האימונים", errTxt(e), "wk-reload"); return; }
+  wkPaintPlan();
+}
+async function homeWorkouts() {
+  const box = $("hWorkouts"); if (!box) return;
+  try { await wkLoad(true); const r = await getJson("/api/v1/workouts/day"); WK.day = r.items || []; }
+  catch (e) { box.innerHTML = '<div class="muted">לא ניתן לקרוא את האימונים של היום.</div>'; return; }
+  wkPaintHome();
+}
+function wkPaintAll() { if ($("p-workouts") && WK.tpl && !$("v-plan").hidden) wkPaintPlan(); if ($("hWorkouts")) wkPaintHome(); }
+function wkGoto() {
+  const k = WK.want; if (!k) return;
+  const host = current === "home" ? "home" : "plan";
+  const det = document.querySelector(`.wkb[data-host="${host}"][data-wk="${CSS.escape(k)}"]`);
+  const el = det || (!wkSess(k) && host === "plan" ? $("p-workouts") : null);
+  if (!el) { if (host === "plan" && WK.tpl) WK.want = null; return; }
+  WK.want = null; if (det) det.open = true;
+  setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+}
+/* saving */
+function wkFlush() {
+  document.querySelectorAll(".wks").forEach((r) => { if (r._t) { clearTimeout(r._t); r._t = null; } });
+  const ps = []; document.querySelectorAll(".wks").forEach((r) => { if (r.dataset.dirty) ps.push(wkSaveRow(r)); });
+  return Promise.all(ps.concat(Object.values(WK.q)));
+}
+function wkQueue(key, fn) { const p = (WK.q[key] || Promise.resolve()).catch(() => {}).then(fn); WK.q[key] = p; p.catch(() => {}).then(() => { if (WK.q[key] === p) delete WK.q[key]; }); return p; }
+async function wkEnsure(det) {
+  if (det.dataset.wid) return Number(det.dataset.wid);
+  if (!det._mk) {
+    det._mk = (async () => {
+      const w = await send("POST", "/api/v1/workouts", { date: wkTodayISO(), session_key: det.dataset.wk });
+      wkPut(w); wkPatch(w); return w.id;
+    })();
+    det._mk.then(() => { det._mk = null; }, () => { det._mk = null; });
+  }
+  return det._mk;
+}
+function wkPatch(w) {
+  const s = wkSess(w.session_key); if (!s) return;
+  const chip = wkChip(w);
+  document.querySelectorAll(`.wkb[data-wk="${CSS.escape(w.session_key)}"]`).forEach((d) => {
+    if (!d.dataset.wid) { d.dataset.wid = w.id; const wh = d.querySelector(".wkb-when"); if (wh) wh.innerHTML = wkWhen(s, w); }
+    if (Number(d.dataset.wid) !== w.id) return;
+    const c = d.querySelector(".wkb-chip"); c.className = "pill " + chip.cls + " wkb-chip"; c.textContent = chip.text;
+    d.querySelector(".wkb-pr").textContent = wkProg(s, w);
+  });
+}
+const wkSpec = (det, item) => { const s = wkSess(det.dataset.wk), k = item.dataset.item; return s.items.find((i) => i.key === k) || wkSpecX(k); };
+const wkUrl = (wid, key, n) => `/api/v1/workouts/${wid}/items/${encodeURIComponent(key)}/sets/${n}`;
+function wkStat(row, txt, bad) { const e = row.querySelector(".wks-s"); if (!e) return; e.textContent = txt; e.className = "wks-s" + (bad ? " bad" : txt ? " ok" : ""); clearTimeout(e._t); if (txt === "נשמר") e._t = setTimeout(() => { e.textContent = ""; e.className = "wks-s"; }, 2200); }
+async function wkSaveRow(row) {
+  if (row._t) { clearTimeout(row._t); row._t = null; }
+  const det = row.closest(".wkb"), item = row.closest(".wki"); if (!det || !item) return;
+  const spec = wkSpec(det, item), fields = (row.dataset.dirty || "").split(",").filter(Boolean); row.dataset.dirty = "";
+  const body = {}; let bad = false;
+  fields.forEach((f) => {
+    const inp = row.querySelector(`[data-f="${f}"]`); if (!inp) return; const raw = inp.value.trim(); let v;
+    if (raw === "") v = null;
+    else if (f === "value" && spec.unit === "s" && spec.better === "lower") v = parseTime(raw);
+    else v = Number(raw);
+    if (v !== null && !(Number.isFinite(v) && v >= 0)) { inp.classList.add("bad"); bad = true; return; }
+    inp.classList.remove("bad"); body[f] = f === "reps" && v !== null ? Math.round(v) : v;
+  });
+  if (bad) { wkStat(row, "ערך לא תקין", true); if (!Object.keys(body).length) return; }
+  const dn = item.classList.contains("on") ? 1 : 0;
+  if (String(dn) !== row.dataset.sd) { body.done = !!dn; row.dataset.sd = String(dn); }
+  if (!Object.keys(body).length) return;
+  wkStat(row, "שומר…");
+  const n = row.dataset.n, key = item.dataset.item;
+  try {
+    const wid = await wkEnsure(det);
+    const w = await wkQueue(wid + ":" + key, () => send("PUT", wkUrl(wid, key, n), body));
+    row.dataset.ex = "1"; wkPut(w); wkPatch(w); wkStat(row, "נשמר");
+  } catch (e) { row.dataset.sd = String(dn ? 0 : 1); wkStat(row, "לא נשמר", true); toastErr("השמירה נכשלה", e); }
+}
+function wkSetTick(item, on) { item.classList.toggle("on", on); item.querySelector(".wki-chk").setAttribute("aria-checked", String(on)); }
+function wkInput(e) {
+  const inp = e.target.closest(".wks [data-f]"); if (!inp) return;
+  const row = inp.closest(".wks"), item = row.closest(".wki");
+  row.dataset.dirty = Array.from(new Set((row.dataset.dirty || "").split(",").filter(Boolean).concat(inp.dataset.f))).join(",");
+  if (e.type === "input" && !item.classList.contains("on") && inp.value.trim() !== "") wkSetTick(item, true);
+  wkStat(row, e.type === "input" ? "…" : "");
+  clearTimeout(row._t);
+  if (e.type === "change") wkSaveRow(row); else row._t = setTimeout(() => wkSaveRow(row), 600);
+}
+async function wkTick(btn) {
+  const item = btn.closest(".wki"), on = !item.classList.contains("on"); wkSetTick(item, on);
+  for (const row of item.querySelectorAll(".wks")) await wkSaveRow(row);
+}
+function wkRelabel(item) { item.querySelector(".wki-sets").classList.toggle("multi", item.querySelectorAll(".wks").length > 1); }
+function wkAddAttempt(btn) {
+  const item = btn.closest(".wki"), det = btn.closest(".wkb"), rows = item.querySelectorAll(".wks");
+  const n = Math.max(...Array.from(rows, (r) => Number(r.dataset.n))) + 1; if (n > 20) { toast("אפשר עד 20 ניסיונות.", true); return; }
+  item.querySelector(".wki-sets").insertAdjacentHTML("beforeend", wkSetRow(wkSpec(det, item), n, { done: false })); wkRelabel(item);
+  const last = item.querySelector(".wks:last-child input"); if (last) last.focus();
+}
+async function wkDelSet(btn) {
+  const row = btn.closest(".wks"), item = row.closest(".wki"), det = row.closest(".wkb"), key = item.dataset.item;
+  if (row._t) { clearTimeout(row._t); row._t = null; }
+  if (row.dataset.ex) {
+    try { const wid = await wkEnsure(det); const w = await wkQueue(wid + ":" + key, () => send("DELETE", wkUrl(wid, key, row.dataset.n))); wkPut(w); wkPatch(w); }
+    catch (e) { toastErr("המחיקה נכשלה", e); return; }
+  }
+  row.remove(); wkRelabel(item);
+  if (!Array.from(item.querySelectorAll(".wks")).some((r) => r.dataset.sd === "1")) wkSetTick(item, false);
+}
+async function wkDelItem(btn) {
+  const item = btn.closest(".wki"), det = btn.closest(".wkb"), key = item.dataset.item, wid = Number(det.dataset.wid || 0);
+  try {
+    for (const r of item.querySelectorAll(".wks[data-ex]")) { const w = await wkQueue(wid + ":" + key, () => send("DELETE", wkUrl(wid, key, r.dataset.n))); wkPut(w); wkPatch(w); }
+  } catch (e) { toastErr("המחיקה נכשלה", e); return; }
+  if (wid) WK.px[wid] = (WK.px[wid] || []).filter((k) => k !== key);
+  item.remove();
+}
+const wkExMap = () => { if (!WK.exm) { WK.exm = {}; Object.keys(EX_HE).forEach((k) => { const n = EX_HE[k]; if (!(n in WK.exm)) WK.exm[n] = k; }); } return WK.exm; };
+function wkFillDatalist() {
+  const dl = $("wkExList"); if (!dl || dl.children.length) return;
+  dl.innerHTML = Object.keys(wkExMap()).sort((a, b) => a.localeCompare(b, "he")).map((n) => `<option value="${esc(n)}"></option>`).join("");
+}
+async function wkAddExtra(btn) {
+  const det = btn.closest(".wkb"), inp = det.querySelector('[data-f="xname"]'), raw = inp.value.trim();
+  if (!raw) { toast("יש לבחור תרגיל.", true); return; }
+  let key = wkExMap()[raw];
+  if (!key) { const k = raw.toLowerCase().replace(/[\s-]+/g, "_"); if (/^[a-z0-9_]+$/.test(k)) key = k; }
+  if (!key) { toast("בחרו תרגיל מהרשימה, או הקלידו מפתח באנגלית.", true); return; }
+  const full = "x:" + key;
+  if (det.querySelector(`.wki[data-item="${CSS.escape(full)}"]`) || wkSess(det.dataset.wk).items.some((i) => i.key === full)) { toast("התרגיל כבר באימון.", true); return; }
+  btn.disabled = true;
+  try {
+    const wid = await wkEnsure(det); (WK.px[wid] = WK.px[wid] || []).push(full);
+    det.querySelector(".wki-list").insertAdjacentHTML("beforeend", wkItem(wkSpecX(full), null));
+    inp.value = ""; det.querySelector(".wkx-f").hidden = true;
+    const w = det.querySelector(".wki-list .wki:last-child"); if (w) w.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  } catch (e) { toastErr("ההוספה נכשלה", e); }
+  btn.disabled = false;
+}
+/* structural actions */
+async function wkStructural(fn, okMsg) {
+  try { await wkFlush(); await fn(); await wkLoad(true).catch(() => {}); try { const r = await getJson("/api/v1/workouts/day"); WK.day = r.items || []; } catch (e) {} rendered.delete("calendar"); rendered.delete("home"); wkPaintAll(); if (okMsg) toast(okMsg); }
+  catch (e) { toastErr("הפעולה נכשלה", e); }
+}
+const wkRoot = (b) => b.closest(".wkb");
+function wkAct(b) {
+  const act = b.dataset.act, det = wkRoot(b), key = det && det.dataset.wk, wid = det && Number(det.dataset.wid || 0);
+  const dateVal = () => { const i = det.querySelector('[data-f="wdate"]'); return i && i.value; };
+  if (act === "wk-tick") wkTick(b);
+  else if (act === "wk-add") wkAddAttempt(b);
+  else if (act === "wk-delset") wkDelSet(b);
+  else if (act === "wk-delitem") wkDelItem(b);
+  else if (act === "wk-xopen") { const f = det.querySelector(".wkx-f"); f.hidden = !f.hidden; if (!f.hidden) { wkFillDatalist(); f.querySelector("input").focus(); } }
+  else if (act === "wk-xadd") wkAddExtra(b);
+  else if (act === "wk-reload") { WK.p = null; wkPlanLoad(); }
+  else if (act === "wk-plan") { const d = dateVal(); if (!d) { toast("יש לבחור תאריך.", true); return; } wkStructural(async () => { wkPut(await send("POST", "/api/v1/workouts", { date: d, session_key: key })); }, "האימון שובץ"); }
+  else if (act === "wk-pick") wkStructural(async () => { const body = { date: b.dataset.d, session_key: key, schedule_event_id: Number(b.dataset.eid) }; wkPut(wid ? await send("PATCH", "/api/v1/workouts/" + wid, { date: body.date, schedule_event_id: body.schedule_event_id }) : await send("POST", "/api/v1/workouts", body)); }, "האימון שובץ");
+  else if (act === "wk-move") { const d = dateVal(); if (!d) { toast("יש לבחור תאריך.", true); return; } const w = WK.list.find((x) => x.id === wid); wkStructural(async () => { const body = { date: d }; if (w && w.schedule_event_id && w.date !== d) body.schedule_event_id = null; wkPut(await send("PATCH", "/api/v1/workouts/" + wid, body)); }, "התאריך עודכן"); }
+  else if (act === "wk-unlink") wkStructural(async () => { wkPut(await send("PATCH", "/api/v1/workouts/" + wid, { schedule_event_id: null })); }, "נותק מהיומן");
+  else if (act === "wk-del") {
+    if (!b.classList.contains("sure")) { const t = b.textContent; b.classList.add("sure"); b.textContent = "למחוק עם כל הנתונים?"; setTimeout(() => { if (b.isConnected) { b.classList.remove("sure"); b.textContent = t; } }, 3500); return; }
+    wkStructural(async () => { await send("DELETE", "/api/v1/workouts/" + wid); wkDrop(wid); }, "האימון נמחק");
+  }
+  else if (act === "wk-done" || act === "wk-skip" || act === "wk-reopen") {
+    const st = act === "wk-done" ? "done" : act === "wk-skip" ? "skipped" : "planned";
+    wkStructural(async () => { const id = await wkEnsure(det); wkPut(await send("PATCH", "/api/v1/workouts/" + id, { status: st })); }, st === "done" ? "האימון נרשם כבוצע" : st === "skipped" ? "סומן כדילוג" : "האימון נפתח מחדש");
+  }
+  else if (act === "wk-new") { WK.fresh.add(key); wkPaintAll(); }
+}
+function wkBind(root) {
+  root.addEventListener("click", (e) => { const b = e.target.closest("[data-act^='wk-']"); if (b) wkAct(b); });
+  root.addEventListener("input", wkInput); root.addEventListener("change", (e) => { if (e.target.closest(".wks [data-f]")) wkInput(e); });
+  root.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches('[data-f="xname"]')) { e.preventDefault(); const b = e.target.parentElement.querySelector("[data-act='wk-xadd']"); if (b) b.click(); } });
+  root.addEventListener("toggle", (e) => { const d = e.target; if (d.matches && d.matches("details.wkb")) { WK.open[d.dataset.host + ":" + d.dataset.wk] = d.open; wkSaveOpen(); } }, true);
 }
 
 /* ─── TRAINING ───────────────────────────────── */
@@ -1252,7 +1633,7 @@ function renderTraining() {
   $("trainKpis").innerHTML = [["אימונים", String(w.length), ""], ["זמן אימון", fmt(hrs), "שעות"], ["מרחק", fmt(km), KM], ["דופק ממוצע", fmt(avg(hrs_.map((r) => r.avgHr)), 0), BPM]]
     .map((k) => `<div class="kpi"><div class="lbl">${k[0]}</div><div class="big num">${esc(k[1])}<small>${k[2]}</small></div></div>`).join("");
   const sm = state.wsummary || {}; const notes = [sm.strength_proxy_trend && sm.strength_proxy_trend.note, sm.running_trend && sm.running_trend.note].filter(Boolean);
-  $("trainNotes").innerHTML = notes.length ? `<div class="note">${notes.map((n) => `<div>${esc(n)}</div>`).join("")}</div>` : "";
+  $("trainNotes").innerHTML = notes.length ? `<div class="note">${notes.map((n) => `<div>${esc(heNote(n))}</div>`).join("")}</div>` : "";
   const blank = (id, t, x) => { const el = $(id); if (el) el.parentElement.innerHTML = emptyBlock(t, x, "dumbbell"); };
   if (!w.length) { ["weeklyChart", "activityChart", "scatterChart"].forEach((id) => { const el = $(id); if (el) { el.parentElement.style.display = "none"; if (!el.parentElement.nextElementSibling) el.parentElement.insertAdjacentHTML("afterend", emptyBlock("אין אימונים בטווח הזה", "בחרו טווח ארוך יותר.", "dumbbell")); } }); $("sportFilter").innerHTML = ""; $("workoutTableWrap").innerHTML = emptyBlock("לא נמצאו אימונים", "אין כלום בטווח הזה.", "dumbbell"); return; }
   ["weeklyChart", "activityChart", "scatterChart"].forEach((id) => { const p = $(id).parentElement; p.style.display = ""; if (p.nextElementSibling && p.nextElementSibling.classList.contains("empty")) p.nextElementSibling.remove(); });
@@ -1311,6 +1692,20 @@ const EX_HE = {
   leg_press: "לחיצת רגליים", leg_extension: "פשיטת ברכיים", leg_curl: "כפיפת ברכיים", lying_leg_curl: "כפיפת ברכיים בשכיבה", seated_leg_curl: "כפיפת ברכיים בישיבה", calf_raise: "הרמות תפוח", standing_calf_raise: "הרמות תפוח בעמידה", seated_calf_raise: "הרמות תפוח בישיבה", hip_thrust: "הרמות אגן", barbell_hip_thrust: "הרמות אגן עם מוט", glute_bridge: "גשר ישבן", good_morning: "בוקר טוב", hip_abduction: "הרחקת ירך", hip_adduction: "הצמדת ירך",
   plank: "פלאנק", side_plank: "פלאנק צידי", crunch: "כפיפות בטן", sit_up: "בטן", leg_raise: "הרמות רגליים", hanging_leg_raise: "הרמות רגליים בתלייה", hanging_knee_raise: "הרמות ברכיים בתלייה", cable_crunch: "כפיפות בטן בכבל", russian_twist: "סיבוב רוסי", mountain_climber: "מטפס הרים", bicycle_crunch: "בטן אופניים", ab_wheel: "גלגל בטן", dead_bug: "חרק מת", bird_dog: "ציפור-כלב", flutter_kicks: "בעיטות מספריים",
   kettlebell_swing: "נדנוד קטלבל", kettlebell_goblet_squat: "סקוואט גביע עם קטלבל", farmers_walk: "הליכת איכר", farmer_carry: "הליכת איכר", burpee: "ברפי", jump_squat: "סקוואט קפיצה", box_jump: "קפיצה לקופסה", jumping_jack: "קפיצות כוכב", battle_ropes: "חבלי קרב", rowing_machine: "מכונת חתירה", clean: "קלין", power_clean: "פאוור קלין", snatch: "סנאץ'", push_press: "פוש פרס", thruster: "ת'ראסטר",
+  alternating_dumbbell_chest_press: "לחיצת חזה עם משקולות לסירוגין", alternating_dumbbell_shoulder_press: "לחיצת כתפיים עם משקולות לסירוגין", back_squat_with_body_bar: "סקוואט עם מוט קל (בודי בר)",
+  barbell_bulgarian_split_squat: "סקוואט בולגרי עם מוט", barbell_hack_squat: "האק סקוואט עם מוט", barbell_jump_squat: "סקוואט קפיצה עם מוט", barbell_squat_with_heels_raised: "סקוואט עם עקבים מורמים",
+  bent_over_row_with_dumbell: "חתירה בהטיה עם משקולת", cable_overhead_triceps_extension: "פשיטת מרפקים מעל הראש בכבל", cable_pull_through: "משיכה בין הרגליים בכבל", chest_fly: "פרפר לחזה",
+  close_grip_ez_bar_biceps_curl: "כפיפת מרפקים במוט W באחיזה צרה", curl: "כפיפת מרפקים", dumbbell_bulgarian_split_squat: "סקוואט בולגרי עם משקולות", flye: "פרפר",
+  ghd_back_extensions: "פשיטת גב במכשיר GHD", hamstring_curl: "כפיפת ברכיים (המסטרינג)", incline_dumbbell_flye: "פרפר בשיפוע עם משקולות", incline_reverse_flye: "פרפר הפוך בשיפוע",
+  incline_smith_machine_bench_press: "לחיצת חזה בשיפוע במכונת סמית'", jump_rope: "קפיצות חבל", kneeling_ab_wheel: "גלגל בטן על ברכיים", l_pull_up: "מתח L", modified_front_lever: "פרונט לבר מותאם",
+  neutral_grip_dumbbell_incline_bench_press: "לחיצה בשיפוע עם משקולות באחיזה ניטרלית", neutral_grip_pull_up: "מתח באחיזה ניטרלית", one_arm_cable_lateral_raise: "הרחקת כתף בכבל ביד אחת",
+  overhead_barbell_squat: "סקוואט מעל הראש עם מוט", pike_push_up: "שכיבות סמיכה פייק", push_up_with_feet_on_swiss_ball: "שכיבות סמיכה עם רגליים על כדור פיזיו", ring_l_sit: "L-סיט על טבעות",
+  seated_barbell_shoulder_press: "לחיצת כתפיים במוט בישיבה", shoulder_flexion_to_90_degrees: "הרמת זרוע קדימה עד 90 מעלות", shoulder_press: "לחיצת כתפיים",
+  single_arm_cable_chest_press: "לחיצת חזה בכבל ביד אחת", single_arm_cable_row_and_rotation: "חתירה בכבל ביד אחת עם סיבוב", single_arm_standing_cable_reverse_flye: "פרפר הפוך בכבל ביד אחת בעמידה",
+  spine_stretch_forward: "מתיחת עמוד שדרה קדימה", standing_alternating_dumbbell_curls: "כפיפת מרפקים עם משקולות לסירוגין בעמידה", standing_cable_pullover: "פולאובר בכבל בעמידה",
+  straight_leg_deadlift: "דדליפט ברגליים ישרות", weighted_ghd_back_extensions: "פשיטת גב GHD עם משקל", weighted_jump_squat: "סקוואט קפיצה עם משקל", weighted_leg_extensions: "פשיטת ברכיים עם משקל",
+  weighted_row: "חתירה עם משקל", weighted_seated_calf_raise: "הרמות תאומים בישיבה עם משקל", weighted_side_lunge_jump_off: "לאנג' צידי עם קפיצה ומשקל", weighted_squat: "סקוואט עם משקל",
+  weighted_wide_grip_pull_up: "מתח באחיזה רחבה עם משקל",
   warm_up: "חימום", cool_down: "שחרור", stretch: "מתיחה", run: "ריצה", row: "חתירה", cardio: "אירובי", unknown: "לא ידוע",
 };
 const LIFT_HE = { squat: "סקוואט", bench: "לחיצת חזה", deadlift: "דדליפט", rdl: "דדליפט רומני", ohp: "לחיצת כתפיים", pullup: "מתח" };
@@ -1427,115 +1822,6 @@ async function renderPlanLast() {
   }
 }
 
-/* ─── PATTERNS ───────────────────────────────── */
-function formulas() {
-  const set = (id, tex, plain) => { const el = $(id); if (!el) return; try { if (typeof katex === "undefined") throw 0; katex.render(tex, el, { displayMode: true, throwOnError: false }); } catch (e) { el.textContent = plain; } };
-  set("pearsonFormula", "r = \\frac{\\sum(x_i - \\bar{x})(y_i - \\bar{y})}{\\sqrt{\\sum(x_i - \\bar{x})^2 \\cdot \\sum(y_i - \\bar{y})^2}}", "r = Σ(x−x̄)(y−ȳ) / √(Σ(x−x̄)² · Σ(y−ȳ)²)");
-  set("arFormula", "X_t = \\varphi \\cdot X_{t-1} + \\varepsilon_t", "X(t) = φ · X(t−1) + ε(t)");
-  set("markovFormula", "P(S_{t+1}=j \\mid S_t=i) = \\frac{n_{ij}}{\\sum_k n_{ik}}", "P(S(t+1)=j | S(t)=i) = n(ij) / Σ n(ik)");
-}
-const finding = (html, warn) => `<div class="finding ${warn ? "warn" : ""}">${html}</div>`;
-function heatBg(v, diag) { if (diag) return "background:var(--sunk);color:var(--ink-3)"; if (v == null) return "background:var(--sunk);color:var(--ink-3)"; const a = (0.1 + Math.abs(v) * 0.55).toFixed(2); return v >= 0 ? `background:rgba(0,169,139,${a})` : `background:rgba(214,51,74,${a})`; }
-function renderPatterns() {
-  destroyView("lab"); formulas(); renderCross();
-  const h = histWin();
-  const guard = (id, fn) => { try { fn(); } catch (e) { console.warn("render " + id, e); $(id).innerHTML = emptyBlock("לא ניתן להציג את הניתוח הזה", "אין מספיק נתונים נקיים בטווח הזה."); } };
-  const need = h.length >= 5;
-  ["pearsonCard", "arCard", "markovCard", "distributionCard", "effectsCard"].forEach((id) => { $(id).style.display = need ? "" : "none"; });
-  const msg = $("patternsEmpty") || (() => { const d = document.createElement("div"); d.id = "patternsEmpty"; $("crossCard").parentElement.appendChild(d); return d; })();
-  msg.innerHTML = need ? "" : emptyBlock("אין מספיק ימים לצלילה העמוקה", "הניתוחים הסטטיסטיים דורשים לפחות חמישה ימי נתונים בטווח שנבחר.");
-  if (!need) return;
-  guard("pearsonHeatmap", () => pearsonView(h)); guard("arCoefficients", () => arView(h)); guard("markovMatrix", () => markovView(h)); guard("distributionTable", () => distView(h)); guard("effectsContent", () => effectsView(h));
-}
-function renderCross() {
-  const box = $("crossBody"); const c = state.cross;
-  const eff = c && Array.isArray(c.pearson_effects) ? c.pearson_effects : [];
-  if (!eff.length) { box.innerHTML = emptyBlock(c ? "אין השפעות צולבות עדיין" : "ההשפעות הצולבות לא זמינות", c ? "המנוע צריך עוד ימים מזווגים של נתוני אימון והתאוששות." : "נקודת הקצה של המתאמים לא הגיבה.", "chart"); return; }
-  const sports = [...new Set(eff.map((e) => e.sport))]; const outs = [...new Set(eff.map((e) => e.outcome))];
-  const get = (s, o) => eff.find((e) => e.sport === s && e.outcome === o);
-  const head = outs.map((o) => `<th class="n">${esc(OUTCOME_LABEL[o] || o)}</th>`).join("");
-  const body = sports.map((s) => `<tr><th>${esc(sportLabel(s))}</th>${outs.map((o) => { const e = get(s, o); return e ? `<td style="${heatBg(e.r)}" title="n = ${esc(e.n)} · ${esc(e.interpretation)}">${e.r > 0 ? "+" : ""}${Number(e.r).toFixed(2)}</td>` : `<td style="${heatBg(null)}">—</td>`; }).join("")}</tr>`).join("");
-  const lines = String(c.summary || "").split(";").map((s) => s.trim()).filter(Boolean).slice(0, 5);
-  box.innerHTML = `<div class="scroll"><table class="heat"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    <p class="muted" style="margin:10px 0 0">ירוק = המדד של היום שאחרי גבוה יותר אחרי הענף הזה; אדום = נמוך יותר. העבירו עכבר על תא לראות את גודל המדגם. מדגמים קטנים (n &lt; 15) רועשים.</p>
-    ${lines.length ? `<hr class="sep"><h4>הקשרים החזקים ביותר</h4>${lines.map((l) => finding(esc(l))).join("")}` : ""}`;
-}
-function pearsonView(h) {
-  const ms = availMetrics().filter((m) => h.some((r) => r[m.key] != null)); const mat = ms.map((a) => ms.map((b) => a.key === b.key ? 1 : pearson(h.map((r) => r[a.key]), h.map((r) => r[b.key]))));
-  if (ms.length < 2) { $("pearsonHeatmap").innerHTML = emptyBlock("אין מספיק מדדים", "דרושים לפחות שני מדדים."); return; }
-  $("pearsonHeatmap").innerHTML = `<table class="heat"><thead><tr><th></th>${ms.map((m) => `<th class="n">${esc(m.label)}</th>`).join("")}</tr></thead><tbody>${ms.map((m, i) => `<tr><th>${esc(m.label)}</th>${ms.map((_, j) => `<td style="${heatBg(mat[i][j], i === j)}">${mat[i][j] == null ? "—" : mat[i][j].toFixed(2)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-  const notable = []; for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) if (mat[i][j] != null) notable.push({ a: ms[i], b: ms[j], r: mat[i][j] });
-  notable.sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
-  $("pearsonFindings").innerHTML = notable.length ? `<hr class="sep">` + notable.slice(0, 3).map((n) => finding(`<strong>${esc(n.a.label)}</strong> ו-<strong>${esc(n.b.label)}</strong> ${n.r >= 0 ? "זזים יחד" : "זזים בכיוונים מנוגדים"} (${Math.abs(n.r) >= .7 ? "חזק" : Math.abs(n.r) >= .4 ? "בינוני" : "חלש"}, r = ${n.r.toFixed(2)}).`)).join("") : "";
-  if (notable.length) {
-    const t = notable[0]; const labels = h.map((r) => r.date);
-    mk("lab", "pearsonTimeSeriesChart", { type: "line", data: { labels, datasets: [
-      { label: t.a.label, data: h.map((r) => r[t.a.key]), borderColor: t.a.color, backgroundColor: t.a.color + "22", borderWidth: 2, pointRadius: h.length > 120 ? 0 : 3, tension: .3, spanGaps: true, yAxisID: "y" },
-      { label: t.b.label, data: h.map((r) => r[t.b.key]), borderColor: t.b.color, backgroundColor: t.b.color + "22", borderWidth: 2, pointRadius: h.length > 120 ? 0 : 3, tension: .3, spanGaps: true, yAxisID: "y1" }] },
-      options: chartBase({ interaction: { mode: "index", intersect: false }, plugins: { legend: legendOpts(), title: titleOpts(`${t.a.label} מול ${t.b.label}: r = ${t.r.toFixed(2)}`), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) },
-        scales: Object.assign(axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }), { y1: { position: "right", grid: { drawOnChartArea: false }, ticks: { color: cssv("--ink-3"), font: { size: 11 } }, border: { display: false } } }) }) });
-    const n = h.filter((r) => r[t.a.key] != null && r[t.b.key] != null).length; const cv = [`מבוסס על <strong>${n} ימים מזווגים</strong>.`];
-    if (n < 30) cv.push("מדגם קטן: מתאמים עם N &lt; 30 עלולים להיות לא יציבים.");
-    if (Math.abs(t.r) >= .7) cv.push("אות חזק, אבל מתאם אינו סיבתיות."); else if (Math.abs(t.r) < .3) cv.push("מתאם חלש: ייתכן שזה רעש.");
-    $("pearsonCaveats").innerHTML = finding(`<strong>איכות הנתונים.</strong> ${cv.join(" ")}`, true);
-  }
-}
-function arView(h) {
-  const res = []; availMetrics().forEach((m) => { const v = h.map((r) => r[m.key]); const a = [], b = []; for (let i = 0; i < v.length - 1; i++) if (v[i] != null && v[i + 1] != null) { a.push(v[i]); b.push(v[i + 1]); } const r = pearson(a, b); if (r !== null) res.push({ ...m, ar1: r, today: a, tomorrow: b }); });
-  res.sort((a, b) => Math.abs(b.ar1) - Math.abs(a.ar1));
-  if (!res.length) { $("arCoefficients").innerHTML = emptyBlock("אין מספיק ימים רצופים", "מדידת התמדה דורשת רצפים של קריאות יומיות."); return; }
-  $("arCoefficients").innerHTML = res.map((r) => { const a = Math.abs(r.ar1); return `<div class="ar"><div class="k">${esc(r.label)}</div><div class="v" style="color:${a >= .7 ? "var(--accent)" : a >= .4 ? "var(--warn)" : "var(--ink-3)"}">${r.ar1.toFixed(2)}</div><div class="i">${a >= .7 ? "התמדה גבוהה" : a >= .4 ? "בינונית" : "התמדה נמוכה"}</div></div>`; }).join("");
-  mk("lab", "arScatterChart", { type: "scatter", data: { datasets: res.slice(0, 2).map((m) => ({ label: `${m.label} (φ = ${m.ar1.toFixed(2)})`, data: m.today.map((t, i) => ({ x: t, y: m.tomorrow[i] })), backgroundColor: m.color + "66", borderColor: m.color, pointRadius: 4, pointHoverRadius: 6 })) },
-    options: chartBase({ plugins: { legend: legendOpts(), title: titleOpts("היום מול מחר"), tooltip: tooltipOpts({ label: (c) => `היום ${fmt(c.raw.x)} ← מחר ${fmt(c.raw.y)}` }) }, scales: axes({ x: { title: { display: true, text: "היום", color: cssv("--ink-3") }, grid: { color: cssv("--line") } }, y: { title: { display: true, text: "מחר", color: cssv("--ink-3") } } }) }) });
-  const most = res[0], least = res[res.length - 1]; const labels = h.map((r) => r.date).slice(1); const dl = (m) => h.slice(0, -1).map((r, i) => (r[m.key] != null && h[i + 1][m.key] != null) ? Math.abs(h[i + 1][m.key] - r[m.key]) : null);
-  mk("lab", "arDeltaChart", { type: "bar", data: { labels, datasets: [{ label: `${most.label}: |Δ| יומי`, data: dl(most), backgroundColor: most.color + "99" }].concat(most.key !== least.key ? [{ label: `${least.label}: |Δ| יומי`, data: dl(least), backgroundColor: least.color + "99" }] : []) },
-    options: chartBase({ plugins: { legend: legendOpts(), title: titleOpts("שינוי מוחלט מיום ליום (הכי מול הכי פחות מתמיד)"), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }) });
-  $("arFindings").innerHTML = `<hr class="sep">` + finding(`<strong>${esc(most.label)}</strong> הוא המתמיד ביותר (φ = ${most.ar1.toFixed(2)}) ומשתנה לאט. <strong>${esc(least.label)}</strong> הוא המתמיד פחות (φ = ${least.ar1.toFixed(2)}) ויכול להשתנות בן לילה.`);
-  const cv = [`מבוסס על <strong>${most.today.length} זוגות ימים רצופים</strong>.`]; if (res.some((r) => r.ar1 < 0)) cv.push("AR(1) שלילי אומר שהמדד נוטה להתהפך מיום ליום, וזה יכול להיות תיקון-יתר או רעש חיישן.");
-  $("arCaveats").innerHTML = finding(`<strong>איכות הנתונים.</strong> ${cv.join(" ")}`, true);
-}
-function markovView(h) {
-  const v = h.filter((r) => r.battery != null); if (v.length < 5) { $("markovMatrix").innerHTML = emptyBlock("אין מספיק נתוני סוללת גוף", "דרושים לפחות חמישה ימים עם קריאת סוללת גוף."); $("markovTimeline").parentElement.style.display = "none"; return; }
-  $("markovTimeline").parentElement.style.display = "";
-  const states = ["נמוך", "בינוני", "טוב", "גבוה"], cols = ["#d6334a", "#e0a100", "#2a9d8f", "#0fa77a"]; const cls = (x) => x < 30 ? 0 : x < 55 ? 1 : x < 75 ? 2 : 3;
-  const tl = v.map((r) => ({ date: r.date, s: cls(r.battery), v: r.battery })); const cnt = states.map(() => states.map(() => 0)); for (let i = 0; i < tl.length - 1; i++) cnt[tl[i].s][tl[i + 1].s]++;
-  const probs = cnt.map((row) => { const t = row.reduce((a, b) => a + b, 0); return t ? row.map((x) => x / t) : row.map(() => 0); });
-  mk("lab", "markovTimeline", { type: "bar", data: { labels: tl.map((d) => d.date), datasets: [{ data: tl.map(() => 1), backgroundColor: tl.map((d) => cols[d.s]), borderWidth: 0, barPercentage: 1, categoryPercentage: 1 }] },
-    options: chartBase({ plugins: { legend: { display: false }, title: titleOpts("מצב סוללת הגוף לפי יום"), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label), label: (it) => { const d = tl[it.dataIndex]; return ` ${states[d.s]} (${d.v})`; } }) }, scales: { x: { display: false }, y: { display: false } } }) });
-  $("markovMatrix").innerHTML = `<table class="heat"><thead><tr><th>ממצב &larr; למצב</th>${states.map((s) => `<th class="n">${s}</th>`).join("")}</tr></thead><tbody>${states.map((s, i) => { const tot = cnt[i].reduce((a, b) => a + b, 0); return `<tr><th>${s}</th>${probs[i].map((p, j) => `<td style="background:rgba(0,169,139,${(0.08 + p * 0.6).toFixed(2)})" title="${cnt[i][j]} מתוך ${tot}">${tot ? Math.round(p * 100) + "%" : "—"}</td>`).join("")}</tr>`; }).join("")}</tbody></table>`;
-  const top = states.map((s, i) => ({ s, p: probs[i][i] })).filter((d) => d.p > .4).sort((a, b) => b.p - a.p).slice(0, 2);
-  $("markovFindings").innerHTML = top.length ? `<hr class="sep">` + finding(`המצבים היציבים ביותר: ${top.map((d) => `<strong>${d.s}</strong> (${Math.round(d.p * 100)}% נשארים)`).join(" ו-")}.`) : "";
-}
-function distView(h) {
-  const ds = availMetrics().map((m) => { const v = h.map((r) => r[m.key]).filter((x) => x != null); if (!v.length) return null; const a = avg(v), s = sd(v); return { ...m, min: Math.min(...v), max: Math.max(...v), med: median(v), avg: a, sd: s, cv: (a && s) ? s / Math.abs(a) * 100 : null, q1: pct(v, 25), q3: pct(v, 75), n: v.length }; }).filter(Boolean);
-  if (!ds.length) { $("distributionTable").innerHTML = emptyBlock("אין נתונים", "אין מה לסכם בטווח הזה."); return; }
-  mk("lab", "distributionChart", { type: "bar", data: { labels: ds.map((d) => d.label), datasets: [{ label: "טווח (מינימום–מקסימום)", data: ds.map((d) => [d.min, d.max]), backgroundColor: cssv("--sunk"), borderColor: cssv("--line"), borderWidth: 1, barPercentage: .5 }, { label: "טווח בין-רבעוני (Q1–Q3)", data: ds.map((d) => [d.q1, d.q3]), backgroundColor: ds.map((d) => d.color + "99"), borderColor: ds.map((d) => d.color), borderWidth: 1.5, barPercentage: .5 }] },
-    options: chartBase({ indexAxis: "y", plugins: { legend: legendOpts(), tooltip: tooltipOpts({ label: (c) => { const d = ds[c.dataIndex]; return c.datasetIndex === 0 ? ` טווח ${fmt(d.min)} – ${fmt(d.max)}` : ` בין-רבעוני ${fmt(d.q1)} – ${fmt(d.q3)} (חציון ${fmt(d.med)})`; } }) }, scales: axes({ x: { grid: { color: cssv("--line") } }, y: { grid: { display: false } } }) }) });
-  const labels = h.map((r) => r.date); const vol = [...ds].filter((d) => d.cv != null).sort((a, b) => b.cv - a.cv);
-  mk("lab", "distributionSparklines", { type: "line", data: { labels, datasets: vol.slice(0, 4).map((d) => ({ label: d.label, data: h.map((r) => r[d.key]), borderColor: d.color, borderWidth: 1.6, pointRadius: h.length > 120 ? 0 : 2, tension: .3, spanGaps: true })) },
-    options: chartBase({ interaction: { mode: "index", intersect: false }, plugins: { legend: legendOpts(), title: titleOpts("ערכים יומיים לאורך זמן"), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }), plugins: eventPlugin(labels) });
-  $("distributionTable").innerHTML = `<table><thead><tr><th>מדד</th><th class="n">מינימום</th><th class="n">Q1</th><th class="n">חציון</th><th class="n">Q3</th><th class="n">מקסימום</th><th class="n">ממוצע</th><th class="n">סטיית תקן</th><th class="n">CV</th><th class="n">N</th></tr></thead><tbody>${ds.map((d) => `<tr><td><span class="dot" style="background:${d.color};margin-inline-end:8px"></span>${esc(d.label)}</td><td class="n">${fmt(d.min)}</td><td class="n">${fmt(d.q1)}</td><td class="n"><strong>${fmt(d.med)}</strong></td><td class="n">${fmt(d.q3)}</td><td class="n">${fmt(d.max)}</td><td class="n">${fmt(d.avg)}</td><td class="n">${d.sd ? d.sd.toFixed(1) : "—"}</td><td class="n" style="font-weight:700;color:${d.cv && d.cv > 30 ? "var(--warn)" : "var(--accent)"}">${d.cv ? d.cv.toFixed(1) + "%" : "—"}</td><td class="n">${d.n}</td></tr>`).join("")}</tbody></table>`;
-  if (vol.length > 1) $("distributionFindings").innerHTML = `<hr class="sep">` + finding(`<strong>${esc(vol[0].label)}</strong> הוא התנודתי ביותר (CV = ${vol[0].cv.toFixed(1)}%), <strong>${esc(vol[vol.length - 1].label)}</strong> היציב ביותר (CV = ${vol[vol.length - 1].cv.toFixed(1)}%).`);
-  const minN = Math.min(...ds.map((d) => d.n)); const cv = [`לכל מדד יש <strong>${minN}&ndash;${Math.max(...ds.map((d) => d.n))} ימים תקינים</strong>.`]; if (minN < 20) cv.push("לחלק מהמדדים יש מעט נקודות נתונים, ולכן הרבעונים עשויים להיות לא אמינים.");
-  $("distributionCaveats").innerHTML = finding(`<strong>מתי לסמוך על זה.</strong> ${cv.join(" ")}`, true);
-}
-function effectsView(h) {
-  const wd = new Set(workWin().map((r) => r.date)); const eff = [];
-  availMetrics().forEach((m) => { const aw = [], ar = []; for (let i = 0; i < h.length - 1; i++) { const nv = h[i + 1][m.key]; if (nv == null) continue; (wd.has(h[i].date) ? aw : ar).push(nv); } if (aw.length >= 3 && ar.length >= 3) eff.push({ ...m, aw: avg(aw), ar: avg(ar), diff: avg(aw) - avg(ar), nw: aw.length, nr: ar.length }); });
-  if (!eff.length) { $("effectsContent").innerHTML = emptyBlock("אין מספיק ימים מזווגים", "דרושים לפחות שלושה ימי אימון ושלושה ימי מנוחה עם קריאה ליום שאחריהם."); ["effectsChart", "effectsTimelineChart"].forEach((id) => { $(id).parentElement.style.display = "none"; }); return; }
-  ["effectsChart", "effectsTimelineChart"].forEach((id) => { $(id).parentElement.style.display = ""; });
-  mk("lab", "effectsChart", { type: "bar", data: { labels: eff.map((e) => e.label), datasets: [{ label: "אחרי אימון", data: eff.map((e) => e.aw), backgroundColor: "#0fa77acc", borderRadius: 4 }, { label: "אחרי מנוחה", data: eff.map((e) => e.ar), backgroundColor: cssv("--ink-3") + "66", borderRadius: 4 }] }, options: chartBase({ plugins: { legend: legendOpts(), tooltip: tooltipOpts() }, scales: axes() }) });
-  const tm = [...eff].sort((a, b) => Math.abs(b.diff) / (b.aw || 1) - Math.abs(a.diff) / (a.aw || 1))[0]; const labels = h.map((r) => r.date).slice(1); const vals = [], bg = [];
-  for (let i = 0; i < h.length - 1; i++) { vals.push(h[i + 1][tm.key]); bg.push(wd.has(h[i].date) ? "#0fa77acc" : cssv("--ink-3") + "55"); }
-  mk("lab", "effectsTimelineChart", { type: "bar", data: { labels, datasets: [{ label: "למחרת: " + tm.label, data: vals, backgroundColor: bg, borderRadius: 2 }] }, options: chartBase({ plugins: { legend: { display: false }, title: titleOpts(`${tm.label} למחרת: ירוק = אחרי אימון, אפור = אחרי מנוחה`), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }) });
-  $("effectsContent").innerHTML = `<table><thead><tr><th>מדד</th><th class="n">אחרי אימון</th><th class="n">אחרי מנוחה</th><th class="n">הפרש</th><th class="n">N (אימון / מנוחה)</th></tr></thead><tbody>${eff.map((e) => { const good = (e.higherBetter && e.diff > 0) || (!e.higherBetter && e.diff < 0); return `<tr><td>${esc(e.label)}</td><td class="n">${fmt(e.aw)}</td><td class="n">${fmt(e.ar)}</td><td class="n" style="font-weight:700;color:${Math.abs(e.diff) < .05 ? "inherit" : good ? "var(--up)" : "var(--down)"}">${e.diff >= 0 ? "+" : ""}${e.diff.toFixed(1)}</td><td class="n" style="color:var(--ink-3)">${e.nw} / ${e.nr}</td></tr>`; }).join("")}</tbody></table>`;
-  const costly = eff.filter((e) => (e.higherBetter && e.diff < -1) || (!e.higherBetter && e.diff > 1)), bene = eff.filter((e) => (e.higherBetter && e.diff > 1) || (!e.higherBetter && e.diff < -1)); const parts = [];
-  if (costly.length) parts.push(`לאימון יש מחיר ביום שאחרי ב<strong>${costly.map((e) => esc(e.label)).join(", ")}</strong>.`); if (bene.length) parts.push(`<strong>${bene.map((e) => esc(e.label)).join(", ")}</strong> נוטים להשתפר אחרי ימי אימון.`); if (!parts.length) parts.push("ימי אימון וימי מנוחה מראים התאוששות דומה ביום שאחריהם.");
-  $("effectsFindings").innerHTML = `<hr class="sep">` + finding(parts.join(" "));
-  const cv = [`מבוסס על <strong>${eff[0].nw} ימי אימון</strong> ו-<strong>${eff[0].nr} ימי מנוחה</strong>.`]; if (eff[0].nw < 8 || eff[0].nr < 8) cv.push("מדגם קטן, ולכן חריגים בודדים מזיזים את הממוצעים."); cv.push("השוואה פשוטה של לפני ואחרי: היא מתעלמת מעצימות, שעה ביום ועייפות מצטברת.");
-  $("effectsCaveats").innerHTML = finding(`<strong>מגבלות.</strong> ${cv.join(" ")}`, true);
-}
-
 /* ─── NUTRITION ──────────────────────────────── */
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack", "drink", "other"];
 const MEAL_HE = { breakfast: "ארוחת בוקר", lunch: "ארוחת צהריים", dinner: "ארוחת ערב", snack: "נשנוש", drink: "שתייה", other: "אחר" };
@@ -1583,6 +1869,13 @@ const API_HE = [
   [/field required/i, "חסר שדה חובה."],
   [/valid datetime|datetime/i, "תאריך או שעה לא תקינים."],
   [/calendar file not found/i, "קובץ היומן לא נמצא בשרת."],
+  [/already planned on that day/i, "האימון הזה כבר מתוכנן ביום הזה."],
+  [/workout not found/i, "האימון לא נמצא (ייתכן שנמחק)."],
+  [/unknown session/i, "סוג אימון לא מוכר."],
+  [/calendar entry not found/i, "רשומת היומן לא נמצאה."],
+  [/set not found/i, "הניסיון לא נמצא."],
+  [/no item .* in this session/i, "התרגיל אינו חלק מהאימון הזה."],
+  [/status must be one of/i, "סטטוס לא תקין."],
   [/not found/i, "הפריט לא נמצא."],
   [/HTTP 422|Input should|String should|Value error|value_error/i, "הנתונים שנשלחו אינם תקינים."],
   [/HTTP 5\d\d/, "שגיאת שרת. נסו שוב בעוד רגע."],
@@ -1880,7 +2173,7 @@ function renderNutrition() {
 
 /* ─── PLAN ───────────────────────────────────── */
 function renderPlan() {
-  renderPlanLast(); renderPlaces(); loadFt();
+  renderPlanLast(); renderPlaces(); wkPlanLoad();
   const n = state.workouts.filter((r) => r.type === "strength training").length;
   $("planHist").textContent = n ? `${n} אימוני כוח כבר נרשמו מ-Garmin (ראו אימונים). הטבלה למעלה נבנית מהם. תוכנית עם יעדים תופיע כאן אחרי שתחובר.` : "אימונים יופיעו כאן אחרי שתתווסף תוכנית.";
 }
@@ -1912,10 +2205,10 @@ const SI = {
   cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
   swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg>',
 };
-const SS = { loaded: false, loading: false, sessions: [], meas: [], intake: null, ft: null, onb: null, pdate: localISO(new Date()), mdate: localISO(new Date()), cmpA: null, cmpB: null, busy: new Set(), openTest: null, sessOpen: new Set(), ftErr: null, onlyRem: false, dirty: {}, saveT: null, saving: false, want: null, tdate: localISO(new Date()) };
+const SS = { loaded: false, loading: false, sessions: [], meas: [], intake: null, ft: null, onb: null, pdate: localISO(new Date()), mdate: localISO(new Date()), cmpA: null, cmpB: null, busy: new Set(), ftErr: null, dirty: {}, saveT: null, saving: false, want: null };
 const pimg = (id, size) => API_BASE + "/api/v1/body/photo/" + id + "?size=" + size;
-const fmtSecs = (v) => { v = Number(v); if (!(v >= 60)) return fmt(v, 1) + " s"; const m = Math.floor(v / 60), s = Math.round(v - m * 60); return m + ":" + String(s).padStart(2, "0"); };
-const fmtVal = (v, u) => (u === "s" ? fmtSecs(v) : fmt(Number(v), 1) + (u ? " " + u : ""));
+const fmtSecs = (v) => { v = Number(v); if (!(v >= 60)) return fmt(v, 1) + " שנ'"; const m = Math.floor(v / 60), s = Math.round(v - m * 60); return m + ":" + String(s).padStart(2, "0"); };
+const fmtVal = (v, u) => (u === "s" ? fmtSecs(v) : fmt(Number(v), 1) + (u ? " " + unitHe(u) : ""));
 const isRM = (c) => c.unit === "kg" && /RM/.test(c.label);
 async function apiForm(path, fd) {
   const res = await fetch(API_BASE + path, { method: "POST", body: fd, mode: "cors" }); const txt = await res.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
@@ -2049,49 +2342,24 @@ async function flushIntake() {
   finally { SS.saving = false; }
 }
 
-/* fitness tests: the first test sessions (Start-here card and Plan card) */
+/* fitness tests: read-only results on Start-here; logging happens in the Plan workouts card */
 function testsBy() { const m = {}; ((SS.ft && SS.ft.items) || []).forEach((r) => { (m[r.test_key] = m[r.test_key] || []).push(r); }); return m; }
 function resSummary(r) { return fmtVal(r.value, r.unit) + (r.reps ? ` × ${r.reps}` : "") + (r.reps > 1 && r.est_1rm ? ` · 1RM משוער ${fmt(r.est_1rm, 1)} ק"ג` : "") + " · " + shortDate(r.date); }
-const tHost = (h) => (h === "plan" ? "p-tests" : "s-tests");
-function testRow(c, host, by) {
-  const rs = by[c.key] || [], last = rs[0], open = SS.openTest && SS.openTest.host === host && SS.openTest.key === c.key, ux = unitHe(c.unit);
-  let form = "";
-  if (open) {
-    const id = (k) => `t_${host}_${k}`;
-    const ex = c.extras.map((e) => `<div class="f"><label class="lbl" for="${id(e.key)}">${esc(e.label)} (${esc(unitHe(e.unit))})</label><input class="inp" id="${id(e.key)}" data-ex="${e.key}" type="number" step="any" min="0" inputmode="decimal"></div>`).join("");
-    const all = rs.concat(c.extras.flatMap((e) => by[e.key] || [])).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-    form = `<div class="tform" data-tk="${c.key}"><div class="f"><label class="lbl" for="${id("val")}">${c.unit === "s" ? "זמן (דק':שנ' או שניות)" : "תוצאה (" + esc(ux) + ")"}</label><input class="inp" id="${id("val")}" data-tf="val" dir="ltr" type="${c.unit === "s" ? "text" : "number"}" ${c.unit === "s" ? 'placeholder="m:ss"' : 'step="any" min="0"'} inputmode="decimal"></div>
-      ${isRM(c) ? `<div class="f"><label class="lbl" for="${id("reps")}">חזרות</label><input class="inp" id="${id("reps")}" data-tf="reps" type="number" min="1" max="12" step="1" inputmode="numeric" value="5"></div>` : ""}
-      <div class="f"><label class="lbl" for="${id("unit")}">יחידה</label><input class="inp" id="${id("unit")}" data-tf="unit" dir="ltr" type="text" maxlength="12" value="${esc(c.unit)}"></div>
-      <div class="f"><label class="lbl" for="${id("date")}">תאריך</label><input class="inp" id="${id("date")}" data-tf="date" type="date" value="${esc(SS.tdate)}"></div>${ex}
-      <div class="f wide"><label class="lbl" for="${id("notes")}">הערה</label><input class="inp" id="${id("notes")}" data-tf="notes" dir="auto" type="text" maxlength="500"></div>
-      <div class="f wide"><button class="btn acc" type="button" data-act="t-save" data-k="${c.key}">שמירת תוצאה</button></div></div>
-      ${all.length ? `<div class="tres">${all.map((r) => `<span class="xchip">${r.test_key === c.key ? "" : esc((c.extras.find((e) => e.key === r.test_key) || {}).label || r.test_key) + ": "}${esc(resSummary(r))}${r.notes ? " · " + esc(r.notes) : ""}<button type="button" data-act="t-del" data-id="${r.id}" aria-label="מחיקת התוצאה הזו">&times;</button></span>`).join("")}</div>` : ""}`;
-  }
-  return `<div class="trow"><div class="trh"><span class="tick ${last ? "on" : ""}">${SI.check}</span><span><div class="n" dir="auto">${esc(c.label)}${c.optional ? '<span class="opt-tag">אופציונלי</span>' : ""}</div>${c.how ? `<div class="how" dir="auto">${esc(c.how)}</div>` : ""}<div class="s">${last ? esc(resSummary(last)) : "עוד לא נרשם"}</div></span><button class="btn ghost" type="button" data-act="t-open" data-k="${c.key}" data-h="${host}" aria-expanded="${open}" style="padding:6px 14px;font-size:13px">${open ? "סגירה" : last ? "הוספה" : "רישום"}</button></div>${form}</div>`;
-}
-function sessionBlock(s, tests, host, by) {
-  const req = tests.filter((c) => !c.optional), doneReq = req.filter((c) => by[c.key]).length, complete = req.length > 0 && doneReq >= req.length;
-  const open = SS.sessOpen.has(s.key), shown = tests.filter((c) => !SS.onlyRem || !by[c.key]);
-  const info = [s.equipment ? `<div><b>ציוד:</b> <span dir="auto">${esc(s.equipment)}</span></div>` : "", s.warmup ? `<div><b>חימום:</b> <span dir="auto">${esc(s.warmup)}</span></div>` : ""].join("");
-  return `<div class="tsess"><button type="button" class="tsh" data-act="t-sess" data-s="${esc(s.key)}" aria-expanded="${open}"><span class="tick ${complete ? "on" : ""}">${SI.check}</span><span><div class="n" dir="auto">${esc(s.label)}</div><div class="s">${s.minutes ? "כ-" + esc(s.minutes) + " דק'" : ""}${s.minutes && req.length ? " · " : ""}${req.length ? esc(doneReq + "/" + req.length) + " בדיקות" : ""}</div></span><span class="pill ${complete ? "up" : "soft"}">${esc(doneReq + "/" + req.length)}</span>${CAR}</button>
-    <div class="tsb" ${open ? "" : "hidden"}>${info ? `<div class="tinfo">${info}</div>` : ""}${shown.map((c) => testRow(c, host, by)).join("") || '<div class="muted" style="padding:10px 0">כל הבדיקות באימון הזה נרשמו.</div>'}</div></div>`;
-}
-function testsHtml(host) {
+function testsHtml() {
   const ft = SS.ft, by = testsBy(), cat = ft.catalogue || [];
-  const sessions = ft.sessions && ft.sessions.length ? ft.sessions : [{ key: "_all", label: "כל הבדיקות", minutes: null }];
-  const proto = (ft.protocol || []).length ? `<div class="tproto"><b>איך מבצעים כל בדיקת חזרות מקסימליות</b><ol>${ft.protocol.map((p) => `<li dir="auto">${esc(p)}</li>`).join("")}</ol></div>` : "";
-  const blocks = sessions.map((s) => { const tests = s.key === "_all" ? cat : cat.filter((c) => c.group === s.key); return tests.length && (!SS.onlyRem || tests.some((c) => !by[c.key])) ? sessionBlock(s, tests, host, by) : ""; }).join("");
-  return `<div class="head"><h2>${host === "plan" ? "אימוני בדיקה ראשונים" : "שבוע בדיקות כושר"}</h2><span class="pill ${ft.recorded >= ft.planned ? "up" : "soft"}">${ft.recorded} מתוך ${ft.planned} נרשמו · ${ft.planned - ft.recorded} נותרו</span></div>
-    ${proto}<div class="seg" aria-label="סינון"><button type="button" data-act="t-filter" data-v="all" aria-pressed="${!SS.onlyRem}">הכל</button><button type="button" data-act="t-filter" data-v="rem" aria-pressed="${SS.onlyRem}">נותרו</button></div>
-    ${blocks || `<div style="margin-top:14px">${emptyBlock("כל הבדיקות נרשמו", "לא נשארו בדיקות בסדרה.", "dumbbell")}</div>`}`;
+  const blocks = (ft.sessions || []).map((s) => {
+    const tests = cat.filter((c) => c.group === s.key); if (!tests.length) return "";
+    return `<div class="sub">${esc(s.label)}</div>` + tests.map((c) => { const last = (by[c.key] || [])[0];
+      return `<div class="trow"><div class="trh" style="grid-template-columns:26px minmax(0,1fr)"><span class="tick ${last ? "on" : ""}">${SI.check}</span><span><div class="n" dir="auto">${esc(c.label)}${c.optional ? '<span class="opt-tag">רשות</span>' : ""}</div><div class="s">${last ? esc(resSummary(last)) : "עוד לא נרשם"}</div></span></div></div>`; }).join("");
+  }).join("");
+  return `<div class="head"><h2>שבוע בדיקות כושר</h2><span class="pill ${ft.recorded >= ft.planned ? "up" : "soft"}">${ft.recorded} מתוך ${ft.planned} נרשמו · ${ft.planned - ft.recorded} נותרו</span></div>
+    <p class="muted" style="margin:0 0 6px">התוצאות האחרונות לכל בדיקה. הרישום נעשה בכרטיס האימונים: מתכננים אימון, מסמנים תרגילים ורושמים משקל, חזרות וזמן.</p>
+    <a class="btn acc" href="#plan?w=1" style="margin:6px 0 4px">לרישום באימון &larr;</a>${blocks}`;
 }
 function paintTests() {
-  ["start", "plan"].forEach((h) => {
-    const box = $(tHost(h)); if (!box) return;
-    if (!SS.ft) { box.innerHTML = `<div class="head"><h2>${h === "plan" ? "אימוני בדיקה ראשונים" : "שבוע בדיקות כושר"}</h2></div>` + (SS.ftErr ? retryBlock("לא ניתן לטעון את הבדיקות", errTxt(SS.ftErr), "t-reload") : '<div class="skeleton" style="height:120px"></div>'); return; }
-    box.innerHTML = testsHtml(h);
-  });
+  const box = $("s-tests"); if (!box) return;
+  if (!SS.ft) { box.innerHTML = `<div class="head"><h2>שבוע בדיקות כושר</h2></div>` + (SS.ftErr ? retryBlock("לא ניתן לטעון את הבדיקות", errTxt(SS.ftErr), "t-reload") : '<div class="skeleton" style="height:120px"></div>'); return; }
+  box.innerHTML = testsHtml();
 }
 async function loadFt() {
   if (SS.ft) { paintTests(); return; }
@@ -2100,27 +2368,7 @@ async function loadFt() {
   paintTests();
 }
 function parseTime(s) { s = String(s).trim().replace(",", "."); const m = s.match(/^(\d+):(\d{1,2}(?:\.\d+)?)$/); if (m) return Number(m[1]) * 60 + Number(m[2]); const n = Number(s); return s !== "" && Number.isFinite(n) ? n : NaN; }
-async function saveTest(key, form) {
-  const c = SS.ft.catalogue.find((x) => x.key === key), f = (k) => form.querySelector(`[data-tf="${k}"]`);
-  const date = f("date").value || SS.tdate, unit = f("unit").value.trim(), notes = f("notes").value.trim();
-  SS.tdate = date;
-  const posts = [], rawV = f("val").value.trim();
-  if (rawV !== "") { const v = c.unit === "s" ? parseTime(rawV) : Number(rawV); if (!Number.isFinite(v) || v < 0) { toast("יש להזין תוצאה תקינה.", true); return; } const b = { test_key: key, date, value: v, unit, notes }; const r = f("reps"); if (r && r.value) b.reps = Number(r.value); posts.push(b); }
-  for (const e of c.extras) { const el = form.querySelector(`[data-ex="${e.key}"]`), raw = el.value.trim(); if (raw === "") continue; const v = Number(raw); if (!Number.isFinite(v) || v < 0) { toast(e.label + ": יש להזין מספר תקין.", true); return; } posts.push({ test_key: e.key, date, value: v, unit: e.unit, notes }); }
-  if (!posts.length) { toast("יש להזין תוצאה קודם.", true); return; }
-  try { for (const b of posts) await send("POST", "/api/v1/fitness-tests", b); SS.ft = await getJson("/api/v1/fitness-tests"); toast("התוצאה נשמרה"); SS.openTest = null; paintTests(); loadOnb(); }
-  catch (e) { toastErr("השמירה נכשלה", e); }
-}
-async function deleteTest(id) { try { await send("DELETE", "/api/v1/fitness-tests/" + id); SS.ft = await getJson("/api/v1/fitness-tests"); paintTests(); loadOnb(); toast("התוצאה נמחקה"); } catch (e) { toastErr("המחיקה נכשלה", e); } }
-function testAct(b) {
-  const act = b.dataset.act;
-  if (act === "t-open") { const host = b.dataset.h, same = SS.openTest && SS.openTest.host === host && SS.openTest.key === b.dataset.k; SS.openTest = same ? null : { host, key: b.dataset.k }; paintTests(); }
-  else if (act === "t-save") saveTest(b.dataset.k, b.closest(".trow").querySelector(".tform"));
-  else if (act === "t-del") deleteTest(Number(b.dataset.id));
-  else if (act === "t-filter") { SS.onlyRem = b.dataset.v === "rem"; paintTests(); }
-  else if (act === "t-sess") { const k = b.dataset.s; if (SS.sessOpen.has(k)) SS.sessOpen.delete(k); else SS.sessOpen.add(k); paintTests(); }
-  else if (act === "t-reload") { SS.ft = null; loadFt(); }
-}
+function testAct(b) { if (b.dataset.act === "t-reload") { SS.ft = null; loadFt(); } }
 
 /* view */
 function scrollWant() { if (!SS.want) return; const el = $("s-" + SS.want); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
@@ -2139,7 +2387,7 @@ async function renderStart() {
 }
 function initStart() {
   const v = $("v-start");
-  $("p-tests").addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b && b.dataset.act.startsWith("t-")) testAct(b); });
+  wkBind($("v-home")); wkBind($("p-workouts"));
   v.addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]"); if (!b) return; const act = b.dataset.act;
     if (act === "s-retry") { rendered.add("start"); renderStart(); }
@@ -2185,6 +2433,7 @@ const calPill = (e) => `<span class="pill soft cpill ${calCls(e)}"><i class="dot
 const calTime = (e) => e.all_day ? "כל היום" : hhmm(e.start) + (e.end ? "–" + hhmm(e.end) : "");
 const calName = (e) => e.title || "ללא כותרת";
 const calDayEvs = (d) => { const day = cal.data && cal.data.days.find((x) => x.date === d); return day ? day.events || [] : []; };
+const wkTagCal = (e) => (e.workout ? `<span class="wtag" dir="auto">${esc(e.workout.label)} · ${esc(e.workout.progress.done + "/" + e.workout.progress.required)}${e.workout.status === "done" ? " ✓" : ""}</span>` : "");
 const calTag = '<span class="ctag">התחייבות</span>';
 function calTitle() {
   const a = cal.start, b = shiftDate(a, 6);
@@ -2207,7 +2456,7 @@ function calNotices() {
 }
 function calAgendaItem(e, i, d) {
   const dl = isDeadline(e);
-  return `<button type="button" class="cev ${calCls(e)} ${dl ? "dl" : ""}" data-act="cal-open" data-d="${d}" data-i="${i}"><span class="ct">${esc(calTime(e))}</span><span class="cn" dir="auto">${esc(calName(e))}</span><span class="cm">${calPill(e)}${isTraining(e) ? calTag : ""}${dl ? "<span>לא חוסם זמן פנוי</span>" : ""}${e.location ? `<span dir="auto">${esc(e.location)}</span>` : ""}</span></button>`;
+  return `<button type="button" class="cev ${calCls(e)} ${dl ? "dl" : ""}" data-act="cal-open" data-d="${d}" data-i="${i}"><span class="ct">${esc(calTime(e))}</span><span class="cn" dir="auto">${esc(calName(e))}</span><span class="cm">${calPill(e)}${isTraining(e) ? calTag : ""}${wkTagCal(e)}${dl ? "<span>לא חוסם זמן פנוי</span>" : ""}${e.location ? `<span dir="auto">${esc(e.location)}</span>` : ""}</span></button>`;
 }
 function calChip(e, i, d) {
   const dl = isDeadline(e);
@@ -2256,7 +2505,7 @@ function calWide(days) {
     const blocks = lay.map((x) => {
       const e = x.src.e, h = Math.max((x.src.b - x.src.a) * CAL_PX, 22) - 2, w = 100 / x.n, t = calTime(e);
       const short = h < 40, lines = h >= 84 ? 3 : h >= 54 ? 2 : 1, loc = !short && e.location && h >= 8 + lines * 15 + 30;
-      return `<button type="button" class="wev ${calCls(e)}${short ? " short" : ""}" data-act="cal-open" data-d="${d.date}" data-i="${x.src.i}" title="${esc(calName(e) + " · " + t + (e.location ? " · " + e.location : "") + (isTraining(e) ? " · התחייבות" : ""))}" style="top:${(x.src.a - H0) * CAL_PX}px;height:${h}px;inset-inline-start:calc(${x.lane * w}% + 1px);width:calc(${w}% - 2px);--ln:${lines}"><span class="en" dir="auto">${esc(calName(e))}</span>${short ? `<span class="et">${esc(hhmm(e.start))}</span>` : `<span class="et">${esc(t)}${isTraining(e) ? " " + calTag : ""}</span>`}${loc ? `<span class="el" dir="auto">${esc(e.location)}</span>` : ""}</button>`;
+      return `<button type="button" class="wev ${calCls(e)}${short ? " short" : ""}" data-act="cal-open" data-d="${d.date}" data-i="${x.src.i}" title="${esc(calName(e) + " · " + t + (e.location ? " · " + e.location : "") + (isTraining(e) ? " · התחייבות" : "") + (e.workout ? " · " + e.workout.label + " " + e.workout.progress.done + "/" + e.workout.progress.required : ""))}" style="top:${(x.src.a - H0) * CAL_PX}px;height:${h}px;inset-inline-start:calc(${x.lane * w}% + 1px);width:calc(${w}% - 2px);--ln:${lines}"><span class="en" dir="auto">${esc(calName(e))}</span>${short ? `<span class="et">${esc(hhmm(e.start))}</span>` : `<span class="et">${esc(t)}${isTraining(e) ? " " + calTag : ""}</span>`}${e.workout && !short ? `<span class="ew" dir="auto">${esc(e.workout.label)} · ${esc(e.workout.progress.done + "/" + e.workout.progress.required)}${e.workout.status === "done" ? " ✓" : ""}</span>` : ""}${loc ? `<span class="el" dir="auto">${esc(e.location)}</span>` : ""}</button>`;
     }).join("");
     const slots = cal.free ? (d.slots || []).map((s) => { const a = Math.max(calMin(s.start, d.date), H0), b = Math.min(calMin(s.end, d.date), H1); return b > a ? `<div class="wfs" title="${esc(s.minutes + " דק' פנויות · " + hhmm(s.start) + "–" + hhmm(s.end))}" style="top:${(a - H0) * CAL_PX}px;height:${(b - a) * CAL_PX}px"></div>` : ""; }).join("") : "";
     strips.push(`<div class="wk-ac">${strip.join("")}</div>`);
@@ -2280,6 +2529,7 @@ function calPaint(keepScroll) {
 async function calLoad() {
   const tok = ++cal.tok, start = cal.start;
   $("calTitle").textContent = calTitle(); $("calBody").innerHTML = '<div class="skeleton" style="height:260px"></div>';
+  wkTpl().catch(() => {});
   if (!hm.places) getJson("/api/v1/places").then((r) => { hm.places = r; }).catch(() => {});
   try {
     const [w, ev] = await Promise.all([getJson("/api/v1/schedule/week?start=" + start), getJson(`/api/v1/schedule/events?start=${start}&end=${shiftDate(start, 6)}`).catch(() => null)]);
@@ -2317,7 +2567,7 @@ function calDetails(e) {
     <div class="chat-actions" style="margin-top:14px"><button class="btn ghost" type="button" data-act="cal-cancel">סגירה</button></div>`);
 }
 function calForm(opts) {
-  const o = Object.assign({ id: null, title: "", date: cal.sel, start: "09:00", end: "10:00", allDay: false, kind: "personal", place: "", notes: "", until: "", span: 0, repeating: false }, opts);
+  const o = Object.assign({ id: null, title: "", date: cal.sel, start: "09:00", end: "10:00", allDay: false, kind: "personal", place: "", notes: "", until: "", span: 0, repeating: false, wk: "", wkId: null, occ: null }, opts);
   cal.form = o;
   const places = ((hm.places && hm.places.items) || []).map((p) => `<option value="${esc(p.name)}"></option>`).join("");
   const kinds = CAL_KINDS.map((k) => `<button type="button" class="chip cc-${k}" data-kind="${k}" aria-pressed="${k === o.kind}"><span class="dot" style="background:var(--c)"></span>${esc(KIND_HE[k])}</button>`).join("");
@@ -2329,18 +2579,20 @@ function calForm(opts) {
       <div class="cal-r2" id="cf-times" ${o.allDay ? "hidden" : ""}><label class="f"><span class="lbl">התחלה</span><input class="inp" id="cf-start" type="time" step="300" value="${esc(o.start)}" /></label>
         <label class="f"><span class="lbl">סיום</span><input class="inp" id="cf-end" type="time" step="300" value="${esc(o.end)}" /></label></div>
       <div class="f"><span class="lbl">סוג</span><div class="chips" id="cf-kinds">${kinds}</div><span class="hint">אימון מסומן ביומן בתג &quot;התחייבות&quot;: הזמן שאתם מתחייבים להתאמן.</span></div>
+      <div class="f" id="cf-wkw" ${o.kind === "training" ? "" : "hidden"}><span class="lbl">איזה אימון?</span><select class="inp" id="cf-wk" aria-label="איזה אימון"><option value="">ללא</option>${(WK.tpl || []).map((s) => `<option value="${esc(s.key)}" ${s.key === o.wk ? "selected" : ""}>${esc(s.label)}</option>`).join("")}</select>${o.wkId ? `<button type="button" class="btn ghost" data-act="cal-wk" data-k="${esc(o.wk)}" data-d="${esc(o.occ || o.date)}" style="justify-self:start;margin-top:6px">פתח את האימון</button>` : ""}</div>
       <label class="f"><span class="lbl">מקום</span><input class="inp" id="cf-place" list="calPlaces" dir="auto" maxlength="120" value="${esc(o.place)}" /><datalist id="calPlaces">${places}</datalist></label>
       <label class="f"><span class="lbl">הערות</span><textarea class="inp" id="cf-notes" dir="auto" rows="2" maxlength="2000">${esc(o.notes)}</textarea></label>
       <label class="f"><span class="lbl">חוזר כל שבוע עד (אופציונלי)</span><input class="inp" id="cf-until" type="date" value="${esc(o.until)}" />
         <span class="hint">${o.repeating ? "הרשומה הזו חוזרת כל שבוע: שמירה או מחיקה משנות את כל השבועות." : "אפשר להשאיר ריק לרשומה חד-פעמית. עריכה או מחיקה של רשומה חוזרת משנות את כל השבועות יחד."}</span></label>
     </div>
     <div class="chat-actions" style="margin-top:18px"><button class="btn acc" type="button" data-act="cal-save">שמירה</button><button class="btn ghost" type="button" data-act="cal-cancel">ביטול</button>${o.id ? `<button class="btn ghost" type="button" data-act="cal-delete" style="margin-inline-start:auto">מחיקה</button>` : ""}</div>`, "cf-title");
+  if (!WK.tpl) wkTpl().then(() => { const s = $("cf-wk"); if (s && s.options.length < 2) { s.innerHTML = '<option value="">ללא</option>' + WK.tpl.map((x) => `<option value="${esc(x.key)}" ${x.key === o.wk ? "selected" : ""}>${esc(x.label)}</option>`).join(""); } }).catch(() => {});
 }
-function calOpenEntry(e) {
+function calOpenEntry(e, day) {
   if (e.source !== "mine") { calDetails(e); return; }
   const r = cal.mine[e.id] || { start: e.start, end: e.end, all_day: e.all_day, repeat_weekly_until: e.repeat_weekly_until };
   const sd = String(r.start).slice(0, 10), ed = String(r.end).slice(0, 10);
-  calForm({ id: e.id, title: e.title || "", date: sd, start: r.all_day ? "09:00" : String(r.start).slice(11, 16), end: r.all_day ? "10:00" : String(r.end).slice(11, 16), allDay: !!r.all_day, kind: CAL_KINDS.includes(e.kind) ? e.kind : "other", place: r.place || e.location || "", notes: r.notes != null ? r.notes : e.notes || "", until: r.repeat_weekly_until || "", span: dayNum(ed) - dayNum(sd), wasAll: !!r.all_day, repeating: !!r.repeat_weekly_until });
+  calForm({ id: e.id, title: e.title || "", date: sd, start: r.all_day ? "09:00" : String(r.start).slice(11, 16), end: r.all_day ? "10:00" : String(r.end).slice(11, 16), allDay: !!r.all_day, kind: CAL_KINDS.includes(e.kind) ? e.kind : "other", place: r.place || e.location || "", notes: r.notes != null ? r.notes : e.notes || "", until: r.repeat_weekly_until || "", span: dayNum(ed) - dayNum(sd), wasAll: !!r.all_day, repeating: !!r.repeat_weekly_until, wk: e.workout ? e.workout.session_key : "", wkId: e.workout ? e.workout.id : null, occ: day || sd });
 }
 async function calSave(btn) {
   const o = cal.form; if (!o) return; const v = (id) => $(id).value;
@@ -2358,8 +2610,22 @@ async function calSave(btn) {
   const kindBtn = document.querySelector("#cf-kinds [aria-pressed='true']");
   const body = { title, start: s, end: e, all_day: all, kind: kindBtn ? kindBtn.dataset.kind : "personal", place: v("cf-place").trim() || null, notes: v("cf-notes").trim() || null, repeat_weekly_until: until || null };
   btn.disabled = true;
+  const wkSel = $("cf-wk"), wkKey = body.kind === "training" && wkSel ? wkSel.value : "";
   try {
-    await send(o.id ? "PUT" : "POST", o.id ? "/api/v1/schedule/events/" + o.id : "/api/v1/schedule/events", body);
+    if (o.wkId && o.wk !== wkKey) {
+      const old = await getJson("/api/v1/workouts/" + o.wkId).catch(() => null);
+      if (old && old.sets && old.sets.length) { btn.disabled = false; toast("באימון כבר נרשמו נתונים. מחקו או שנו אותו מכרטיס האימונים בתוכנית.", true); return; }
+    }
+    const saved = await send(o.id ? "PUT" : "POST", o.id ? "/api/v1/schedule/events/" + o.id : "/api/v1/schedule/events", body);
+    try {
+      const wDate = o.id ? (o.repeating ? o.occ : date) : date;
+      if (o.wkId && o.wk !== wkKey) await send("DELETE", "/api/v1/workouts/" + o.wkId);
+      if (wkKey) {
+        if (o.wkId && o.wk === wkKey) { if (o.occ && o.occ !== wDate) await send("PATCH", "/api/v1/workouts/" + o.wkId, { date: wDate }); }
+        else await send("POST", "/api/v1/workouts", { date: wDate, session_key: wkKey, schedule_event_id: saved.id != null ? saved.id : o.id });
+      }
+      if (o.wkId || wkKey) { WK.p = null; perf.p = null; rendered.delete("plan"); rendered.delete("performance"); }
+    } catch (we) { toastErr("הרשומה נשמרה, אבל שיוך האימון נכשל", we); }
     calClose(); toast("נשמר"); rendered.delete("home");
     if (o.id && date === o.date) calLoad(); else calGo(calWeekStart(date), date);
   } catch (err) { btn.disabled = false; toastErr("השמירה נכשלה", err); }
@@ -2385,14 +2651,15 @@ function initCalendar() {
     else if (act === "cal-free") { cal.free = !cal.free; try { localStorage.setItem("health-cal-free", cal.free ? "1" : "0"); } catch (e) {} calPaint(true); }
     else if (act === "cal-refresh") calRefresh(b);
     else if (act === "cal-add") calForm(Object.assign({ date: b.dataset.d || cal.sel }, b.dataset.t ? { start: b.dataset.t, end: calHM(Number(b.dataset.t.slice(0, 2)) * 60 + Number(b.dataset.t.slice(3)) + 60) } : {}));
-    else if (act === "cal-open") { const e = calDayEvs(b.dataset.d)[Number(b.dataset.i)]; if (e) calOpenEntry(e); }
+    else if (act === "cal-open") { const e = calDayEvs(b.dataset.d)[Number(b.dataset.i)]; if (e) calOpenEntry(e, b.dataset.d); }
   });
   const ov = $("calOv");
   ov.addEventListener("click", (ev) => {
     if (ev.target === ov) { calClose(); return; }
-    const k = ev.target.closest("[data-kind]"); if (k) { document.querySelectorAll("#cf-kinds .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === k))); return; }
+    const k = ev.target.closest("[data-kind]"); if (k) { document.querySelectorAll("#cf-kinds .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === k))); const w = $("cf-wkw"); if (w) w.hidden = k.dataset.kind !== "training"; return; }
     const b = ev.target.closest("[data-act]"); if (!b) return;
-    if (b.dataset.act === "cal-cancel") calClose(); else if (b.dataset.act === "cal-save") calSave(b); else if (b.dataset.act === "cal-delete") calDelete(b);
+    if (b.dataset.act === "cal-wk") { const key = b.dataset.k, d = b.dataset.d; calClose(); WK.want = key; WK.p = null; rendered.delete("plan"); rendered.delete("home"); const h = (d === localISO(new Date()) ? "#home" : "#plan") + "?w=" + encodeURIComponent(key); if (location.hash === h) route(); else location.hash = h; }
+    else if (b.dataset.act === "cal-cancel") calClose(); else if (b.dataset.act === "cal-save") calSave(b); else if (b.dataset.act === "cal-delete") calDelete(b);
   });
   ov.addEventListener("change", (ev) => { if (ev.target.id === "cf-all") $("cf-times").hidden = ev.target.checked; });
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !ov.hidden) calClose(); });
@@ -2401,10 +2668,10 @@ function initCalendar() {
 }
 
 /* ─── router ─────────────────────────────────── */
-const VIEW_HE = { home: "בית", calendar: "לוח שנה", trends: "מגמות", training: "אימונים", lab: "מעבדה", nutrition: "תזונה", plan: "תוכנית", start: "התחלה" };
-const VIEWS = { home: renderHome, calendar: renderCalendar, trends: renderTrends, training: renderTraining, lab: renderPatterns, nutrition: renderNutrition, plan: renderPlan, start: renderStart };
-const ALIAS = { today: "home", patterns: "lab", schedule: "calendar" };
-const RANGE_VIEWS = ["trends", "training", "lab"];
+const VIEW_HE = { home: "בית", calendar: "לוח שנה", trends: "מגמות", training: "אימונים", performance: "ביצועים", nutrition: "תזונה", plan: "תוכנית", start: "התחלה" };
+const VIEWS = { home: renderHome, calendar: renderCalendar, trends: renderTrends, training: renderTraining, performance: renderPerformance, nutrition: renderNutrition, plan: renderPlan, start: renderStart };
+const ALIAS = { today: "home", patterns: "performance", lab: "performance", schedule: "calendar" };
+const RANGE_VIEWS = ["trends", "training"];
 const rendered = new Set(); let current = "home"; let loaded = false;
 function show(name) {
   name = ALIAS[name] || name; if (!VIEWS[name]) name = "home"; current = name;
@@ -2416,7 +2683,7 @@ function show(name) {
   document.title = (name === "home" ? "הבריאות שלי" : VIEW_HE[name] + " · הבריאות שלי") + " — Liran Attar";
   window.scrollTo(0, 0);
 }
-function route() { const [name, q] = (location.hash || "#home").slice(1).split("?"); show(name); SS.want = new URLSearchParams(q || "").get("s"); if (SS.want) setTimeout(scrollWant, 90); }
+function route() { const [name, q] = (location.hash || "#home").slice(1).split("?"); const qp = new URLSearchParams(q || ""); if ((ALIAS[name] || name) === "plan") rendered.delete("plan"); if (qp.get("w")) WK.want = qp.get("w"); show(name); if (WK.want) setTimeout(wkGoto, 150); SS.want = qp.get("s"); if (SS.want) setTimeout(scrollWant, 90); }
 function invalidate(views) { views.forEach((v) => { rendered.delete(v); destroyView(v); }); if (loaded && !rendered.has(current)) { rendered.add(current); VIEWS[current](); } }
 function initRange() {
   const opts = [["30 ימים", 30], ["90 ימים", 90], ["180 ימים", 180], ["הכל", Infinity]];
@@ -2446,11 +2713,10 @@ async function boot() {
   let status = null; try { status = await getJson("/health-check", 12000); } catch (e) {}
   const stxt = status ? String(status.status || status.message || "") : "";
   const reachable = !!status;
-  const [snapR, histR, workR, effR] = await Promise.allSettled(reachable ? [getJson("/api/v1/snapshot/latest"), getJson("/api/v1/metrics/history?days=3650"), getJson("/api/v1/workouts/progress?days=3650&sport=all"), getJson("/api/v1/analytics/cross-effects?days=365")] : [Promise.reject(), Promise.reject(), Promise.reject(), Promise.reject()]);
+  const [snapR, histR, workR] = await Promise.allSettled(reachable ? [getJson("/api/v1/snapshot/latest"), getJson("/api/v1/metrics/history?days=3650"), getJson("/api/v1/workouts/progress?days=3650&sport=all")] : [Promise.reject(), Promise.reject(), Promise.reject()]);
   state.snap = snapR.status === "fulfilled" ? (snapR.value.snapshot || snapR.value.data || snapR.value) : null;
   state.history = histR.status === "fulfilled" ? normalizeHistory(histR.value) : [];
   if (workR.status === "fulfilled") { state.workouts = normalizeWorkouts(workR.value); state.wsummary = workR.value.summary || null; }
-  state.cross = effR.status === "fulfilled" ? (effR.value.data && !effR.value.pearson_effects ? effR.value.data : effR.value) : null;
   const dataOk = histR.status === "fulfilled" || workR.status === "fulfilled";
   state.apiOk = reachable && dataOk;
   if (!reachable) setApi("off", "לא מחובר"); else if (/wak|boot|start/i.test(stxt) && !dataOk) setApi("wait", "מתעורר"); else if (!dataOk) setApi("off", "שגיאת נתונים"); else setApi("on", "מחובר");
@@ -2463,7 +2729,7 @@ async function boot() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  initTheme(); initRange(); initStart(); initHome(); initCalendar();
+  initTheme(); initRange(); initStart(); initHome(); initCalendar(); wkFillDatalist();
   if (typeof Chart !== "undefined") { Chart.defaults.font.family = '"Inter","Segoe UI",system-ui,sans-serif'; Chart.defaults.color = cssv("--ink-3"); }
   $("brand").addEventListener("click", () => { location.hash = "#home"; });
   $("retryBtn").addEventListener("click", () => { $("retryBtn").disabled = true; boot().finally(() => { $("retryBtn").disabled = false; }); });

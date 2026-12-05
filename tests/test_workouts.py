@@ -228,3 +228,15 @@ def test_extra_exercise_counts_as_logged_and_is_not_a_test(client):
             [("pull_up", 9, None), ("dumbbell_hammer_curl", 10, 24.0)]
         cur.execute("SELECT COUNT(*) AS n FROM fitness_tests WHERE workout_id = %s", (w["id"],))
         assert cur.fetchone()["n"] == 0
+
+
+def test_workout_routes_do_not_shadow_the_workouts_progress_endpoint():
+    """/api/v1/workouts/{id} must only match numbers: /api/v1/workouts/progress belongs to the Training page."""
+    from starlette.routing import Match
+
+    from src.api import app
+
+    scope = {"type": "http", "path": "/api/v1/workouts/progress", "method": "GET", "root_path": "",
+             "query_string": b"", "headers": []}
+    full = [r for r in app.routes if getattr(r, "matches", None) and r.matches(scope)[0] == Match.FULL]
+    assert full and full[0].endpoint.__name__ == "workouts_progress"

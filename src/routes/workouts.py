@@ -42,7 +42,7 @@ def _recompute_debrief(cur, w: Dict[str, Any]) -> None:
     rewritten by the next coach job)."""
     if not w.get("activity_id"):
         return
-    cur.execute("SELECT to_regclass('workout_debriefs') IS NOT NULL AS ok")
+    cur.execute("SELECT to_regclass(format('%I.%I', current_schema(), 'workout_debriefs')) IS NOT NULL AS ok")
     if not cur.fetchone()["ok"]:
         return
     from ..coach.debriefs import recompute
@@ -96,7 +96,7 @@ def day_workouts(date: Optional[str] = None):
         return {"date": d.isoformat(), "items": [wk.workout_json(cur, w) for w in list(cur.fetchall())]}
 
 
-@router.get("/workouts/{workout_id}")
+@router.get("/workouts/{workout_id:int}")
 def get_workout(workout_id: int):
     with db.cursor() as cur:
         return wk.workout_json(cur, _get(cur, workout_id))
@@ -120,7 +120,7 @@ def create_workout(body: WorkoutIn):
         return wk.workout_json(cur, cur.fetchone())
 
 
-@router.patch("/workouts/{workout_id}")
+@router.patch("/workouts/{workout_id:int}")
 def update_workout(workout_id: int, body: WorkoutUpdate):
     sent = {k: getattr(body, k) for k in body.model_fields_set}
     if "status" in sent and sent["status"] not in STATUSES:
@@ -154,7 +154,7 @@ def update_workout(workout_id: int, body: WorkoutUpdate):
         raise HTTPException(409, "that session is already planned on that day")
 
 
-@router.delete("/workouts/{workout_id}")
+@router.delete("/workouts/{workout_id:int}")
 def delete_workout(workout_id: int):
     with db.cursor() as cur:
         w = _get(cur, workout_id, lock=True)
@@ -171,7 +171,7 @@ def _spec(w: Dict[str, Any], item_key: str) -> Dict[str, Any]:
     return spec
 
 
-@router.put("/workouts/{workout_id}/items/{item_key}/sets/{set_index}")
+@router.put("/workouts/{workout_id:int}/items/{item_key}/sets/{set_index}")
 def put_set(workout_id: int, item_key: str, set_index: int, body: SetIn):
     """Create or change one attempt of an item. Only the fields sent change."""
     if not 1 <= set_index <= 20:
@@ -210,7 +210,7 @@ def put_set(workout_id: int, item_key: str, set_index: int, body: SetIn):
         return wk.workout_json(cur, w)
 
 
-@router.delete("/workouts/{workout_id}/items/{item_key}/sets/{set_index}")
+@router.delete("/workouts/{workout_id:int}/items/{item_key}/sets/{set_index}")
 def delete_set(workout_id: int, item_key: str, set_index: int):
     with db.cursor() as cur:
         w = _get(cur, workout_id)

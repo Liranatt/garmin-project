@@ -85,10 +85,20 @@ def ensure_workout_schema(cur) -> None:
             cur.execute(stmt)
 
 
+# "Does this table/view exist in the CURRENT schema?" (not anywhere on the search path: a test schema must not pick
+# up public's objects, and in production the current schema is public anyway).
+EXISTS_HERE_SQL = "SELECT to_regclass(format('%%I.%%I', current_schema(), %s)) IS NOT NULL AS ok"
+
+
+def exists_here(cur, name: str) -> bool:
+    cur.execute(EXISTS_HERE_SQL, (name,))
+    row = cur.fetchone()
+    return bool(row["ok"] if isinstance(row, dict) else row[0])
+
+
 def ensure_truth_view(cur) -> bool:
     """(Re)create ``strength_sets_truth`` when ``strength_sets_effective`` exists. Returns whether it did."""
-    cur.execute("SELECT to_regclass('strength_sets_effective') IS NOT NULL AS ok")
-    if not cur.fetchone()["ok"]:
+    if not exists_here(cur, "strength_sets_effective"):
         return False
     cur.execute(TRUTH_VIEW_SQL)
     return True
@@ -96,5 +106,4 @@ def ensure_truth_view(cur) -> bool:
 
 def sets_view(cur) -> str:
     """The view strength readers should use: the truth view when present, else the effective one."""
-    cur.execute("SELECT to_regclass('strength_sets_truth') IS NOT NULL AS ok")
-    return "strength_sets_truth" if cur.fetchone()["ok"] else "strength_sets_effective"
+    return "strength_sets_truth" if exists_here(cur, "strength_sets_truth") else "strength_sets_effective"

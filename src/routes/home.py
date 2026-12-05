@@ -229,7 +229,7 @@ def home_progress(days: int = Query(120, ge=14, le=730)):
         acts = _safe_rows(cur, "SELECT date, activity_type FROM activities WHERE date >= %s",
                           (today - timedelta(days=7 * 9),))
         names = sorted({n for lift in KEY_LIFTS for n in lift["exercises"]})
-        view = _safe_rows(cur, "SELECT CASE WHEN to_regclass('strength_sets_truth') IS NULL "
+        view = _safe_rows(cur, "SELECT CASE WHEN to_regclass(format('%I.%I', current_schema(), 'strength_sets_truth')) IS NULL "
                                "THEN 'strength_sets_effective' ELSE 'strength_sets_truth' END AS v")
         view = view[0]["v"] if view else "strength_sets_effective"
         sets = _safe_rows(cur, f"""SELECT s.exercise, a.date, s.weight_kg, s.reps, s.est_1rm_kg

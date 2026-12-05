@@ -94,7 +94,7 @@ def merge_sources(google: List[Dict[str, Any]], study: List[Dict[str, Any]],
 
 def _workouts_by_day(cur, first: date, last: date) -> Dict[str, List[Dict[str, Any]]]:
     """Planned/done workouts per ISO day (empty when the workouts table does not exist yet)."""
-    cur.execute("SELECT to_regclass('workouts') IS NOT NULL AS ok")
+    cur.execute("SELECT to_regclass(format('%I.%I', current_schema(), 'workouts')) IS NOT NULL AS ok")
     if not cur.fetchone()["ok"]:
         return {}
     from ..coach import workouts as wk

@@ -22,7 +22,7 @@ except ImportError:  # pragma: no cover
 
 def _view() -> str:
     """``strength_sets_truth`` (the owner's own logged sets win) when it exists, else the effective view."""
-    rows = _fetch_all("SELECT to_regclass('strength_sets_truth') IS NOT NULL AS ok")
+    rows = _fetch_all("SELECT to_regclass(format('%%I.%%I', current_schema(), 'strength_sets_truth')) IS NOT NULL AS ok")
     return "strength_sets_truth" if rows and rows[0].get("ok") else "strength_sets_effective"
 
 
