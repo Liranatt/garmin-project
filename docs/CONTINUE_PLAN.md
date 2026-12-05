@@ -52,9 +52,12 @@ Coaching rules (the owner was explicit — see memory `coach-intake-first`):
 | Analytics | Honest stats engine (non-wear masking, FDR, n_eff, training load CTL/ATL/ACWR, hypothesis models with HAC errors, permutation-tested Markov/KL). |
 | Meals | Batch photo upload → Claude Code CLI dietitian (`scripts/analyze_meals.py`), editable/locked items, daily totals vs `user_profile` targets, daily check-in. |
 | Onboarding | "Start here": Hebrew intake (32 questions, `coach_intake`), 6+2 body-photo pose slots, tape measurements, fitness-test checklist, pending banner on Today. |
-| Dashboard | `web/index.html` single page (views: Start here, Today, Trends, Training, Patterns, Ask, Nutrition, Training plan). Served at `/ui/` by the API locally; by Caddy on the server. |
-| Server packaging | `Dockerfile` (app + analyst with Claude CLI), `docker-compose.yml` (project `health`, web on 127.0.0.1:8098), `ops/` (setup, deploy, nightly with Israel-time gates, cron install, migration guide). |
-| Tests | `python -m pytest -q` — 272 passing (synthetic data only). |
+| Dashboard | `web/index.html` single page. Home (coach first screen: debriefs, today's schedule + free slots, ski-prep video, nutrition to-dos, progress, compact KPIs), Training, Nutrition, Plan (week placeholder + Places editor), Trends, Lab (old Patterns), Start here (nav only while onboarding is incomplete). Ask is hidden (CrewAI+Gemini backend disabled). Served at `/ui/` by the API locally; by Caddy on the server. |
+| Schedule (WS2) | `src/schedule/` + `src/routes/schedule.py`: reads the study pipeline's `upcoming.json` (never pulls the calendar itself), caches `calendar_events`, `places` table, free slots inside 07:00–20:00 ≥ 25 min with reachable locations minus travel; today's slots carry `past`/`remaining_min`. |
+| Debriefs (WS5) | `src/coach/debriefs.py` (breakdown per kind, vs previous session; exact vs pre-edit FIT flag, refreshed when exact sets arrive), `src/coach/debrief_agent.py` (Claude CLI, no tools, Hebrew coach note ≤120 words), `src/routes/debriefs.py`. |
+| Progress (WS3) | `src/routes/home.py` `GET /api/v1/home/progress`: gap-aware trend weight vs the profile's goal line, needed vs actual rate (flag above 1%/week), waist, key-lift e1RM per session, sessions/week vs `WEEKLY_SESSION_TARGET` + streak. |
+| Server packaging | `Dockerfile` (app + analyst with Claude CLI), `docker-compose.yml` (project `health`, web on 127.0.0.1:8098, study calendar folder mounted read-only into `api`, `coach` job), `ops/` (setup, deploy, nightly with Israel-time gates incl. the hourly daytime `pulse`, cron install, migration guide). |
+| Tests | `python -m pytest -q` — 363 passing (synthetic data only). On Windows with this long folder path run from a `subst` drive (see README → Tests). |
 
 Timeline: food-observation baseline 2026-12-05 → 2026-12-18 (no diet changes), calorie
 target set from logged intake vs trend weight, plan starts ~2026-12-19, goal date end of
@@ -82,7 +85,10 @@ February, ski trip in February (dates in the intake answers).
 `ops/setup.sh init|garmin|claude|up|cron`, then `ops/migrate_from_local.md`
 (pg_dump local `garmin` db → compose db; copy `data/raw/fit`, `data/photos`).
 Done when: `http://127.0.0.1:8098/` on the server shows live data, cron runs morning
-sync (06:30), meals (22:30) and weekly (Sun 07:00) jobs, logs under `logs/`.
+sync (06:30), pulse (hourly 08:15–21:15), meals (22:30) and weekly (Sun 07:00) jobs, logs
+under `logs/`. Check that `~/study/cs/study-briefing/catalog/calendar/upcoming.json` exists
+(study `setup.sh calendar`) so `api` sees it at `/study-calendar`; set `DEBRIEF_START_DATE`
+to the go-live date in `.env`.
 
 ### WS2 — iCal schedule + location-aware availability
 - Find how the study pipeline reads the iCal on the server
@@ -95,6 +101,12 @@ sync (06:30), meals (22:30) and weekly (Sun 07:00) jobs, logs under `logs/`.
   locations reachable from where they are at that time.
 - Endpoints: `GET /api/v1/schedule/today`, `GET /api/v1/schedule/week`.
 - Plan output can be published back as an iCal feed the owner subscribes to.
+- **Status 2026-12-05: built** (see §2). Left: the owner enters their places in Plan →
+  Places (names, the words their calendar uses for each, what is near, travel minutes,
+  home); live check once deployed. The study job pulls the calendar only at 03:30, so
+  events added during the day show up the next morning; if that matters, add more calendar
+  pulls to the study cron (study repo, `server/nightly.sh`), never a second puller here.
+  A timed event without an end blocks nothing (Google always exports an end).
 
 ### WS3 — Dashboard restructure (coach home first)
 - New first screen: **Progress** (trend weight vs goal line, waist, key-lift e1RM,
@@ -108,6 +120,9 @@ sync (06:30), meals (22:30) and weekly (Sun 07:00) jobs, logs under `logs/`.
   view or drop; **Ask** chat uses CrewAI+Gemini (disabled) → rewire to Claude or remove;
   hide "Start here" once onboarding is complete. Training readiness no longer exists.
 - Keep the design system; mobile-first (owner uses a phone).
+- **Status 2026-12-05: built** (see §2). The ski-prep video rotates daily through §6
+  until the owner picks; "Planned session" is a placeholder until WS4. Ask is hidden, not
+  rewired.
 
 ### WS4 — Coach engine (weekly plan)
 - Inputs: intake answers, test results, calendar availability + locations, Garmin load
@@ -131,6 +146,11 @@ sync (06:30), meals (22:30) and weekly (Sun 07:00) jobs, logs under `logs/`.
 - Agent breakdown: strength = sets/volume vs last time, top sets, est. 1RM, HR per set,
   rest; runs = pace/HR/cadence vs history; swims = distance, pace, rests.
 - Store answers + breakdown; feed WS4.
+- **Status 2026-12-05: built** (see §2). The morning and hourly pulse jobs create
+  debriefs; the `coach` job writes the note after the owner answers. A note written on
+  pre-edit FIT sets says it is provisional and is cleared + rewritten once
+  `scripts/load_exact_sets.py` brings the exact sets. Left: email/podcast mention (WS6),
+  and the exact-set pull for new workouts still needs the owner's browser.
 
 ### WS6 — Health podcast
 Reuse the study (`podcast_generate.py`, `podcast_tts.py`) and money (`produce`
@@ -152,7 +172,11 @@ range; report ranges, not false precision), the test-week results, and set re-te
 - ~4% of strength sets stay "unknown"; some Garmin subtype codes have placeholder names
   (`src/fit_activity.py` `_EXTRA_EXERCISES`).
 - `run_sql_query` should run as a read-only DB role.
-- Weight only reaches the DB when the sync job runs.
+- Weight only reaches the DB when the sync job runs (now hourly during the day via `pulse`).
+- The api container has no Claude CLI, so on the server "analyze now" for meals and coach
+  notes only run from the `meals` / `coach` jobs, not on demand from the site.
+- The meal analyzer's advisory lock is database-wide: two test runs against the same DB at
+  the same time make meal tests flaky. Run one pytest at a time.
 - Portfolio repo `garmin/index.html` (public page) has an unpushed redesign; the private
   dashboard is `web/` here. Decide with the owner what the public page should show.
 

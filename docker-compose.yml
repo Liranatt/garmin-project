@@ -8,12 +8,18 @@
 #   sync     the collector: the only service that gets GARMIN_TOKEN        (no Claude)
 #   analyze  correlations + AI insights + email                            (no Garmin key)
 #   meals    meal-photo analysis with Claude Code (analyst image)          (DB + photos; no Garmin key)
+#   coach    post-workout coach notes with Claude Code (analyst image)     (DB only; no Garmin key, no photos)
 #   -- profile "tunnel" --
 #   tunnel   its own Cloudflare Tunnel; token in secrets/cloudflared.env
 #
 # Config comes from .env (read by compose for ${...}); each service lists exactly the variables it needs,
 # so e.g. GARMIN_TOKEN never reaches api or meals. DB settings are built here and override any
 # POSTGRES_* / DATABASE_URL left in .env from the old Heroku / Windows setup.
+#
+# Calendar: the study pipeline (~/study, its own compose project) already pulls the owner's Google Calendar every
+# night into catalog/calendar/upcoming.json. The api mounts that FOLDER read-only (a file mount would keep the
+# old copy after the study job replaces the file) and caches the events in calendar_events. Override the folder
+# with STUDY_CALENDAR_DIR in .env.
 name: health
 
 x-db-env: &db-env
@@ -68,8 +74,16 @@ services:
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-}
       PHOTOS_DIR: /app/data/photos     # read-write: the api stores uploaded meal photos here
       MEAL_TZ: ${MEAL_TZ:-Asia/Jerusalem}
+      STUDY_CALENDAR_JSON: /study-calendar/upcoming.json
+      SCHEDULE_TZ: ${SCHEDULE_TZ:-Asia/Jerusalem}
+      TRAINING_WINDOW: ${TRAINING_WINDOW:-07:00-20:00}
+      MIN_SLOT_MIN: ${MIN_SLOT_MIN:-25}
+      WEEKLY_SESSION_TARGET: ${WEEKLY_SESSION_TARGET:-3}
+      DEBRIEF_START_DATE: ${DEBRIEF_START_DATE:-}
+      DEBRIEF_SKIP_TYPES: ${DEBRIEF_SKIP_TYPES:-walking}
     volumes:
       - ./data:/app/data               # CSV, raw FIT/JSON, photos (rw)
+      - ${STUDY_CALENDAR_DIR:-${HOME}/study/cs/study-briefing/catalog/calendar}:/study-calendar:ro
     command: ["uvicorn", "src.api:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
     depends_on:
       db:
@@ -133,6 +147,21 @@ services:
       - ./data/photos:/app/data/photos:ro   # photos only, read-only: no CSV/FIT data, no write access
       - ./state/claude-home:/home/node # `claude auth login` state (ops/setup.sh claude)
     command: ["python", "scripts/analyze_meals.py"]
+
+  coach:
+    <<: *job
+    image: health-analyst:latest       # built by the meals service (same Dockerfile target)
+    env_file:
+      - path: secrets/claude.env
+        required: false
+    environment:
+      <<: *db-env
+      HOME: /home/node
+      DEBRIEF_MODEL: ${DEBRIEF_MODEL:-sonnet}
+      CLAUDE_BIN: ${CLAUDE_BIN:-}
+    volumes:
+      - ./state/claude-home:/home/node # the same Claude login as meals; no data/ or photos
+    command: ["python", "-m", "src.coach.debrief_agent"]
 
   tunnel:
     image: cloudflare/cloudflared:2026.7.1

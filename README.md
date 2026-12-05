@@ -136,6 +136,9 @@ Core tables (created idempotently by `src/base_schema.py` and `src/enhanced_sche
 | `matrix_summaries`, `correlation_results` | Stored correlation output |
 | `agent_recommendations` | Parsed recommendations with target metrics and expected direction |
 | `weekly_summaries` | Aggregated weekly stats and the AI insight text |
+| `calendar_events`, `calendar_sync_state` | Cache of the owner's calendar, read from the study pipeline's `upcoming.json` (`src/schedule/`); past rows stay as history |
+| `places` | Where the owner spends the day: calendar match terms, reachable training locations, travel minutes, home flag |
+| `workout_debriefs` | One row per workout: the owner's answers (feeling, RPE, enjoyment, pain/notes, swim stroke split), the computed breakdown and the coach note (`src/coach/`) |
 
 Activity columns are mapped from fetcher names to table names by `ACTIVITY_DB_MAP` in `src/enhanced_fetcher.py`.
 
@@ -154,6 +157,17 @@ FastAPI app in `src/api.py`. Served locally with `uvicorn src.api:app`; the `Pro
 | POST | `/api/v1/chat` | Submit a question; returns `{"job_id": "..."}` |
 | GET | `/api/v1/chat/status/{job_id}` | Poll: `status` is `running`, `done` or `error`; `answer` holds the result when finished |
 | GET | `/api/v1/admin/migration-audit` | Database schema migration status |
+
+Coach endpoints (the dashboard's Home screen):
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/v1/home/progress` | Trend weight vs the goal line, waist, key-lift e1RM per session, sessions per week vs `WEEKLY_SESSION_TARGET` and the streak |
+| GET | `/api/v1/schedule/today`, `/schedule/day?date=`, `/schedule/week?start=` | Calendar events, the day's base place, free slots inside `TRAINING_WINDOW` (default 07:00-20:00, at least 25 min) with the training locations reachable from where the owner is, minus travel |
+| POST | `/api/v1/schedule/refresh` | Re-read the calendar file now (GETs also re-read it when the file changed) |
+| GET, POST, PUT, DELETE | `/api/v1/places[/{id}]` | Places and what is near each: `building_gym`, `home_bodyweight`, `big_gym`, `pool`, `building_pilates`, `outdoor_run` |
+| GET | `/api/v1/debriefs?status=pending` | Post-workout debriefs with their breakdown |
+| POST | `/api/v1/debriefs/{id}/answer`, `/skip`, `/recompute`; `/api/v1/debriefs/scan` | Answer (feeling 1-5, RPE 1-10, enjoyment 1-5, notes, swim stroke split), skip, rebuild after the exact sets arrive, create debriefs for new workouts |
 
 Chat runs as a background job. The chat agent tries a multi-agent crew first, then a single agent, then a deterministic answer from the database. The frontend field expectations are documented in `docs/frontend_integration_contract.md` (last verified 2026-03-01, so check it against the code before relying on it).
 
@@ -174,7 +188,9 @@ For the math and the design rationale, see:
 python -m pytest -q
 ```
 
-123 tests pass. They cover the Personal API client, the fetcher and upserts, the correlation math, the API contract, the weekly pipeline, the email notifier, and agent tools. The integration tests in `tests/integration/` may need a database.
+363 tests pass (synthetic data only). They cover the Personal API client, the fetcher and upserts, the correlation math, the API contract, the weekly pipeline, the email notifier, agent tools, meals, onboarding, the schedule and free-slot math, debriefs and the home progress math. Tests that need PostgreSQL create a temporary schema and are skipped without a database. The integration tests in `tests/integration/` may need a database.
+
+On Windows, a project folder with a very long path can make the venv's compiled modules fail to load ("The filename or extension is too long"). Map the folder to a drive letter and run from there: `subst K: <project folder>`, then `K:\.venv\Scripts\python.exe -m pytest -q`.
 
 ## Known limitations
 
@@ -221,6 +237,7 @@ The whole stack runs on the home server (`liranserver.home`) with docker compose
 | `sync` | Garmin collector: `weekly_sync.py --fetch --days 3`. The only service with `GARMIN_TOKEN` | profile `jobs` |
 | `analyze` | `weekly_sync.py --analyze` (correlations, insights, email) | profile `jobs` |
 | `meals` | `scripts/analyze_meals.py` in the analyst image (Claude Code CLI). Gets the DB and photos, not the Garmin key | profile `jobs` |
+| `coach` | `python -m src.coach.debrief_agent` in the analyst image: coach notes for answered debriefs. DB only | profile `jobs` |
 | `tunnel` | Cloudflare Tunnel (cloudflared) | profile `tunnel` |
 
 Images: `health-app` (python 3.12, requirements without streamlit/pytest) and `health-analyst` (the app image plus
@@ -232,6 +249,9 @@ Meal photos: `api` writes uploads to `data/photos` (read-write); `meals` gets on
 Claude login in `state/claude-home`. `MEAL_TZ`, `MEAL_MODEL` and `CLAUDE_BIN` come from `.env` (see `.env.example`).
 Each service lists the `.env` variables it needs in `docker-compose.yml`; the database address is built there from
 `HEALTH_DB_*`, so any old `POSTGRES_*` / `DATABASE_URL` in `.env` is ignored by the containers.
+Calendar: the study pipeline on the same server already pulls the Google Calendar every night into
+`~/study/cs/study-briefing/catalog/calendar/upcoming.json`. `api` mounts that folder read-only at `/study-calendar`
+(set `STUDY_CALENDAR_DIR` in `.env` if it lives elsewhere); the health stack never downloads the calendar itself.
 
 ### First-time setup
 
@@ -265,16 +285,19 @@ the right Israel hour continue:
 
 | Job | Israel time | Does |
 | --- | --- | --- |
-| `ops/nightly.sh morning` | daily 06:30 | `sync` (last 3 days), then `analyze` without the email |
-| `ops/nightly.sh meals` | daily 22:30 | meal-photo analysis |
+| `ops/nightly.sh morning` | daily 06:30 | `sync` (last 3 days), calendar refresh, debriefs for new workouts, then `analyze` without the email |
+| `ops/nightly.sh pulse` | hourly 08:15-21:15 | `sync` (today), calendar refresh, debriefs for new workouts, coach notes for answered debriefs (Claude runs only when there is one) |
+| `ops/nightly.sh meals` | daily 22:30 | meal-photo analysis, coach notes |
 | `ops/nightly.sh weekly` | Sunday 07:00 | `sync` for 7 days, then `analyze` with the weekly email |
 
-Every step runs even if an earlier one failed, under a `flock`. Run any mode by hand: `ops/nightly.sh morning`.
+Every step runs even if an earlier one failed, under a `flock` (the pulse skips its hour quietly while another run
+holds it). The calendar and debrief steps run inside the running `api` container. Run any mode by hand:
+`ops/nightly.sh morning`.
 
 ### Logs
 
 ```bash
-ls logs/                                   # <date>-morning.log, -meals.log, -weekly.log (kept 60 days)
+ls logs/                                   # <date>-morning.log, -pulse.log, -meals.log, -weekly.log (kept 60 days)
 grep -l '!! step failed' logs/*.log        # which runs had a failing step
 tail -n 40 logs/$(date +%F)-morning.log
 docker compose logs --tail 50 api          # the api
