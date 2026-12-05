@@ -167,6 +167,10 @@ Coach endpoints (the dashboard's Home screen):
 | POST | `/api/v1/schedule/refresh` | Re-read the calendar file now (GETs also re-read it when the file changed) |
 | GET, POST, PUT, DELETE | `/api/v1/schedule/events[/{id}]` | The owner's own calendar entries (work, plans; kind, place, notes, optional weekly repeat until a date); times are local Israel time |
 | GET, POST, PUT, DELETE | `/api/v1/places[/{id}]` | Places and what is near each: `building_gym`, `home_bodyweight`, `big_gym`, `pool`, `building_pilates`, `outdoor_run` |
+| GET | `/api/v1/workouts/templates`, `/workouts?start=&end=`, `/workouts/day?date=`, `/workouts/{id}` | Workouts the owner runs from the site; templates = the test sessions (back, legs, chest, arms + shoulders, running, swimming, mobility) |
+| POST, PATCH, DELETE | `/api/v1/workouts[/{id}]` | Plan a session on a day (optionally from a training calendar entry), move it, finish (`status: done`) or skip it |
+| PUT, DELETE | `/api/v1/workouts/{id}/items/{item}/sets/{n}` | One attempt of an item: weight / reps / time, done; extra exercises are items `x:<exercise_key>`. The best attempt of a test goes to `fitness_tests`. The owner's sets are the source of truth: once the workout is matched to its Garmin activity, `strength_sets_truth` replaces Garmin's set list (exercise names included); Garmin keeps HR and duration |
+| GET | `/api/v1/performance` | The Performance view: key lifts, weekly hard sets per muscle group (10-20 band), adherence to committed training entries, weekly load (minutes, RPE x minutes), running efficiency, swim pace, resting HR vs its 28-day baseline, check-in sleep, weight/waist/protein, test results first vs latest |
 | GET | `/api/v1/debriefs?status=pending` | Post-workout debriefs with their breakdown |
 | POST | `/api/v1/debriefs/{id}/answer`, `/skip`, `/recompute`; `/api/v1/debriefs/scan` | Answer (feeling 1-5, RPE 1-10, enjoyment 1-5, notes, swim stroke split), skip, rebuild after the exact sets arrive, create debriefs for new workouts |
 
@@ -290,6 +294,7 @@ the right Israel hour continue:
 | `ops/nightly.sh pulse` | hourly 08:15-21:15 | `sync` (today), calendar refresh, debriefs for new workouts, coach notes for answered debriefs (Claude runs only when there is one) |
 | `ops/nightly.sh meals` | daily 22:30 | meal-photo analysis, coach notes |
 | `ops/nightly.sh weekly` | Sunday 07:00 | `sync` for 7 days, then `analyze` with the weekly email |
+| `ops/calendar_pull.sh` | every 15 min, 06:00-23:59 | the study pipeline's Google Calendar pull (one copy of the calendar; the api re-reads it when it changes) |
 
 Every step runs even if an earlier one failed, under a `flock` (the pulse skips its hour quietly while another run
 holds it). The calendar and debrief steps run inside the running `api` container. Run any mode by hand:

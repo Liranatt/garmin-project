@@ -56,6 +56,8 @@ Coaching rules (the owner was explicit — see memory `coach-intake-first`):
 | Schedule (WS2) | `src/schedule/` + `src/routes/schedule.py`: reads the study pipeline's `upcoming.json` (never pulls the calendar itself), caches `calendar_events`, `places` table, free slots inside 07:00–20:00 ≥ 25 min with reachable locations minus travel; today's slots carry `past`/`remaining_min`. |
 | Calendar (2026-12-05) | Calendar view in the site (phone agenda, desktop week grid). Three sources merged per day: Google (`calendar_events`), the study pipeline's iCal feed (`study_feed.py`: classes, exams, deadlines, academic calendar, read from `~/study/site/cal/*.ics` mounted at `/study-feed`), and the owner's own entries (`schedule_events`, optional weekly repeat; `own_events.py`). Deadlines/all-day never block. |
 | Public access | https://health.liranattar.dev — own Cloudflare tunnel `health` (server connector, route → `http://web:80`) + Caddy basic auth (`ops/setup.sh site-password`). liranattar.dev (Portfolio repo, GitHub Pages) has a "My apps" section linking Health / Money / Study. |
+| Site (2026-12-06) | Hebrew RTL throughout; Google-style week calendar; Google Calendar pulled every 15 min via the study script (`ops/calendar_pull.sh`), only calendars in `CALENDAR_INCLUDE` count (other people's shared calendars stay out). Lab removed → **Performance** view (`/api/v1/performance`); Trends trimmed to resting HR, steps, weight, check-in sleep. |
+| Workout log | `src/coach/workouts.py`, `src/routes/workouts.py`, `workout_schema.py`. Sessions = the first test workouts (`onboarding.TEST_SESSIONS`/`TEST_CATALOGUE`: back, legs, chest, arms+shoulders, run, swim, mobility, Hebrew instructions + rep-max protocol). A training calendar entry picks its workout; the site shows each as a collapsible bookmark with checkboxes, weight/reps/time, attempts and extra exercises (`x:<exercise>`). **The owner's log is the source of truth** (owner's rule): once matched to the Garmin activity (debrief scan), `strength_sets_truth` replaces Garmin's whole set list incl. exercise names; Garmin keeps HR/duration. Best attempt of a test → `fitness_tests`. |
 | Debriefs (WS5) | `src/coach/debriefs.py` (breakdown per kind, vs previous session; exact vs pre-edit FIT flag, refreshed when exact sets arrive), `src/coach/debrief_agent.py` (Claude CLI, no tools, Hebrew coach note ≤120 words), `src/routes/debriefs.py`. |
 | Progress (WS3) | `src/routes/home.py` `GET /api/v1/home/progress`: gap-aware trend weight vs the profile's goal line, needed vs actual rate (flag above 1%/week), waist, key-lift e1RM per session, sessions/week vs `WEEKLY_SESSION_TARGET` + streak. |
 | Server packaging | `Dockerfile` (app + analyst with Claude CLI), `docker-compose.yml` (project `health`, web on 127.0.0.1:8098, study calendar folder mounted read-only into `api`, `coach` job), `ops/` (setup, deploy, nightly with Israel-time gates incl. the hourly daytime `pulse`, cron install, migration guide). |
@@ -142,6 +144,11 @@ to the go-live date in `.env`.
   rewired.
 
 ### WS4 — Coach engine (weekly plan)
+- **Owner's process (2026-12-05):** the owner fills the calendar with the week (work; classes/
+  exams/Google arrive by themselves), then enters the training times they commit to (kind
+  "training"), assigns each the session to run, and logs it on the site. First the four test
+  sessions; swim/run/pilates at times the owner picks. Review everything with the owner after
+  the first week of data. Plan workouts later reuse the same workout log (new templates).
 - Inputs: intake answers, test results, calendar availability + locations, Garmin load
   and recovery (resting HR, HRV only when worn at night, subjective sleep), meal log.
 - Output: schema-validated weekly plan JSON stored in `training_plans`, rendered on the
