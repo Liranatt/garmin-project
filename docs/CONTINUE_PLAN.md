@@ -89,6 +89,16 @@ sync (06:30), pulse (hourly 08:15–21:15), meals (22:30) and weekly (Sun 07:00)
 under `logs/`. Check that `~/study/cs/study-briefing/catalog/calendar/upcoming.json` exists
 (study `setup.sh calendar`) so `api` sees it at `/study-calendar`; set `DEBRIEF_START_DATE`
 to the go-live date in `.env`.
+- **Status 2026-12-05: deployed** at `~/health` on the server. Local DB restored (row
+  counts matched), `data/raw` copied, Garmin key + `DEBRIEF_START_DATE` in `.env`, Claude
+  logged in (`state/claude-home`), cron installed, first morning run clean. The code was
+  copied with `git bundle` (origin still points at GitHub), so until the commits are pushed
+  `ops/deploy.sh` (git pull from GitHub) has nothing new to pull: push first, or ship a
+  bundle again (`git bundle create x.bundle <server-head>..main`, then
+  `git pull --ff-only x.bundle main` + `docker compose --profile jobs build` + `up -d`).
+  Viewing: the site binds 127.0.0.1:8098 only; from the PC use
+  `ssh -N -L 8098:127.0.0.1:8098 liranatt@liranserver.home` → http://localhost:8098. The phone
+  needs Cloudflare Tunnel + Access (owner's call) — not started.
 
 ### WS2 — iCal schedule + location-aware availability
 - Find how the study pipeline reads the iCal on the server
