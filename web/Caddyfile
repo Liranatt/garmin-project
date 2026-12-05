@@ -1,7 +1,9 @@
 # Health dashboard (container health-web, 127.0.0.1:8098 on the server; reached remotely via Cloudflare Tunnel).
 #   /                      web/ (index.html), static
 #   /api/*  /health-check  reverse proxy to the FastAPI container
-# No password here: put Cloudflare Access in front of the tunnel (see README, Server deployment).
+# Password: secrets/web/site_auth (ops/setup.sh site-password; a bcrypt hash made by caddy hash-password), the
+# same scheme as the money and study sites. While it is missing the site has no password, so ops/setup.sh tunnel
+# refuses to start the tunnel without it. Cloudflare Access can be added in front later.
 {
 	admin off
 	auto_https off
@@ -16,6 +18,9 @@
 		Referrer-Policy "no-referrer"
 		-Server
 	}
+
+	# a glob, so a missing file is not an error (setup.sh writes no other file starting with site_auth)
+	import /secrets/site_auth*
 
 	# A day of meal photos in one request needs room. Applies to every proxied request body.
 	request_body {
@@ -33,6 +38,9 @@
 	}
 	handle /health-check {
 		reverse_proxy api:8000
+	}
+	handle /Caddyfile {
+		respond 404
 	}
 	handle {
 		root * /srv

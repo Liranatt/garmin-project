@@ -23,7 +23,7 @@ esac
 
 export HEALTH_UID="$(id -u)" HEALTH_GID="$(id -g)"
 export PATH="/usr/local/bin:/usr/bin:/bin:$PATH"
-mkdir -p logs data/photos state/claude-home secrets
+mkdir -p logs data/photos state/claude-home secrets/web
 
 DAY="$(TZ=Asia/Jerusalem date +%F)"
 LOG="logs/${DAY}-${MODE}.log"
