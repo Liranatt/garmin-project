@@ -37,7 +37,23 @@ CREATE TABLE IF NOT EXISTS calendar_sync_state (
     source_path TEXT,
     n_events INTEGER,
     error TEXT
-)
+);
+
+CREATE TABLE IF NOT EXISTS schedule_events (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    start_at TIMESTAMPTZ NOT NULL,
+    end_at TIMESTAMPTZ NOT NULL,
+    all_day BOOLEAN NOT NULL DEFAULT FALSE,
+    kind TEXT NOT NULL DEFAULT 'personal',
+    place TEXT,
+    notes TEXT,
+    repeat_weekly_until DATE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_schedule_events_start ON schedule_events (start_at)
 """
 
 

@@ -17,6 +17,8 @@ DEFAULT_TZ = "Asia/Jerusalem"
 DEFAULT_WINDOW = "07:00-20:00"
 DEFAULT_MIN_SLOT = 25
 MAX_SESSION_MIN = 60
+# event fields copied untouched into the day payload (which calendar it came from, editable id, ...)
+PASS_THROUGH = ("source", "id", "kind", "category", "notes", "repeat_weekly_until", "blocks", "uid")
 FULL_FROM_MIN = 45
 
 Place = Dict[str, Any]
@@ -170,7 +172,7 @@ def compute_day(day: date, events: Sequence[Event], places: Sequence[Place], *, 
     # timed events intersecting the window (with a positive duration to block)
     timed = []
     for e in events:
-        if e.get("all_day") or e.get("end") is None:
+        if e.get("all_day") or e.get("end") is None or e.get("blocks") is False:
             continue
         s, en = _utc(e["start"], tz), _utc(e["end"], tz)
         if en <= s or en <= w0 or s >= w1:
@@ -226,6 +228,7 @@ def compute_day(day: date, events: Sequence[Event], places: Sequence[Place], *, 
 
     ev_out = []
     for e in sorted(events, key=lambda x: (not x.get("all_day"), _sort_key(x["start"], tz))):
+        extra = {k: e[k] for k in PASS_THROUGH if k in e}
         if e.get("all_day"):
             if not _all_day_covers(e, day, tz):
                 continue
@@ -235,7 +238,8 @@ def compute_day(day: date, events: Sequence[Event], places: Sequence[Place], *, 
                            "end": (None if en is None else
                                    (en.astimezone(tz).date() if isinstance(en, datetime) else en).isoformat()),
                            "all_day": True, "title": e.get("title"), "location": e.get("location"),
-                           "place": (match_place(e.get("title"), e.get("location"), places) or {}).get("name")})
+                           "place": (match_place(e.get("title"), e.get("location"), places) or {}).get("name"),
+                           **extra})
         else:
             s = _utc(e["start"], tz)
             en = _utc(e["end"], tz) if e.get("end") is not None else None
@@ -244,7 +248,8 @@ def compute_day(day: date, events: Sequence[Event], places: Sequence[Place], *, 
                 continue
             ev_out.append({"start": _iso(s, tz), "end": _iso(en, tz) if en else None, "all_day": False,
                            "title": e.get("title"), "location": e.get("location"),
-                           "place": (match_place(e.get("title"), e.get("location"), places) or {}).get("name")})
+                           "place": (match_place(e.get("title"), e.get("location"), places) or {}).get("name"),
+                           **extra})
 
     free = sum(s["minutes"] for s in slots)
     return {"date": day.isoformat(), "base_place": base["name"] if base else None, "events": ev_out,

@@ -304,8 +304,6 @@ textarea.inp { resize: vertical; border-radius: 14px; }
 .evl .tm { font: 600 13px var(--num); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .slotc { border: 1.5px solid var(--line); border-radius: 18px; padding: 12px 14px; display: grid; gap: 8px; } .slotc.now { border-color: var(--accent); } .slotc.past { opacity: .55; }
 .opt { display: grid; gap: 4px; padding-top: 8px; border-top: 1px dashed var(--line); } .opt:first-of-type { border-top: 0; padding-top: 0; }
-.vid { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; }
-.vid label { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; } .vid input { width: 20px; height: 20px; accent-color: var(--accent); }
 .lrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); } .lrow:first-of-type { border-top: 0; } .lrow .v { font: 700 15px var(--num); text-align: end; }
 .wbars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; align-items: end; }
 .wb { display: grid; gap: 4px; justify-items: center; font-size: 11.5px; color: var(--ink-3); }
@@ -316,6 +314,51 @@ textarea.inp { resize: vertical; border-radius: 14px; }
 .sub { margin: 18px 0 8px; font: 700 13px var(--txt); color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
 .plc { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; } .plc:first-of-type { border-top: 0; }
 .pform { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); background: var(--sunk); border-radius: 16px; padding: 14px; margin-top: 10px; } .pform .f { display: grid; gap: 4px; align-content: start; } .pform .f.wide, .pform .chat-actions { grid-column: 1 / -1; } .pform .inp { background: var(--card); }
+
+/* calendar */
+.cc-work { --c: #2a78d6; } .cc-study { --c: #7c5cff; } .cc-personal { --c: #c77dba; } .cc-social { --c: #eb6834; } .cc-training { --c: #0fa77a; } .cc-other { --c: #64748b; }
+.cc-class { --c: #19b6d9; } .cc-feed { --c: #19b6d9; } .cc-exam { --c: #d6334a; } .cc-deadline { --c: #d6334a; } .cc-google { --c: #e0a100; }
+.cal-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cal-nav .iconbtn { width: 42px; height: 42px; font-size: 24px; padding-bottom: 3px; }
+#calTitle { font-size: clamp(32px, 5.4vw, 56px); }
+.cal-addtop { display: none; } .cal-wide { display: none; }
+.card.calc { padding: 14px; } .cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; font-size: 12.5px; color: var(--ink-3); align-items: center; }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; } .cal-legend .sw { width: 12px; height: 12px; border-radius: 4px; background: var(--c); } .cal-legend .sw.out { background: transparent; border: 2px solid var(--c); } .cal-legend .sw.free { background: transparent; border: 1.5px dashed var(--ink-3); }
+.cal-note { padding: 8px 14px; border-radius: 14px; background: var(--warn-soft); color: var(--ink); font-size: 13px; margin-bottom: 8px; }
+.cdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 14px; }
+.cday { position: relative; display: grid; justify-items: center; gap: 1px; padding: 8px 0 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--sunk); color: var(--ink-2); cursor: pointer; font: 600 11.5px var(--txt); min-width: 0; }
+.cday b { font: 800 17px var(--num); color: var(--ink); } .cday.today { border-color: var(--accent); }
+.cday[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); } .cday[aria-pressed="true"] b { color: var(--bg); }
+.cday i { position: absolute; bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.cday[aria-pressed="true"] i { background: var(--mint); }
+.cagenda { display: grid; gap: 8px; }
+.cev { display: grid; gap: 2px; width: 100%; text-align: start; border: 0; border-inline-start: 4px solid var(--c, var(--ink-3)); background: color-mix(in srgb, var(--c, var(--ink-3)) 16%, var(--card)); color: var(--ink); border-radius: 12px; padding: 9px 12px; cursor: pointer; font: 600 14.5px/1.3 var(--txt); min-width: 0; }
+.cev .ct { font: 600 12.5px var(--num); color: var(--ink-3); font-variant-numeric: tabular-nums; } .cev .cn { overflow-wrap: anywhere; } .cev .cm { font: 500 12.5px var(--txt); color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.cev.cc-exam { background: var(--c); color: #fff; } .cev.cc-exam .ct, .cev.cc-exam .cm { color: rgba(255,255,255,.88); }
+.cev.cc-deadline { background: transparent; border: 1.5px solid var(--c); border-inline-start-width: 4px; }
+.cpill { gap: 6px; } .cpill .dot { background: var(--c, var(--ink-3)); }
+.cfree { border: 1.5px dashed var(--line); background: transparent; border-radius: 12px; padding: 8px 12px; color: var(--ink-3); font: 600 13px var(--num); text-align: start; cursor: pointer; }
+.cfree:hover { border-color: var(--accent); color: var(--accent); }
+.cadd { width: 100%; justify-content: center; padding: 14px 18px; font-size: 16px; margin-top: 14px; }
+.cdaylabel { font: 700 13px var(--txt); color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin: 2px 0 10px; }
+.cg { display: grid; grid-template-columns: 46px repeat(7, minmax(0, 1fr)); }
+.cg-h { padding: 4px 6px 8px; text-align: center; font: 600 12px var(--txt); color: var(--ink-3); border-inline-start: 1px solid var(--line); } .cg-h b { display: block; font: 800 20px var(--num); color: var(--ink); } .cg-h.today b { color: var(--accent); }
+.cg-s { border-inline-start: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 2px 3px 6px; display: grid; gap: 3px; align-content: start; min-height: 8px; min-width: 0; }
+.cg-s .cev { padding: 3px 7px; font-size: 12px; border-radius: 8px; gap: 0; } .cg-s .cev .cm { display: none; } .cg-s .cev .ct { display: inline; margin-inline-end: 5px; }
+.cg-gut { position: relative; } .cg-gut span { position: absolute; inset-inline-end: 6px; font: 600 11px var(--num); color: var(--ink-3); transform: translateY(-7px); }
+.cg-col { position: relative; border-inline-start: 1px solid var(--line); cursor: cell; background-image: repeating-linear-gradient(to bottom, transparent 0 47px, var(--line) 47px 48px); min-width: 0; }
+.cg-col.today { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
+.cslot { position: absolute; inset-inline: 2px; border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 8px; pointer-events: none; }
+.cg-col .cev { position: absolute; padding: 3px 6px; font-size: 12px; border-radius: 8px; overflow: hidden; gap: 0; width: auto; }
+.cg-col .cev .cn { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } .cg-col .cev .ct { font-size: 11px; }
+.cg-col .cev.cc-deadline { border-width: 1.5px; border-inline-start-width: 4px; }
+.cal-ov { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
+.cal-sheet { background: var(--card); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; border-radius: 22px 22px 0 0; border: 1px solid var(--line); padding: 20px 18px calc(22px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 900px) { .cal-ov { align-items: center; } .cal-sheet { border-radius: 22px; padding: 24px; } }
+body.cal-lock { overflow: hidden; }
+.cal-f { display: grid; gap: 14px; margin-top: 14px; } .cal-f .f { display: grid; gap: 5px; align-content: start; min-width: 0; } .cal-r2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cal-dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px 12px; margin: 14px 0 0; } .cal-dl dt { color: var(--ink-3); font-size: 13px; font-weight: 600; } .cal-dl dd { margin: 0; overflow-wrap: anywhere; }
+@media (min-width: 900px) { .cal-phone { display: none; } .cal-wide { display: block; } .cal-addtop { display: inline-flex; } .card.calc { padding: 16px; } }
 
 /* chat */
 .chat-log { display: grid; gap: 10px; max-height: 480px; overflow-y: auto; padding: 4px 2px 12px; align-content: start; }
@@ -385,6 +428,7 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
     <button class="brand" id="brand" aria-label="Back to Home">health<b>/</b></button>
     <nav class="nav" id="nav" aria-label="Sections">
       <a href="#home" data-v="home">Home</a>
+      <a href="#calendar" data-v="calendar">Calendar</a>
       <a href="#training" data-v="training">Training</a>
       <a href="#nutrition" data-v="nutrition">Nutrition</a>
       <a href="#plan" data-v="plan">Plan</a>
@@ -443,6 +487,22 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
       <div class="rows" id="recentWorkouts"></div>
     </div>
   </div>
+</section>
+
+<!-- CALENDAR -->
+<section class="view" id="v-calendar" hidden>
+  <div class="hero">
+    <div><span class="eyebrow">Calendar</span><h1 id="calTitle">&nbsp;</h1></div>
+    <div class="cal-nav">
+      <button class="iconbtn" type="button" data-act="cal-prev" aria-label="Previous week">&lsaquo;</button>
+      <button class="btn ghost" type="button" data-act="cal-today">This week</button>
+      <button class="iconbtn" type="button" data-act="cal-next" aria-label="Next week">&rsaquo;</button>
+      <button class="btn acc cal-addtop" type="button" data-act="cal-add">+ Add</button>
+    </div>
+  </div>
+  <div id="calNotes"></div>
+  <div class="stackv"><div class="card calc" id="calBody"><div class="skeleton" style="height:260px"></div></div></div>
+  <div class="cal-legend" id="calLegend" aria-label="Legend"></div>
 </section>
 
 <!-- TRENDS -->
@@ -617,6 +677,7 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
 
 <div class="lb" id="lb" hidden><button class="lbx" type="button" aria-label="Close photo">&times;</button><img id="lbImg" alt="Meal photo, full size" /></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="cal-ov" id="calOv" hidden><div class="cal-sheet" id="calSheet" role="dialog" aria-modal="true" aria-labelledby="calSheetT"></div></div>
 
 <!-- PLAN -->
 <section class="view" id="v-plan" hidden>
@@ -815,14 +876,6 @@ const FRIENDLY_LOC = { building_gym: "Building gym", home_bodyweight: "Home, bod
 const LOC_KEYS = ["building_gym", "home_bodyweight", "big_gym", "pool", "building_pilates", "outdoor_run"];
 const locLabel = (k) => FRIENDLY_LOC[k] || String(k).replace(/_/g, " ");
 const KIND_LABEL = { focused: "25–30 min supersets", full: "up to 60 min" };
-const SKI_VIDEOS = [
-  { id: "GlXqERvdTaM", t: "Squats", len: "4:27" }, { id: "hRYe24R0TAs", t: "Knee stability and balance", len: "4:36" },
-  { id: "iNRMOY0YF50", t: "Strength and balance", len: "2:21" }, { id: "qvlf1pq9gXU", t: "Wall sit", len: "0:46" },
-  { id: "GKVovgiq0Mw", t: "Lateral jumps", len: "0:44" }, { id: "Mc-kAjA383Y", t: "Hip mobility", len: "10:42" },
-  { id: "PdocnI5B54I", t: "Ankle mobility", len: "10:00" }, { id: "vXQecGpR5dY", t: "Hip mobility", len: "11:29" },
-];
-const VIDEO_KEY = "health-video-done";
-const videoOfDay = (iso) => { const p = iso.split("-").map(Number); return SKI_VIDEOS[Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 864e5) % SKI_VIDEOS.length]; };
 const hm = { debs: [], ans: {}, places: null, prog: null, ci: null, nutP: null };
 const hhmm = (iso) => String(iso || "").slice(11, 16);
 const signed = (v, d = 1) => { if (v == null || !Number.isFinite(v)) return ""; const a = Math.round(Math.abs(v) * 10 ** d) / 10 ** d; return (a === 0 ? "±" : v > 0 ? "+" : "−") + a; };
@@ -939,18 +992,15 @@ function slotCard(s) {
   return `<div class="slotc ${now ? "now" : ""} ${s.past ? "past" : ""}"><div class="head" style="margin:0"><b class="num">${esc(hhmm(s.start))}–${esc(hhmm(s.end))}</b><span>${now ? `<span class="pill acc">${esc(s.remaining_min)} min left</span> ` : ""}<span class="muted">${esc(s.minutes)} min free</span></span></div>${opts}</div>`;
 }
 function todayHtml(day, pl, today) {
-  const evs = (day.events || []).map((e) => `<div class="evl"><span class="tm">${e.all_day ? "All day" : esc(hhmm(e.start) + (e.end ? "–" + hhmm(e.end) : ""))}</span><span><span dir="auto">${esc(e.title || "Untitled")}</span>${e.place ? ` <span class="pill soft" dir="auto">${esc(e.place)}</span>` : ""}</span></div>`).join("");
+  const evs = (day.events || []).map((e) => `<div class="evl"><span class="tm">${e.all_day ? "All day" : esc(hhmm(e.start) + (e.end ? "–" + hhmm(e.end) : ""))}</span><span>${calPill(e)} <span dir="auto">${esc(e.title || "Untitled")}</span>${e.place ? ` <span class="pill soft" dir="auto">${esc(e.place)}</span>` : ""}</span></div>`).join("");
   const slots = day.slots || [], live = slots.filter((s) => !s.past), past = slots.filter((s) => s.past);
   const slotsHtml = (live.length ? `<div class="stackv" style="gap:10px">${live.map(slotCard).join("")}</div>` : `<div class="muted">${past.length ? "No free slots left today." : "No free slots today."}</div>`)
     + (past.length ? `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Earlier today (${past.length})</summary><div class="stackv" style="gap:10px;margin-top:8px">${past.map(slotCard).join("")}</div></details>` : "");
-  const v = videoOfDay(today); let done = false; try { done = localStorage.getItem(VIDEO_KEY) === today; } catch (e) {}
   return `${sectionHead("Today", `<span class="muted">${day.base_place ? "Base: " + esc(day.base_place) : ""}</span>`)}
     ${calendarNotice(day.calendar, pl && !(pl.items || []).length)}
-    <div class="sub">Calendar</div>${evs || '<div class="muted">No events on the calendar today.</div>'}
+    <div class="sub">Calendar</div>${evs || '<div class="muted">No events on the calendar today.</div>'}<div style="margin-top:8px"><a href="#calendar">Open calendar &rarr;</a></div>
     <div class="sub">Free slots</div>${slotsHtml}
     <div class="sub">Planned session</div><div class="finding">No plan yet: the weekly plan starts after the food baseline and the fitness-test week. <a href="#plan">Plan</a></div>
-    <div class="sub">Ski-prep video of the day</div>
-    <div class="vid"><span><b>${esc(v.t)}</b> <span class="muted">${esc(v.len)}</span><br><a href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener noreferrer">Watch on YouTube &#8599;</a></span><label><input type="checkbox" id="vidDone" ${done ? "checked" : ""} />Done today</label></div>
     <div class="sub">Nutrition to-dos</div><div id="hNutri"><div class="skeleton" style="height:40px"></div></div>`;
 }
 async function homeToday() {
@@ -1104,7 +1154,6 @@ function initHome() {
     if (!e.target.matches("[data-stroke]")) return; const card = e.target.closest("[data-deb]"); let t = 0; card.querySelectorAll("[data-stroke]").forEach((i) => { t += Number(i.value) || 0; });
     const pill = card.querySelector("[data-total]"); pill.textContent = "Total " + Math.round(t * 10) / 10; pill.className = "pill " + (Math.abs(t - 100) <= 1 ? "up" : "warn");
   });
-  $("v-home").addEventListener("change", (e) => { if (e.target.id === "vidDone") { try { if (e.target.checked) localStorage.setItem(VIDEO_KEY, localISO(new Date())); else localStorage.removeItem(VIDEO_KEY); } catch (err) {} } });
   $("placesCard").addEventListener("click", (e) => {
     const chip = e.target.closest("[data-loc]"); if (chip) { chip.setAttribute("aria-pressed", String(chip.getAttribute("aria-pressed") !== "true")); return; }
     const b = e.target.closest("[data-act]"); if (!b) return; const act = b.dataset.act;
@@ -1957,9 +2006,211 @@ function initStart() {
   });
 }
 
+/* ─── CALENDAR (week) ────────────────────────── */
+const CAL_DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const CAL_KINDS = ["work", "study", "personal", "social", "training", "other"];
+const CAL_H0 = 420, CAL_H1 = 1320, CAL_PX = 0.8; // grid 07:00-22:00, 48px per hour
+const cal = { start: null, sel: null, data: null, mine: {}, err: null, tok: 0, form: null };
+const calDow = (iso) => new Date(iso + "T00:00:00Z").getUTCDay();
+const calWeekStart = (iso) => shiftDate(iso, -calDow(iso));
+const calMin = (iso, day) => (dayNum(String(iso).slice(0, 10)) - dayNum(day)) * 1440 + Number(String(iso).slice(11, 13)) * 60 + Number(String(iso).slice(14, 16));
+const calHM = (m) => String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+const calCls = (e) => e.source === "mine" ? "cc-" + (CAL_KINDS.includes(e.kind) ? e.kind : "other") : e.source === "study" ? (["class", "exam", "deadline"].includes(e.category) ? "cc-" + e.category : "cc-feed") : "cc-google";
+const calLabel = (e) => e.source === "mine" ? (CAL_KINDS.includes(e.kind) ? e.kind : "other") : e.source === "study" ? (e.category || "event") : "Google";
+const calPill = (e) => `<span class="pill soft cpill ${calCls(e)}"><i class="dot"></i>${esc(calLabel(e))}</span>`;
+const calTime = (e) => e.all_day ? "All day" : hhmm(e.start) + (e.end ? "–" + hhmm(e.end) : "");
+const calDayEvs = (d) => { const day = cal.data && cal.data.days.find((x) => x.date === d); return day ? day.events || [] : []; };
+function calTitle() {
+  const a = cal.start, b = shiftDate(a, 6);
+  return shortDate(a) + " – " + (a.slice(5, 7) === b.slice(5, 7) ? String(Number(b.slice(8))) : shortDate(b));
+}
+function calLegend() {
+  const it = (cls, t, k) => `<span class="${cls}"><i class="sw ${k || ""}"></i>${esc(t)}</span>`;
+  $("calLegend").innerHTML = CAL_KINDS.map((k) => it("cc-" + k, k.charAt(0).toUpperCase() + k.slice(1))).join("")
+    + it("cc-class", "Class") + it("cc-exam", "Exam") + it("cc-deadline", "Deadline (doesn't block)", "out") + it("cc-google", "Google") + `<span><i class="sw free"></i>Free time</span>`;
+}
+function calNotices() {
+  const c = cal.data && cal.data.calendar; if (!c) { $("calNotes").innerHTML = ""; return; }
+  const out = [];
+  if (c.error || c.stale) out.push("Google Calendar not synced");
+  if (!(c.study_feed && c.study_feed.found)) out.push("Classes and exams feed not found");
+  $("calNotes").innerHTML = out.map((t) => `<div class="cal-note">${esc(t)}</div>`).join("");
+}
+function calAgendaItem(e, i, d) {
+  const dl = e.source === "study" && e.category === "deadline";
+  return `<button type="button" class="cev ${calCls(e)}" data-act="cal-open" data-d="${d}" data-i="${i}"><span class="ct">${esc(calTime(e))}</span><span class="cn" dir="auto">${esc(e.title || "Untitled")}</span><span class="cm">${calPill(e)}${dl ? "<span>doesn't block</span>" : ""}${e.location ? `<span dir="auto">${esc(e.location)}</span>` : ""}</span></button>`;
+}
+function calPhone(days) {
+  const today = localISO(new Date());
+  const chips = days.map((d) => `<button type="button" class="cday ${d.date === today ? "today" : ""}" data-act="cal-day" data-d="${d.date}" aria-pressed="${d.date === cal.sel}" aria-label="${esc(longDate(d.date))}"><span>${CAL_DOW[calDow(d.date)]}</span><b>${Number(d.date.slice(8))}</b>${(d.events || []).length ? "<i></i>" : ""}</button>`).join("");
+  const day = days.find((d) => d.date === cal.sel) || days[0], evs = day.events || [];
+  const top = evs.map((e, i) => [e, i]).filter((x) => x[0].all_day).map((x) => calAgendaItem(x[0], x[1], day.date));
+  const items = evs.map((e, i) => ({ t: calMin(e.start, day.date), e, i })).filter((x) => !x.e.all_day)
+    .concat((day.slots || []).map((s) => ({ t: calMin(s.start, day.date), s }))).sort((a, b) => a.t - b.t || (a.s ? -1 : 1));
+  const rows = items.map((x) => x.s ? `<button type="button" class="cfree" data-act="cal-add" data-d="${day.date}" data-t="${hhmm(x.s.start)}">free ${hhmm(x.s.start)}–${hhmm(x.s.end)} · ${esc(x.s.minutes)} min</button>` : calAgendaItem(x.e, x.i, day.date));
+  const all = top.concat(rows);
+  return `<div class="cal-phone"><div class="cdays">${chips}</div><div class="cdaylabel">${esc(longDate(day.date))}${day.date === today ? " · today" : ""}</div>
+    <div class="cagenda">${all.join("") || '<div class="muted">Nothing scheduled.</div>'}</div>
+    <button class="btn acc cadd" type="button" data-act="cal-add" data-d="${day.date}">+ Add</button></div>`;
+}
+function calLanes(items) {
+  items.sort((x, y) => x.a - y.a || y.b - x.b);
+  let cl = [], cEnd = -1, ends = [];
+  const flush = () => { const n = Math.max(...cl.map((x) => x.lane)) + 1; cl.forEach((x) => { x.n = n; }); cl = []; ends = []; cEnd = -1; };
+  items.forEach((it) => { if (cl.length && it.a >= cEnd) flush(); let l = ends.findIndex((en) => en <= it.a); if (l < 0) l = ends.length; ends[l] = it.b; it.lane = l; cl.push(it); cEnd = Math.max(cEnd, it.b); });
+  if (cl.length) flush();
+  return items;
+}
+function calWide(days) {
+  const today = localISO(new Date());
+  const head = days.map((d) => `<div class="cg-h ${d.date === today ? "today" : ""}">${CAL_DOW[calDow(d.date)]}<b>${Number(d.date.slice(8))}</b></div>`).join("");
+  const strips = [], cols = [];
+  days.forEach((d) => {
+    const evs = d.events || [], strip = [], boxes = [];
+    evs.forEach((e, i) => {
+      if (e.all_day) { strip.push(calAgendaItem(e, i, d.date)); return; }
+      const a0 = calMin(e.start, d.date), b0 = e.end ? calMin(e.end, d.date) : a0 + 15;
+      if (b0 <= CAL_H0 || a0 >= CAL_H1) { strip.push(calAgendaItem(e, i, d.date)); return; }
+      boxes.push({ a: Math.max(a0, CAL_H0), b: Math.min(Math.max(b0, a0 + 15), CAL_H1), e, i });
+    });
+    const lay = calLanes(boxes.map((x) => ({ a: x.a, b: Math.max(x.b, x.a + 25), src: x })));
+    const blocks = lay.map((x) => {
+      const e = x.src.e, h = Math.max((x.src.b - x.src.a) * CAL_PX, 20) - 2, w = 100 / x.n;
+      const t = hhmm(e.start) + (e.end ? "–" + hhmm(e.end) : "");
+      return `<button type="button" class="cev ${calCls(e)}" data-act="cal-open" data-d="${d.date}" data-i="${x.src.i}" title="${esc((e.title || "") + " " + t)}" style="top:${(x.a - CAL_H0) * CAL_PX}px;height:${h}px;inset-inline-start:calc(${x.lane * w}% + 1px);width:calc(${w}% - 2px)"><span class="cn" dir="auto">${esc(e.title || "Untitled")}</span>${h >= 34 ? `<span class="ct">${esc(t)}</span>` : ""}</button>`;
+    }).join("");
+    const slots = (d.slots || []).map((s) => { const a = Math.max(calMin(s.start, d.date), CAL_H0), b = Math.min(calMin(s.end, d.date), CAL_H1); return b > a ? `<div class="cslot" style="top:${(a - CAL_H0) * CAL_PX}px;height:${(b - a) * CAL_PX}px"></div>` : ""; }).join("");
+    strips.push(`<div class="cg-s">${strip.join("")}</div>`);
+    cols.push(`<div class="cg-col ${d.date === today ? "today" : ""}" data-d="${d.date}" style="height:${(CAL_H1 - CAL_H0) * CAL_PX}px">${slots}${blocks}</div>`);
+  });
+  let gut = ""; for (let m = CAL_H0; m <= CAL_H1; m += 60) gut += `<span style="top:${(m - CAL_H0) * CAL_PX}px">${calHM(m)}</span>`;
+  return `<div class="cal-wide"><div class="cg"><div></div>${head}<div></div>${strips.join("")}<div class="cg-gut">${gut}</div>${cols.join("")}</div></div>`;
+}
+function calPaint() {
+  $("calTitle").textContent = calTitle();
+  const body = $("calBody");
+  if (cal.err || !cal.data) { $("calNotes").innerHTML = ""; body.innerHTML = retryBlock("Couldn't load the calendar", cal.err && cal.err.message ? cal.err.message : "The API didn't respond.", "cal-reload"); return; }
+  calNotices();
+  const days = cal.data.days; if (!days.some((d) => d.date === cal.sel)) cal.sel = days[0].date;
+  body.innerHTML = calPhone(days) + calWide(days);
+}
+async function calLoad() {
+  const tok = ++cal.tok, start = cal.start;
+  $("calTitle").textContent = calTitle(); $("calBody").innerHTML = '<div class="skeleton" style="height:260px"></div>';
+  if (!hm.places) getJson("/api/v1/places").then((r) => { hm.places = r; }).catch(() => {});
+  try {
+    const [w, ev] = await Promise.all([getJson("/api/v1/schedule/week?start=" + start), getJson(`/api/v1/schedule/events?start=${start}&end=${shiftDate(start, 6)}`).catch(() => null)]);
+    if (tok !== cal.tok) return;
+    cal.data = w; cal.err = null; cal.mine = {}; ((ev && ev.items) || []).forEach((r) => { cal.mine[r.id] = r; });
+  } catch (e) { if (tok !== cal.tok) return; cal.data = null; cal.err = e; }
+  calPaint();
+}
+function renderCalendar() {
+  const today = localISO(new Date());
+  if (!cal.start) { cal.start = calWeekStart(today); cal.sel = today; }
+  calLegend();
+  if (!state.apiOk) { $("calBody").innerHTML = emptyBlock("The health API is offline", "The calendar needs the API. Retry once it is back.", "cloud", false); return; }
+  calLoad();
+}
+function calGo(start, sel) { cal.start = start; cal.sel = sel; calLoad(); }
+/* sheets */
+function calOpenSheet(html, focusId) {
+  $("calSheet").innerHTML = html; $("calOv").hidden = false; document.body.classList.add("cal-lock"); $("calSheet").scrollTop = 0;
+  const f = focusId && $(focusId); if (f && matchMedia("(min-width: 900px)").matches) f.focus();
+}
+function calClose() { $("calOv").hidden = true; document.body.classList.remove("cal-lock"); cal.form = null; }
+function calDetails(e, d) {
+  const src = e.source === "google" ? "Google Calendar" : "the study system";
+  const row = (k, v) => v ? `<dt>${esc(k)}</dt><dd dir="auto">${v}</dd>` : "";
+  const when = e.all_day ? esc(longDate(e.start.slice(0, 10))) + " · all day" : esc(longDate(e.start.slice(0, 10)) + ", " + calTime(e));
+  calOpenSheet(`<div class="head" style="margin:0"><h2 id="calSheetT" dir="auto">${esc(e.title || "Untitled")}</h2>${calPill(e)}</div>
+    <dl class="cal-dl">${row("Source", esc(src.charAt(0).toUpperCase() + src.slice(1)))}${e.source === "study" ? row("Category", esc(e.category || "event") + (e.category === "deadline" ? " (doesn't block free time)" : "")) : ""}${row("When", when)}${row("Location", e.location ? esc(e.location) : "")}${row("Place", e.place ? esc(e.place) : "")}</dl>
+    <p class="muted" style="margin:14px 0 0">Read-only: it comes from ${esc(src)}.</p>
+    <div class="chat-actions" style="margin-top:14px"><button class="btn ghost" type="button" data-act="cal-cancel">Close</button></div>`);
+}
+function calForm(opts) {
+  const o = Object.assign({ id: null, title: "", date: cal.sel, start: "09:00", end: "10:00", allDay: false, kind: "personal", place: "", notes: "", until: "", span: 0, repeating: false }, opts);
+  cal.form = o;
+  const places = ((hm.places && hm.places.items) || []).map((p) => `<option value="${esc(p.name)}"></option>`).join("");
+  const kinds = CAL_KINDS.map((k) => `<button type="button" class="chip cc-${k}" data-kind="${k}" aria-pressed="${k === o.kind}"><span class="dot" style="background:var(--c)"></span>${k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join("");
+  calOpenSheet(`<div class="head" style="margin:0"><h2 id="calSheetT">${o.id ? "Edit entry" : "New entry"}</h2></div>
+    <div class="cal-f">
+      <label class="f"><span class="lbl">Title</span><input class="inp" id="cf-title" dir="auto" maxlength="200" value="${esc(o.title)}" /></label>
+      <div class="cal-r2"><label class="f"><span class="lbl">Date</span><input class="inp" id="cf-date" type="date" value="${esc(o.date)}" /></label>
+        <label class="f"><span class="lbl">All day</span><span class="inline" style="min-height:40px"><input type="checkbox" id="cf-all" ${o.allDay ? "checked" : ""} style="width:22px;height:22px;accent-color:var(--accent)" /></span></label></div>
+      <div class="cal-r2" id="cf-times" ${o.allDay ? "hidden" : ""}><label class="f"><span class="lbl">Start</span><input class="inp" id="cf-start" type="time" step="300" value="${esc(o.start)}" /></label>
+        <label class="f"><span class="lbl">End</span><input class="inp" id="cf-end" type="time" step="300" value="${esc(o.end)}" /></label></div>
+      <div class="f"><span class="lbl">Kind</span><div class="chips" id="cf-kinds">${kinds}</div></div>
+      <label class="f"><span class="lbl">Place</span><input class="inp" id="cf-place" list="calPlaces" dir="auto" maxlength="120" value="${esc(o.place)}" /><datalist id="calPlaces">${places}</datalist></label>
+      <label class="f"><span class="lbl">Notes</span><textarea class="inp" id="cf-notes" dir="auto" rows="2" maxlength="2000">${esc(o.notes)}</textarea></label>
+      <label class="f"><span class="lbl">Repeat every week until (optional)</span><input class="inp" id="cf-until" type="date" value="${esc(o.until)}" />
+        <span class="hint">${o.repeating ? "This entry repeats every week: saving or deleting changes all weeks." : "Leave empty for a one-off. A repeating entry is edited or deleted for all weeks at once."}</span></label>
+    </div>
+    <div class="chat-actions" style="margin-top:18px"><button class="btn acc" type="button" data-act="cal-save">Save</button><button class="btn ghost" type="button" data-act="cal-cancel">Cancel</button>${o.id ? `<button class="btn ghost" type="button" data-act="cal-delete" style="margin-inline-start:auto">Delete</button>` : ""}</div>`, "cf-title");
+}
+function calOpenEntry(e) {
+  if (e.source !== "mine") { calDetails(e); return; }
+  const r = cal.mine[e.id] || { start: e.start, end: e.end, all_day: e.all_day, repeat_weekly_until: e.repeat_weekly_until };
+  const sd = String(r.start).slice(0, 10), ed = String(r.end).slice(0, 10);
+  calForm({ id: e.id, title: e.title || "", date: sd, start: r.all_day ? "09:00" : String(r.start).slice(11, 16), end: r.all_day ? "10:00" : String(r.end).slice(11, 16), allDay: !!r.all_day, kind: CAL_KINDS.includes(e.kind) ? e.kind : "other", place: r.place || e.location || "", notes: r.notes != null ? r.notes : e.notes || "", until: r.repeat_weekly_until || "", span: dayNum(ed) - dayNum(sd), wasAll: !!r.all_day, repeating: !!r.repeat_weekly_until });
+}
+async function calSave(btn) {
+  const o = cal.form; if (!o) return; const v = (id) => $(id).value;
+  const title = v("cf-title").trim(), date = v("cf-date"), all = $("cf-all").checked, st = v("cf-start"), en = v("cf-end"), until = v("cf-until");
+  if (!title) { toast("Give the entry a title.", true); return; }
+  if (!date) { toast("Pick a date.", true); return; }
+  let s, e;
+  if (all) { s = date + "T00:00"; e = shiftDate(date, Math.max(1, o.span)) + "T00:00"; }
+  else {
+    if (!st || !en) { toast("Set a start and an end time.", true); return; }
+    s = date + "T" + st; e = shiftDate(date, o.wasAll ? Math.max(0, o.span - 1) : o.span) + "T" + en;
+    if (e <= s) { toast("The end must be after the start.", true); return; }
+  }
+  if (until && until < date) { toast("The repeat end date is before the entry.", true); return; }
+  const kindBtn = document.querySelector("#cf-kinds [aria-pressed='true']");
+  const body = { title, start: s, end: e, all_day: all, kind: kindBtn ? kindBtn.dataset.kind : "personal", place: v("cf-place").trim() || null, notes: v("cf-notes").trim() || null, repeat_weekly_until: until || null };
+  btn.disabled = true;
+  try {
+    await send(o.id ? "PUT" : "POST", o.id ? "/api/v1/schedule/events/" + o.id : "/api/v1/schedule/events", body);
+    calClose(); toast("Saved"); rendered.delete("home");
+    if (o.id && date === o.date) calLoad(); else calGo(calWeekStart(date), date);
+  } catch (err) { btn.disabled = false; toast(err.message, true); }
+}
+async function calDelete(btn) {
+  const o = cal.form; if (!o) return;
+  if (!btn.classList.contains("sure")) { const t = btn.textContent; btn.classList.add("sure"); btn.textContent = o.repeating ? "Delete all weeks?" : "Delete?"; setTimeout(() => { if (btn.isConnected) { btn.classList.remove("sure"); btn.textContent = t; } }, 3000); return; }
+  btn.disabled = true;
+  try { await send("DELETE", "/api/v1/schedule/events/" + o.id); calClose(); toast("Deleted"); rendered.delete("home"); calLoad(); }
+  catch (err) { btn.disabled = false; toast(err.message, true); }
+}
+function initCalendar() {
+  const v = $("v-calendar");
+  v.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-act]");
+    if (!b) { const col = ev.target.closest(".cg-col"); if (col) { const y = ev.clientY - col.getBoundingClientRect().top, m = Math.min(CAL_H1 - 30, CAL_H0 + Math.floor(y / CAL_PX / 30) * 30); cal.sel = col.dataset.d; calForm({ date: col.dataset.d, start: calHM(m), end: calHM(m + 60) }); } return; }
+    const act = b.dataset.act;
+    if (act === "cal-prev") calGo(shiftDate(cal.start, -7), shiftDate(cal.sel, -7));
+    else if (act === "cal-next") calGo(shiftDate(cal.start, 7), shiftDate(cal.sel, 7));
+    else if (act === "cal-today") { const t = localISO(new Date()); calGo(calWeekStart(t), t); }
+    else if (act === "cal-day") { cal.sel = b.dataset.d; calPaint(); }
+    else if (act === "cal-reload") calLoad();
+    else if (act === "cal-add") calForm(Object.assign({ date: b.dataset.d || cal.sel }, b.dataset.t ? { start: b.dataset.t, end: calHM(Number(b.dataset.t.slice(0, 2)) * 60 + Number(b.dataset.t.slice(3)) + 60) } : {}));
+    else if (act === "cal-open") { const e = calDayEvs(b.dataset.d)[Number(b.dataset.i)]; if (e) calOpenEntry(e); }
+  });
+  const ov = $("calOv");
+  ov.addEventListener("click", (ev) => {
+    if (ev.target === ov) { calClose(); return; }
+    const k = ev.target.closest("[data-kind]"); if (k) { document.querySelectorAll("#cf-kinds .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === k))); return; }
+    const b = ev.target.closest("[data-act]"); if (!b) return;
+    if (b.dataset.act === "cal-cancel") calClose(); else if (b.dataset.act === "cal-save") calSave(b); else if (b.dataset.act === "cal-delete") calDelete(b);
+  });
+  ov.addEventListener("change", (ev) => { if (ev.target.id === "cf-all") $("cf-times").hidden = ev.target.checked; });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !ov.hidden) calClose(); });
+}
+
 /* ─── router ─────────────────────────────────── */
-const VIEWS = { home: renderHome, trends: renderTrends, training: renderTraining, lab: renderPatterns, nutrition: renderNutrition, plan: renderPlan, start: renderStart };
-const ALIAS = { today: "home", patterns: "lab" };
+const VIEWS = { home: renderHome, calendar: renderCalendar, trends: renderTrends, training: renderTraining, lab: renderPatterns, nutrition: renderNutrition, plan: renderPlan, start: renderStart };
+const ALIAS = { today: "home", patterns: "lab", schedule: "calendar" };
 const RANGE_VIEWS = ["trends", "training", "lab"];
 const rendered = new Set(); let current = "home"; let loaded = false;
 function show(name) {
@@ -2019,7 +2270,7 @@ async function boot() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  initTheme(); initRange(); initStart(); initHome();
+  initTheme(); initRange(); initStart(); initHome(); initCalendar();
   if (typeof Chart !== "undefined") { Chart.defaults.font.family = '"Inter","Segoe UI",system-ui,sans-serif'; Chart.defaults.color = cssv("--ink-3"); }
   $("brand").addEventListener("click", () => { location.hash = "#home"; });
   $("retryBtn").addEventListener("click", () => { $("retryBtn").disabled = true; boot().finally(() => { $("retryBtn").disabled = false; }); });
