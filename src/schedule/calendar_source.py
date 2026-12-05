@@ -148,7 +148,11 @@ def refresh_if_stale(cur, path: Optional[str] = None) -> Optional[Dict[str, Any]
         if state["error"] and state["source_path"] == p:
             return None  # missing file already recorded
         return refresh_calendar(cur, p)
-    if state["refreshed_at"] is None or state["source_path"] != p or mtime > state["refreshed_at"]:
+    # the file exists now but the last attempt found none: read it even if its mtime is older than
+    # that attempt (e.g. a database restored from a machine without the file)
+    was_missing = (state["error"] or "").startswith("calendar file not found")
+    if (state["refreshed_at"] is None or state["source_path"] != p or mtime > state["refreshed_at"]
+            or was_missing):
         return refresh_calendar(cur, p)
     return None
 

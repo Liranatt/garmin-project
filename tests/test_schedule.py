@@ -425,6 +425,22 @@ def test_refresh_if_stale_only_when_file_changed(env):
         assert refresh_if_stale(cur)["ok"]
 
 
+def test_refresh_if_stale_reads_a_file_that_appears_after_missing(env):
+    """A file older than the recorded "missing" attempt (restored DB from another machine) is still read."""
+    from src.nutrition import db
+    from src.schedule.calendar_source import refresh_if_stale
+
+    with db.cursor() as cur:
+        assert refresh_if_stale(cur)["status"] == "missing"
+    write_cal(env, [jev("a", "2026-12-07T10:00+02:00", "2026-12-07T11:00+02:00")])
+    past = datetime.now().timestamp() - 3600
+    os.utime(env, (past, past))
+    with db.cursor() as cur:
+        r = refresh_if_stale(cur)
+        assert r and r["ok"]
+        assert refresh_if_stale(cur) is None
+
+
 def test_cli_main(env, capsys):
     from src.schedule import calendar_source
 
