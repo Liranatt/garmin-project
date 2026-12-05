@@ -61,10 +61,12 @@ def _category(title: str, all_day: bool, minutes: Optional[int], recurring: bool
     t = (title or "").casefold()
     if all_day:
         return "calendar"
-    if any(w in t for w in EXAM_WORDS):
-        return "exam"
+    # a point in time (Moodle due date, a quiz's closing time) is a deadline even when it says "בוחן":
+    # real exams have a length
     if minutes is not None and minutes <= POINT_MAX_MIN:
         return "deadline"
+    if any(w in t for w in EXAM_WORDS):
+        return "exam"
     if recurring:
         return "class"
     return "event"

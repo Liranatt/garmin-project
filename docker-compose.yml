@@ -78,6 +78,7 @@ services:
       MEAL_TZ: ${MEAL_TZ:-Asia/Jerusalem}
       STUDY_CALENDAR_JSON: /study-calendar/upcoming.json
       STUDY_FEED_DIR: /study-feed
+      CALENDAR_INCLUDE: ${CALENDAR_INCLUDE:-}   # Google calendars that count (names, comma-separated); empty = all
       SCHEDULE_TZ: ${SCHEDULE_TZ:-Asia/Jerusalem}
       TRAINING_WINDOW: ${TRAINING_WINDOW:-07:00-20:00}
       MIN_SLOT_MIN: ${MIN_SLOT_MIN:-25}

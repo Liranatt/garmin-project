@@ -60,12 +60,23 @@ def _calendar_block(cur) -> Dict[str, Any]:
             "stale": stale, "error": st["error"], "study_feed": sf.status()}
 
 
+def calendar_include() -> List[str]:
+    """Google calendars that count (their names as the study pipeline records them), from ``CALENDAR_INCLUDE``
+    (comma-separated). Empty = all. Keeps other people's shared calendars out of the owner's schedule."""
+    import os
+
+    return [c.strip() for c in os.getenv("CALENDAR_INCLUDE", "").split(",") if c.strip()]
+
+
 def _events_between(cur, first: date, last: date) -> List[Dict[str, Any]]:
     tz = av.schedule_tz()
     lo = datetime.combine(first, time(0, 0), tzinfo=tz)
     hi = datetime.combine(last + timedelta(days=1), time(0, 0), tzinfo=tz)
+    include = calendar_include()
     cur.execute("SELECT uid, start_at, end_at, all_day, title, location FROM calendar_events "
-                "WHERE start_at < %s AND COALESCE(end_at, start_at) >= %s ORDER BY start_at, uid", (hi, lo))
+                "WHERE start_at < %s AND COALESCE(end_at, start_at) >= %s "
+                "AND (cardinality(%s::text[]) = 0 OR calendar = ANY(%s::text[])) ORDER BY start_at, uid",
+                (hi, lo, include, include))
     return [{"source": "google", "uid": r["uid"], "start": r["start_at"], "end": r["end_at"],
              "all_day": r["all_day"], "title": r["title"], "location": r["location"]} for r in cur.fetchall()]
 

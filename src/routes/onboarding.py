@@ -44,39 +44,110 @@ INTAKE_DONE_PCT = 80          # intake counts as "done" from this share of answe
 WEIGHT_FRESH_DAYS = 1         # a Garmin weight dated today or yesterday counts as the morning weight
 
 
-def _t(key, group, label, unit, extras=None, optional=False):
-    return {"key": key, "group": group, "label": label, "unit": unit, "extras": extras or [], "optional": optional}
+def _t(key, group, label, unit, extras=None, optional=False, how=""):
+    return {"key": key, "group": group, "label": label, "unit": unit, "extras": extras or [], "optional": optional,
+            "how": how}
 
+
+# The first test sessions, in the order the owner asked for: back, legs, chest, arms + shoulders (shoulders are the
+# weak spot in the intake), then running, swimming and mobility on days the owner picks. Within a session the
+# tests are listed in the order they are done: balance/power before heavy lifts, endurance holds last.
+# Strength tests are rep-max tests (no true 1RM without a spotter); Epley turns them into an estimated 1RM.
+TEST_SESSIONS: List[Dict[str, Any]] = [
+    {"key": "back", "label": "אימון גב ראשון", "minutes": 50,
+     "equipment": "מוט מתח, חגורת משקל (או משקולת בין הרגליים), T-bar או מוט לחתירה",
+     "warmup": "5 דק' חתירה או אופניים, 2×10 מתיחת גומייה לצדדים (band pull-apart), 2×8 משיכות שכמות על המוט, "
+               "ואז 2 סטים קלים של מתח"},
+    {"key": "legs", "label": "אימון רגליים ראשון", "minutes": 60,
+     "equipment": "מתקן סקוואט ומוט, משקולות יד, קיר פנוי, סרט מדידה",
+     "warmup": "5 דק' אופניים, 10 סקוואטים, 10 לאנג'ים לכל רגל, 10 נדנודי קרסול לכל צד"},
+    {"key": "chest", "label": "אימון חזה ראשון", "minutes": 50,
+     "equipment": "ספסל ומוט, ספסל משופע ומשקולות, מקבילים (וחגורת משקל)",
+     "warmup": "5 דק' כללי, 2×10 סיבובי כתפיים עם גומייה, 10 שכיבות סמיכה קלות, ואז עלייה הדרגתית במוט"},
+    {"key": "arms", "label": "אימון ידיים וכתפיים ראשון", "minutes": 50,
+     "equipment": "מוט ללחיצה בעמידה, משקולות יד, כבל",
+     "warmup": "5 דק' כללי, 2×10 החלקות ידיים על הקיר (wall slides), 2×10 מתיחת גומייה, "
+               "ואז עלייה הדרגתית בלחיצת כתפיים"},
+    {"key": "running", "label": "ריצה", "minutes": 40, "equipment": "מסלול שטוח, שעון",
+     "warmup": "10 דק' ריצה קלה ו-4 האצות קצרות"},
+    {"key": "swimming", "label": "שחייה", "minutes": 45, "equipment": "בריכה, שעון",
+     "warmup": "200 מ' שחייה קלה בכל הסגנונות"},
+    {"key": "mobility", "label": "גמישות", "minutes": 10, "equipment": "קופסה או מדרגה, סרגל",
+     "warmup": "אחרי חימום קצר, לא קר"},
+]
+
+# How every strength rep-max test is run (shown above the sessions).
+TEST_PROTOCOL: List[str] = [
+    "משקל התחלתי: משהו שבטוח עובר ל-8 חזרות.",
+    "עלייה הדרגתית: מוט ריק ×10, כ-50% ×5, כ-70% ×3, כ-85% ×1–2.",
+    "ניסיונות על מספר החזרות של הבדיקה: מוסיפים 2.5–5 ק\"ג בכל פעם, עד 3 ניסיונות, 3–4 דק' מנוחה ביניהם.",
+    "הסט נגמר כשהטכניקה נשברת, וזה המקסימום. בלחיצה עם מוט בלי שומר עוצרים חזרה אחת לפני כשל.",
+    "רושמים משקל וחזרות של הסט הטוב, ואם יש, כמה חזרות נשארו (RPE). המערכת מחשבת 1RM משוער.",
+    "משקולות יד נרשמות כסכום של שתיהן. בכל בדיקה חוזרת: אותו תרגיל, אותו מכשיר, אותו סדר.",
+    "לפחות יום אחד בין החזה לידיים, ובין הגב לידיים (אותם שרירים עובדים).",
+    "אחרי כל אימון ממלאים את הדיבריף באתר.",
+]
 
 # Planned battery. ``extras`` are extra readings recorded with the test (not counted as separate tests).
 TEST_CATALOGUE: List[Dict[str, Any]] = [
-    _t("bench_3_5rm", "strength", "Bench press 3-5RM", "kg"),
-    _t("incline_bench_5rm", "strength", "Incline bench 5RM", "kg"),
-    _t("weighted_dips_5rm", "strength", "Weighted dips 5RM (or max dips)", "kg",
-       extras=[{"key": "dips_max_reps", "label": "Max dips", "unit": "reps"}]),
-    _t("squat_5rm", "strength", "Squat 5RM", "kg"),
-    _t("rdl_5rm", "strength", "Romanian deadlift 5RM", "kg"),
-    _t("ohp_5rm", "strength", "Overhead press 5RM", "kg"),
-    _t("pullups_max", "strength", "Strict pull-ups, max reps", "reps"),
-    _t("pushups_max", "strength", "Push-ups, max reps", "reps"),
-    _t("plank_max", "strength", "Plank, max hold", "s"),
-    _t("run_5k_time", "running", "5 km time trial", "s",
-       extras=[{"key": "run_5k_avg_hr", "label": "Avg HR", "unit": "bpm"},
-               {"key": "run_5k_max_hr", "label": "Max HR", "unit": "bpm"}]),
-    _t("hill_sprints_peak_hr", "running", "6 x 30 s hill sprints, peak HR", "bpm"),
-    _t("swim_400_free", "swimming", "400 m freestyle time trial", "s"),
-    _t("swim_50_free", "swimming", "50 m freestyle", "s"),
-    _t("swim_50_back", "swimming", "50 m backstroke", "s"),
-    _t("swim_50_breast", "swimming", "50 m breaststroke", "s"),
-    _t("swim_50_fly", "swimming", "50 m butterfly", "s"),
-    _t("sit_and_reach", "mobility", "Sit-and-reach", "cm"),
-    _t("ankle_knee_wall_left", "mobility", "Knee-to-wall ankle, left", "cm"),
-    _t("ankle_knee_wall_right", "mobility", "Knee-to-wall ankle, right", "cm"),
-    _t("deep_squat_hold", "mobility", "Deep squat hold", "s"),
-    _t("wall_sit_max", "mobility", "Wall sit, max", "s"),
-    _t("balance_eyes_closed_left", "mobility", "Single-leg balance, eyes closed, left", "s"),
-    _t("balance_eyes_closed_right", "mobility", "Single-leg balance, eyes closed, right", "s"),
-    _t("lateral_bounds_30s", "mobility", "Lateral bounds in 30 s", "reps"),
+    # back
+    _t("pullups_max", "back", "מתח צמוד, מקסימום חזרות", "reps",
+       how="תלייה מלאה, סנטר מעל המוט, בלי תנופה. סט אחד עד כשל טכני."),
+    _t("weighted_pullup_5rm", "back", "מתח עם משקל, 5 חזרות", "kg",
+       how="4 דק' אחרי הסט הקודם. רושמים את המשקל שנוסף לגוף."),
+    _t("row_8rm", "back", "חתירה, 8 חזרות", "kg",
+       how="T-bar או מוט, ובכל בדיקה חוזרת אותו אחד. גב ניטרלי, בלי לזרוק עם הגוף."),
+    _t("ring_row_max", "back", "חתירה הפוכה בטבעות, מקסימום חזרות", "reps", optional=True,
+       how="רק אם יש טבעות. גוף ישר, החזה עד הטבעות."),
+    _t("dead_hang_max", "back", "תלייה חופשית על המוט, זמן מקסימלי", "s",
+       how="בסוף האימון. אחיזה רגילה, כתפיים פעילות."),
+    # legs
+    _t("balance_eyes_closed_left", "legs", "עמידה על רגל שמאל בעיניים עצומות", "s",
+       how="בתחילת האימון, אחרי החימום. הכי טוב מ-3 ניסיונות."),
+    _t("balance_eyes_closed_right", "legs", "עמידה על רגל ימין בעיניים עצומות", "s",
+       how="הכי טוב מ-3 ניסיונות."),
+    _t("ankle_knee_wall_left", "legs", "קרסול, ברך לקיר, שמאל", "cm",
+       how="העקב על הרצפה, הברך נוגעת בקיר: המרחק הגדול ביותר בין הבוהן לקיר."),
+    _t("ankle_knee_wall_right", "legs", "קרסול, ברך לקיר, ימין", "cm"),
+    _t("deep_squat_hold", "legs", "החזקת סקוואט עמוק", "s", how="עקבים על הרצפה, גב זקוף."),
+    _t("lateral_bounds_30s", "legs", "קפיצות צד ב-30 שניות", "reps",
+       how="קפיצה מרגל לרגל לצדדים, נחיתה יציבה. לפני ההרמות הכבדות."),
+    _t("squat_5rm", "legs", "סקוואט עם מוט, 5 חזרות", "kg", how="עומק: הירך לפחות במקביל לרצפה."),
+    _t("rdl_5rm", "legs", "דדליפט רומני, 5 חזרות", "kg", how="ברכיים רכות, המוט צמוד לרגליים, גב ניטרלי."),
+    _t("bulgarian_max_left", "legs", "בולגרי ספליט סקוואט, שמאל, מקסימום חזרות", "reps",
+       how="עם 2×10 ק\"ג (סה\"כ 20) או כל משקל שבחרת, ותמיד אותו משקל. רושמים את המשקל בהערה."),
+    _t("bulgarian_max_right", "legs", "בולגרי ספליט סקוואט, ימין, מקסימום חזרות", "reps"),
+    _t("wall_sit_max", "legs", "ישיבה על הקיר, זמן מקסימלי", "s", how="בסוף האימון. ברכיים ב-90 מעלות."),
+    # chest
+    _t("bench_3_5rm", "chest", "לחיצת חזה במוט, 3–5 חזרות", "kg", how="עם שומר אם יש. אגן על הספסל."),
+    _t("incline_db_8rm", "chest", "לחיצה בשיפוע עם משקולות, 8 חזרות", "kg",
+       how="סכום שתי המשקולות. אותה זווית ספסל בכל בדיקה."),
+    _t("weighted_dips_5rm", "chest", "מקבילים עם משקל, 5 חזרות", "kg",
+       extras=[{"key": "dips_max_reps", "label": "מקבילים בלי משקל, מקסימום חזרות", "unit": "reps"}],
+       how="על מקבילים קבועים (לא טבעות) כדי שיהיה אפשר להשוות. בלי חגורה: מקסימום חזרות."),
+    _t("pushups_max", "chest", "שכיבות סמיכה, מקסימום חזרות", "reps", how="חזה עד אגרוף מהרצפה, גוף ישר."),
+    _t("plank_max", "chest", "פלאנק, זמן מקסימלי", "s", how="בסוף האימון. נגמר כשהאגן יורד."),
+    # arms + shoulders
+    _t("ohp_5rm", "arms", "לחיצת כתפיים בעמידה במוט, 5 חזרות", "kg",
+       how="מיליטרי פרס בעמידה, בלי דחיפה מהרגליים."),
+    _t("lateral_raise_max", "arms", "הרחקת כתפיים, מקסימום חזרות", "reps",
+       how="עם המשקולות שאתה עושה איתן בדרך כלל 12–15 חזרות. רושמים את המשקל בהערה, ותמיד אותו משקל."),
+    _t("hammer_curl_8rm", "arms", "כפיפת מרפקים פטישים, 8 חזרות", "kg", how="סכום שתי המשקולות, בלי תנופה."),
+    _t("pressdown_10rm", "arms", "פשיטת מרפקים בכבל, 10 חזרות", "kg", how="אותו כבל ואותה ידית בכל בדיקה."),
+    # running
+    _t("run_5k_time", "running", "ריצת 5 ק\"מ על זמן", "s",
+       extras=[{"key": "run_5k_avg_hr", "label": "דופק ממוצע", "unit": "bpm"},
+               {"key": "run_5k_max_hr", "label": "דופק מקסימלי", "unit": "bpm"}],
+       how="במישור, לא אחרי אימון רגליים."),
+    _t("hill_sprints_peak_hr", "running", "6×30 שניות ספרינט בעלייה, דופק שיא", "bpm", optional=True),
+    # swimming
+    _t("swim_400_free", "swimming", "400 מ' חתירה על זמן", "s"),
+    _t("swim_50_free", "swimming", "50 מ' חתירה", "s", optional=True),
+    _t("swim_50_back", "swimming", "50 מ' גב", "s", optional=True),
+    _t("swim_50_breast", "swimming", "50 מ' חזה", "s", optional=True),
+    _t("swim_50_fly", "swimming", "50 מ' פרפר", "s", optional=True),
+    # mobility
+    _t("sit_and_reach", "mobility", "ישיבה והושטה (גמישות)", "cm", how="מהבוהן: לפני = פלוס, לא מגיע = מינוס."),
 ]
 _TEST_BY_KEY: Dict[str, Dict[str, Any]] = {}
 for _c in TEST_CATALOGUE:
@@ -397,7 +468,8 @@ def get_fitness_tests(test_key: Optional[str] = None, limit: int = Query(500, ge
             cur.execute("SELECT * FROM fitness_tests ORDER BY date DESC, id DESC LIMIT %s", (limit,))
         items = [_test_json(r) for r in cur.fetchall()]
         summary = _tests_summary(cur)
-    return {"items": items, "catalogue": TEST_CATALOGUE, **summary}
+    return {"items": items, "catalogue": TEST_CATALOGUE, "sessions": TEST_SESSIONS, "protocol": TEST_PROTOCOL,
+            **summary}
 
 
 @router.post("/fitness-tests")

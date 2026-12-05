@@ -163,9 +163,16 @@ def test_fitness_tests_log_epley_and_summary(client):
     client.post("/api/v1/fitness-tests", json={"date": DAY, "test_key": "run_5k_avg_hr", "value": 150})  # extra
     client.post("/api/v1/fitness-tests", json={"date": DAY, "test_key": "pullups_max", "value": 8})
     assert client.post("/api/v1/fitness-tests", json={"test_key": "bogus", "value": 1}).status_code == 400
+    from src.routes.onboarding import PLANNED_KEYS, TEST_CATALOGUE, TEST_SESSIONS
+
     g = client.get("/api/v1/fitness-tests").json()
-    assert g["recorded"] == 2 and g["planned"] == 24 and "squat_5rm" not in g["remaining"]
-    assert len(g["items"]) == 3 and len(g["catalogue"]) == 24
+    assert g["recorded"] == 2 and g["planned"] == len(PLANNED_KEYS) and "squat_5rm" not in g["remaining"]
+    assert len(g["items"]) == 3 and len(g["catalogue"]) == len(TEST_CATALOGUE)
+    assert [s["key"] for s in g["sessions"]][:4] == ["back", "legs", "chest", "arms"] and g["protocol"]
+    # every test belongs to a session, and each of the four first sessions has tests
+    keys = {s["key"] for s in TEST_SESSIONS}
+    assert all(c["group"] in keys for c in TEST_CATALOGUE)
+    assert all(any(c["group"] == k for c in TEST_CATALOGUE) for k in ("back", "legs", "chest", "arms"))
     assert len(client.get("/api/v1/fitness-tests?test_key=pullups_max").json()["items"]) == 1
     assert client.delete(f"/api/v1/fitness-tests/{j['id']}").status_code == 200
     assert client.delete(f"/api/v1/fitness-tests/{j['id']}").status_code == 404
@@ -188,7 +195,9 @@ def test_onboarding_status_logic(client, env):
     s = client.get("/api/v1/onboarding/status").json()
     assert s["photos"] == {"done": False, "count": 0, "required": 6, "session_date": None, "today_count": 0}
     assert s["measurements"]["done"] is False and s["weight"]["done"] is False
-    assert s["intake"]["percent"] == 0 and s["tests"]["planned"] == 24 and s["all_done"] is False
+    from src.routes.onboarding import PLANNED_KEYS
+
+    assert s["intake"]["percent"] == 0 and s["tests"]["planned"] == len(PLANNED_KEYS) and s["all_done"] is False
     assert s["banner_pending"] == ["photos", "measurements", "weight", "intake"]
 
     today = today_local()

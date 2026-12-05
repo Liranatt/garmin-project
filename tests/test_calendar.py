@@ -239,3 +239,20 @@ def test_entry_validation(client):
     assert client.put("/api/v1/schedule/events/999", json={"title": "y"}).status_code == 404
     ok = client.post("/api/v1/schedule/events", json=base).json()
     assert client.put(f"/api/v1/schedule/events/{ok['id']}", json={"title": None}).status_code == 422
+
+
+def test_calendar_include_keeps_other_calendars_out(client, monkeypatch):
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO calendar_events (uid, start_at, end_at, all_day, title, calendar) VALUES "
+                    "('a', '2030-11-05 08:00+02', '2030-11-05 09:00+02', FALSE, 'Mine', 'owner@example.com'), "
+                    "('b', '2030-11-05 10:00+02', '2030-11-05 11:00+02', FALSE, 'Shared', 'someone@example.com')")
+
+    def google_titles():
+        day = client.get("/api/v1/schedule/day?date=2030-11-05").json()
+        return sorted(e["title"] for e in day["events"] if e["source"] == "google")
+
+    assert google_titles() == ["Mine", "Shared"]  # no filter: everything
+    monkeypatch.setenv("CALENDAR_INCLUDE", "owner@example.com")
+    assert google_titles() == ["Mine"]
