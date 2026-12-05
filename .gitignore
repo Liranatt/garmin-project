@@ -95,3 +95,7 @@ agent_output*.txt
 # Ignore local test scripts with potential hardcoded creds
 scripts/test_*.py
 tests/verify_*.py
+
+# Server-only: Claude login state and secrets (ops/setup.sh)
+state/
+secrets/

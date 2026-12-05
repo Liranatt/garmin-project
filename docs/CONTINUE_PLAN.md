@@ -54,14 +54,20 @@ Coaching rules (the owner was explicit — see memory `coach-intake-first`):
 | Onboarding | "Start here": Hebrew intake (32 questions, `coach_intake`), 6+2 body-photo pose slots, tape measurements, fitness-test checklist, pending banner on Today. |
 | Dashboard | `web/index.html` single page. Home (coach first screen: debriefs, today's schedule + free slots, ski-prep video, nutrition to-dos, progress, compact KPIs), Training, Nutrition, Plan (week placeholder + Places editor), Trends, Lab (old Patterns), Start here (nav only while onboarding is incomplete). Ask is hidden (CrewAI+Gemini backend disabled). Served at `/ui/` by the API locally; by Caddy on the server. |
 | Schedule (WS2) | `src/schedule/` + `src/routes/schedule.py`: reads the study pipeline's `upcoming.json` (never pulls the calendar itself), caches `calendar_events`, `places` table, free slots inside 07:00–20:00 ≥ 25 min with reachable locations minus travel; today's slots carry `past`/`remaining_min`. |
+| Calendar (2026-12-05) | Calendar view in the site (phone agenda, desktop week grid). Three sources merged per day: Google (`calendar_events`), the study pipeline's iCal feed (`study_feed.py`: classes, exams, deadlines, academic calendar, read from `~/study/site/cal/*.ics` mounted at `/study-feed`), and the owner's own entries (`schedule_events`, optional weekly repeat; `own_events.py`). Deadlines/all-day never block. |
+| Public access | https://health.liranattar.dev — own Cloudflare tunnel `health` (server connector, route → `http://web:80`) + Caddy basic auth (`ops/setup.sh site-password`). liranattar.dev (Portfolio repo, GitHub Pages) has a "My apps" section linking Health / Money / Study. |
 | Debriefs (WS5) | `src/coach/debriefs.py` (breakdown per kind, vs previous session; exact vs pre-edit FIT flag, refreshed when exact sets arrive), `src/coach/debrief_agent.py` (Claude CLI, no tools, Hebrew coach note ≤120 words), `src/routes/debriefs.py`. |
 | Progress (WS3) | `src/routes/home.py` `GET /api/v1/home/progress`: gap-aware trend weight vs the profile's goal line, needed vs actual rate (flag above 1%/week), waist, key-lift e1RM per session, sessions/week vs `WEEKLY_SESSION_TARGET` + streak. |
 | Server packaging | `Dockerfile` (app + analyst with Claude CLI), `docker-compose.yml` (project `health`, web on 127.0.0.1:8098, study calendar folder mounted read-only into `api`, `coach` job), `ops/` (setup, deploy, nightly with Israel-time gates incl. the hourly daytime `pulse`, cron install, migration guide). |
-| Tests | `python -m pytest -q` — 363 passing (synthetic data only). On Windows with this long folder path run from a `subst` drive (see README → Tests). |
+| Tests | `python -m pytest -q` — 375 passing (synthetic data only). On Windows with this long folder path run from a `subst` drive (see README → Tests). |
 
-Timeline: food-observation baseline 2026-12-05 → 2026-12-18 (no diet changes), calorie
-target set from logged intake vs trend weight, plan starts ~2026-12-19, goal date end of
-February, ski trip in February (dates in the intake answers).
+Timeline (owner's decision 2026-12-05): **everything starts 2026-12-06** — profile
+`start_date`, `DEBRIEF_START_DATE`, daily weight + body photos + evening meal photos. First
+the owner fills the calendar for the week (work hours themselves; classes/exams/Google come
+in automatically); once the week is visible, workouts are placed and made routine. The ski
+routine (when/how, which video) is decided with the owner — the daily video rotation was
+removed. Food-observation baseline ~2 weeks from 12-06 before any diet change; goal date and
+ski trip end of February (dates in the intake answers).
 
 ## 3. Ground rules for the next agent
 
@@ -96,9 +102,10 @@ to the go-live date in `.env`.
   `ops/deploy.sh` (git pull from GitHub) has nothing new to pull: push first, or ship a
   bundle again (`git bundle create x.bundle <server-head>..main`, then
   `git pull --ff-only x.bundle main` + `docker compose --profile jobs build` + `up -d`).
-  Viewing: the site binds 127.0.0.1:8098 only; from the PC use
-  `ssh -N -L 8098:127.0.0.1:8098 liranatt@liranserver.home` → http://localhost:8098. The phone
-  needs Cloudflare Tunnel + Access (owner's call) — not started.
+  Viewing: https://health.liranattar.dev (site password; see README → Reaching it from
+  outside). The server checkout has `core.fileMode false` (scripts are chmod +x there).
+  The PC may still have a stray "Cloudflared" Windows service from a mistaken install of a
+  deleted tunnel's command (harmless, token dead); uninstall it from an admin prompt.
 
 ### WS2 — iCal schedule + location-aware availability
 - Find how the study pipeline reads the iCal on the server

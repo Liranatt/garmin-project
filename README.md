@@ -163,8 +163,9 @@ Coach endpoints (the dashboard's Home screen):
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/v1/home/progress` | Trend weight vs the goal line, waist, key-lift e1RM per session, sessions per week vs `WEEKLY_SESSION_TARGET` and the streak |
-| GET | `/api/v1/schedule/today`, `/schedule/day?date=`, `/schedule/week?start=` | Calendar events, the day's base place, free slots inside `TRAINING_WINDOW` (default 07:00-20:00, at least 25 min) with the training locations reachable from where the owner is, minus travel |
+| GET | `/api/v1/schedule/today`, `/schedule/day?date=`, `/schedule/week?start=` | The day's events from three sources (`source`: `google` = Google Calendar cache, `study` = the study pipeline's iCal feed of classes, exams, deadlines and the academic calendar, `mine` = entries typed into the site), the base place, and free slots inside `TRAINING_WINDOW` (default 07:00-20:00, at least 25 min) with the reachable training locations, minus travel. Deadlines and all-day items never block time |
 | POST | `/api/v1/schedule/refresh` | Re-read the calendar file now (GETs also re-read it when the file changed) |
+| GET, POST, PUT, DELETE | `/api/v1/schedule/events[/{id}]` | The owner's own calendar entries (work, plans; kind, place, notes, optional weekly repeat until a date); times are local Israel time |
 | GET, POST, PUT, DELETE | `/api/v1/places[/{id}]` | Places and what is near each: `building_gym`, `home_bodyweight`, `big_gym`, `pool`, `building_pilates`, `outdoor_run` |
 | GET | `/api/v1/debriefs?status=pending` | Post-workout debriefs with their breakdown |
 | POST | `/api/v1/debriefs/{id}/answer`, `/skip`, `/recompute`; `/api/v1/debriefs/scan` | Answer (feeling 1-5, RPE 1-10, enjoyment 1-5, notes, swim stroke split), skip, rebuild after the exact sets arrive, create debriefs for new workouts |
@@ -309,19 +310,24 @@ cat data/pipeline_status.json              # last sync/analysis status
 See [ops/migrate_from_local.md](ops/migrate_from_local.md): `pg_dump` of the local `garmin` database, `scp`,
 `pg_restore` into the compose `db`, plus `data/raw/fit` and `data/photos`.
 
-### Reaching it from outside (Cloudflare Tunnel + Access)
+### Reaching it from outside (Cloudflare Tunnel + site password)
 
-Caddy listens on `127.0.0.1:8098` only. For remote access the stack has its own `tunnel` service:
+Caddy listens on `127.0.0.1:8098` only. For remote access the stack has its own `tunnel` service, and the site has
+a password of its own (the same scheme as the money and study sites):
 
-1. Cloudflare Zero Trust > Networks > Tunnels: create a tunnel (cloudflared), copy its token, and add a public hostname
-   (for example `health.<your-domain>`) with service `http://web:80`.
-2. `ops/setup.sh tunnel` pastes the token (hidden) into `secrets/cloudflared.env` and starts the tunnel.
-3. **Put Cloudflare Access in front of the hostname before using it** (Zero Trust > Access > Applications, an
-   allow policy for your own email). The dashboard has no login of its own, and it shows health data and accepts
-   photo uploads. The Access setup is deferred, so do not start the tunnel until it is done.
+1. `ops/setup.sh site-password`: username + password (hidden), stored only as a bcrypt hash in
+   `secrets/web/site_auth`; Caddy then asks for it on every path, `/api` included.
+2. Cloudflare > Networking > Tunnels: create a tunnel (pick **Docker** in the setup page, so the page shows no
+   Windows/Mac install command to run by mistake), copy the command with the page's copy button.
+3. On the server, `ops/setup.sh tunnel` and paste it there (hidden; the token is taken out of the command). It
+   refuses to run before step 1, because the tunnel makes the site public. Never run Cloudflare's install command
+   on another machine: that machine becomes a connector of the tunnel.
+4. In the tunnel's Routes: a published application, `health.<your-domain>` → `http://web:80` (the DNS record is
+   created automatically).
 
-Until then, reach the dashboard with an SSH tunnel: `ssh -L 8098:127.0.0.1:8098 liranserver.home`, then open
-`http://127.0.0.1:8098/`.
+Live: `https://health.liranattar.dev` (linked from the "My apps" section of liranattar.dev). Cloudflare Access can
+be put in front later; it needs the account's Zero Trust organisation set up first. Without the tunnel, reach the
+dashboard with an SSH tunnel: `ssh -N -L 8098:127.0.0.1:8098 liranserver.home`, then `http://127.0.0.1:8098/`.
 
 ### Scheduling moved off GitHub Actions
 
