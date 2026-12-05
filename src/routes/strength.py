@@ -8,7 +8,8 @@ from typing import Any, Dict, List, Optional
 
 from .helpers import _fetch_all, _num, _parse_activity_date
 
-# Per-set rows come from the ``strength_sets_effective`` view: exact (post-edit) label/reps/weight
+# Per-set rows come from ``strength_sets_truth`` (the owner's logged sets win), which builds on the
+# ``strength_sets_effective`` view: exact (post-edit) label/reps/weight
 # from ``strength_sets_exact`` + per-set HR/rest from the FIT ``strength_sets`` (joined by start
 # time), FIT-only for activities without exact data.  The FIT table itself is never modified.
 EXERCISE_EXPR = "s.exercise"
@@ -18,6 +19,12 @@ try:  # package import (API) / flat import (tests, scripts)
     from ..exact_sets import muscle_groups, pretty_name
 except ImportError:  # pragma: no cover
     from exact_sets import muscle_groups, pretty_name  # type: ignore
+
+def _view() -> str:
+    """``strength_sets_truth`` (the owner's own logged sets win) when it exists, else the effective view."""
+    rows = _fetch_all("SELECT to_regclass('strength_sets_truth') IS NOT NULL AS ok")
+    return "strength_sets_truth" if rows and rows[0].get("ok") else "strength_sets_effective"
+
 
 SET_COLUMNS = (
     "activity_id, set_index, set_type, start_time, duration_sec, reps, weight_kg, is_bodyweight, "
@@ -42,7 +49,7 @@ def working_set_rows(days: int, exercise: Optional[str] = None) -> List[Dict[str
         SELECT s.activity_id, a.date AS workout_date, a.activity_name, a.duration_sec,
                a.average_hr AS session_avg_hr, s.set_index, s.reps, s.weight_kg, s.volume_kg,
                s.est_1rm_kg, s.hr_avg, {EXERCISE_EXPR} AS exercise, s.category, s.exercise_name
-        FROM strength_sets_effective s
+        FROM {_view()} s
         JOIN activities a ON a.activity_id = s.activity_id
         WHERE {where}
         ORDER BY a.date ASC, s.activity_id ASC, s.set_index ASC
@@ -54,7 +61,7 @@ def working_set_rows(days: int, exercise: Optional[str] = None) -> List[Dict[str
 def activity_set_rows(activity_id: int) -> List[Dict[str, Any]]:
     """All sets (incl. warm-up) of one activity in order, with display label and muscle groups."""
     rows = _fetch_all(
-        f"SELECT {SET_COLUMNS} FROM strength_sets_effective s WHERE s.activity_id = %s ORDER BY s.set_index ASC",
+        f"SELECT {SET_COLUMNS} FROM {_view()} s WHERE s.activity_id = %s ORDER BY s.set_index ASC",
         (activity_id,),
     )
     for r in rows:

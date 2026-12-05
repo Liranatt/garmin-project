@@ -283,8 +283,10 @@ def test_scan_route(client):
 
     with db.cursor() as cur:
         add_activity(cur, 1, 1, "running", dur=1500, dist=5000)
-    assert client.post("/api/v1/debriefs/scan").json() == {"created": 1, "refreshed": 0}
-    assert client.post("/api/v1/debriefs/scan?days=7").json() == {"created": 0, "refreshed": 0}
+    r = client.post("/api/v1/debriefs/scan").json()
+    assert (r["created"], r["refreshed"], r["linked"]) == (1, 0, 0)
+    r = client.post("/api/v1/debriefs/scan?days=7").json()
+    assert (r["created"], r["refreshed"]) == (0, 0)
 
 
 class FakeBackend:

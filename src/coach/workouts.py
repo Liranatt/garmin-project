@@ -1,0 +1,159 @@
+"""Workouts the owner runs from the site: plan one on a day (usually from a "training" calendar entry), tick each
+item during the workout with weight / reps / time, and let the logged sets be the source of truth.
+
+Templates are the test sessions for now (``routes.onboarding.TEST_SESSIONS`` and ``TEST_CATALOGUE``): back, legs,
+chest, arms, running, swimming, mobility. Each catalogue test is an item; its extras (e.g. bodyweight max dips)
+are items too. When an item of a test is ticked, the best attempt is written to ``fitness_tests`` (one row per
+workout and test, replaced on every change), so test results and retests stay in one place.
+
+After the workout the Garmin activity of that day is matched to it (``link_activities``, run by the debrief scan):
+from then on ``strength_sets_truth`` uses the owner's sets for that activity, and Garmin supplies HR and duration.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+from typing import Any, Dict, List, Optional
+
+from ..routes.onboarding import TEST_CATALOGUE, TEST_SESSIONS, epley_1rm
+
+STRENGTH_SESSIONS = {"back", "legs", "chest", "arms"}
+ACTIVITY_LIKE = {"running": "%run%", "swimming": "%swim%"}
+
+
+def templates() -> Dict[str, Dict[str, Any]]:
+    """session key -> {key, label, minutes, equipment, warmup, items:[{key, label, unit, how, exercise, better,
+    optional, test_key, parent}]} in catalogue order (extras right after their test)."""
+    out = {s["key"]: {**s, "items": []} for s in TEST_SESSIONS}
+    for c in TEST_CATALOGUE:
+        sess = out.get(c["group"])
+        if sess is None:
+            continue
+        sess["items"].append({"key": c["key"], "label": c["label"], "unit": c["unit"], "how": c.get("how") or "",
+                              "exercise": c.get("exercise"), "better": c.get("better", "higher"),
+                              "optional": c["optional"], "test_key": c["key"], "parent": None})
+        for e in c["extras"]:
+            sess["items"].append({"key": e["key"], "label": e["label"], "unit": e["unit"], "how": "",
+                                  "exercise": e.get("exercise"), "better": "higher", "optional": True,
+                                  "test_key": e["key"], "parent": c["key"]})
+    return out
+
+
+def item_spec(session_key: str, item_key: str) -> Optional[Dict[str, Any]]:
+    t = templates().get(session_key)
+    if not t:
+        return None
+    return next((i for i in t["items"] if i["key"] == item_key), None)
+
+
+def normalize_set(spec: Dict[str, Any], weight_kg: Optional[float], reps: Optional[int],
+                  value: Optional[float]) -> Dict[str, Any]:
+    """Store each unit the same way: kg items keep weight + reps; rep items keep the count in ``reps``; time,
+    distance and HR items keep ``value``."""
+    unit = spec["unit"]
+    if unit == "kg":
+        w = weight_kg if weight_kg is not None else value
+        return {"weight_kg": w, "reps": reps, "value": w}
+    if unit == "reps":
+        n = reps if reps is not None else (int(value) if value is not None else None)
+        return {"weight_kg": weight_kg, "reps": n, "value": float(n) if n is not None else None}
+    return {"weight_kg": None, "reps": None, "value": value}
+
+
+def best_attempt(spec: Dict[str, Any], sets: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The attempt that counts for the test: kg = highest estimated 1RM (then heaviest weight); everything else =
+    best value (lowest for time trials)."""
+    done = [s for s in sets if s.get("done")]
+    if spec["unit"] == "kg":
+        cand = [s for s in done if s.get("weight_kg") is not None]
+        if not cand:
+            return None
+        return max(cand, key=lambda s: (epley_1rm(s["weight_kg"], s.get("reps"), "kg") or 0, s["weight_kg"]))
+    cand = [s for s in done if s.get("value") is not None]
+    if not cand:
+        return None
+    if spec.get("better") == "lower":
+        return min(cand, key=lambda s: s["value"])
+    return max(cand, key=lambda s: s["value"])
+
+
+def _set_json(r: Dict[str, Any]) -> Dict[str, Any]:
+    return {"id": r["id"], "item_key": r["item_key"], "set_index": r["set_index"], "unit": r["unit"],
+            "weight_kg": r["weight_kg"], "reps": r["reps"], "value": r["value"], "done": r["done"],
+            "note": r["note"], "logged_at": r["logged_at"].isoformat() if r.get("logged_at") else None}
+
+
+def workout_json(cur, w: Dict[str, Any]) -> Dict[str, Any]:
+    cur.execute("SELECT * FROM workout_sets WHERE workout_id = %s ORDER BY item_key, set_index", (w["id"],))
+    sets = [_set_json(r) for r in cur.fetchall()]
+    t = templates().get(w["session_key"])
+    items = t["items"] if t else []
+    done_items = {s["item_key"] for s in sets if s["done"]}
+    required = [i["key"] for i in items if not i["optional"]]
+    return {"id": w["id"], "date": w["date"].isoformat(), "session_key": w["session_key"],
+            "label": t["label"] if t else w["session_key"], "status": w["status"], "notes": w["notes"],
+            "schedule_event_id": w["schedule_event_id"], "activity_id": w["activity_id"],
+            "completed_at": w["completed_at"].isoformat() if w.get("completed_at") else None,
+            "sets": sets,
+            "progress": {"done": sum(1 for k in required if k in done_items), "required": len(required)}}
+
+
+def sync_test_result(cur, workout: Dict[str, Any], spec: Dict[str, Any]) -> None:
+    """Replace this workout's fitness_tests row for the item with its best done attempt (or remove it)."""
+    cur.execute("DELETE FROM fitness_tests WHERE workout_id = %s AND test_key = %s", (workout["id"], spec["key"]))
+    cur.execute("SELECT * FROM workout_sets WHERE workout_id = %s AND item_key = %s", (workout["id"], spec["key"]))
+    best = best_attempt(spec, list(cur.fetchall()))
+    if not best:
+        return
+    value = best["weight_kg"] if spec["unit"] == "kg" else best["value"]
+    reps = best["reps"] if spec["unit"] == "kg" else None
+    cur.execute("INSERT INTO fitness_tests (date, test_key, value, unit, reps, notes, workout_id) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (workout["date"], spec["key"], value, spec["unit"], reps, best.get("note"), workout["id"]))
+
+
+def link_activities(cur) -> int:
+    """Match planned/done workouts without an activity to that day's Garmin activity of the right kind (strength
+    sessions -> strength_training; running/swimming by type). With several, the one closest in time to the
+    calendar entry wins, else the longest. Returns how many were linked."""
+    cur.execute("SELECT w.*, e.start_at AS planned_at FROM workouts w "
+                "LEFT JOIN schedule_events e ON e.id = w.schedule_event_id "
+                "WHERE w.activity_id IS NULL AND w.status <> 'skipped'")
+    linked = 0
+    for w in list(cur.fetchall()):
+        if w["session_key"] in STRENGTH_SESSIONS:
+            like = "%strength%"
+        elif w["session_key"] in ACTIVITY_LIKE:
+            like = ACTIVITY_LIKE[w["session_key"]]
+        else:
+            continue
+        cur.execute("SELECT activity_id, start_time_local, duration_sec FROM activities "
+                    "WHERE date = %s AND LOWER(COALESCE(activity_type, '')) LIKE %s "
+                    "AND activity_id NOT IN (SELECT activity_id FROM workouts WHERE activity_id IS NOT NULL)",
+                    (w["date"], like))
+        acts = list(cur.fetchall())
+        if not acts:
+            continue
+        planned = w.get("planned_at")
+        if planned is not None and any(a["start_time_local"] for a in acts):
+            from ..schedule.availability import schedule_tz
+
+            # a weekly entry keeps its wall-clock time: that time on this workout's date, Israel local
+            t = (planned.astimezone(schedule_tz()) if planned.tzinfo else planned).time()
+            local = _dt.datetime.combine(w["date"], t)
+            act = min(acts, key=lambda a: abs((a["start_time_local"] or local) - local))
+        else:
+            act = max(acts, key=lambda a: a["duration_sec"] or 0)
+        cur.execute("UPDATE workouts SET activity_id = %s, updated_at = NOW(), "
+                    "status = CASE WHEN status = 'planned' AND EXISTS (SELECT 1 FROM workout_sets s "
+                    "WHERE s.workout_id = workouts.id AND s.done) THEN 'done' ELSE status END, "
+                    "completed_at = COALESCE(completed_at, CASE WHEN EXISTS (SELECT 1 FROM workout_sets s "
+                    "WHERE s.workout_id = workouts.id AND s.done) THEN NOW() END) WHERE id = %s",
+                    (act["activity_id"], w["id"]))
+        linked += 1
+    return linked
+
+
+def today(tz=None) -> _dt.date:
+    from ..routes.onboarding import today_local
+
+    return today_local()

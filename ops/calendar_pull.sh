@@ -26,6 +26,6 @@ exec 8>/tmp/health-calendar-pull.lock
 flock -n 8 || exit 0
 {
   echo "== $(date -Is)"
-  cd "$P" && STUDY_SECRETS="$STUDY/secrets" TZ=Asia/Jerusalem "$PY" -X utf8 calendar_pull.py 2>&1 | tail -n 3
+  ( cd "$P" && STUDY_SECRETS="$STUDY/secrets" TZ=Asia/Jerusalem "$PY" -X utf8 calendar_pull.py 2>&1 | tail -n 3 )
 } >> "$LOG" 2>&1
 find logs -name '*-calendar.log' -mtime +14 -delete

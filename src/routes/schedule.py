@@ -92,6 +92,22 @@ def merge_sources(google: List[Dict[str, Any]], study: List[Dict[str, Any]],
     return [e for e in google if k(e) not in study_keys] + study + mine
 
 
+def _workouts_by_day(cur, first: date, last: date) -> Dict[str, List[Dict[str, Any]]]:
+    """Planned/done workouts per ISO day (empty when the workouts table does not exist yet)."""
+    cur.execute("SELECT to_regclass('workouts') IS NOT NULL AS ok")
+    if not cur.fetchone()["ok"]:
+        return {}
+    from ..coach import workouts as wk
+
+    cur.execute("SELECT * FROM workouts WHERE date BETWEEN %s AND %s ORDER BY date, id", (first, last))
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for w in list(cur.fetchall()):
+        j = wk.workout_json(cur, w)
+        out.setdefault(j["date"], []).append({k: j[k] for k in ("id", "session_key", "label", "status",
+                                                                "schedule_event_id", "progress")})
+    return out
+
+
 def _days(first: date, n: int) -> Dict[str, Any]:
     tz = av.schedule_tz()
     last = first + timedelta(days=n - 1)
@@ -101,8 +117,15 @@ def _days(first: date, n: int) -> Dict[str, Any]:
         mine = own.load(cur, first, last, tz)
         places = _load_places(cur)
         cal = _calendar_block(cur)
+        wmap = _workouts_by_day(cur, first, last)
     events = merge_sources(google, sf.events_between(first, last, tz), mine, tz)
     days = [av.compute_day(first + timedelta(days=i), events, places) for i in range(n)]
+    for d in days:
+        ws = wmap.get(d["date"], [])
+        d["workouts"] = ws
+        for e in d["events"]:  # a training entry carries the workout planned in it that day
+            if e.get("source") == "mine":
+                e["workout"] = next((w for w in ws if w["schedule_event_id"] == e.get("id")), None)
     return {"days": days, "calendar": cal}
 
 

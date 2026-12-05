@@ -99,13 +99,20 @@ def _exercise_stats(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-_SET_SELECT = ("SELECT s.activity_id, s.exercise, s.set_index, s.reps, s.weight_kg, s.volume_kg, "
-               "s.est_1rm_kg, s.hr_avg, s.rest_sec, s.source FROM strength_sets_effective s")
+_SET_COLS = ("s.activity_id, s.exercise, s.set_index, s.reps, s.weight_kg, s.volume_kg, "
+             "s.est_1rm_kg, s.hr_avg, s.rest_sec, s.source")
+
+
+def _view(cur) -> str:
+    """The owner's own logged sets win (``strength_sets_truth``); the effective view when it is missing."""
+    from .workout_schema import sets_view
+
+    return sets_view(cur)
 
 
 def _working_rows(cur, activity_id: int) -> List[Dict[str, Any]]:
-    cur.execute(f"{_SET_SELECT} WHERE s.activity_id = %s AND NOT s.is_warmup AND COALESCE(s.reps, 0) > 0 "
-                "ORDER BY s.set_index", (activity_id,))
+    cur.execute(f"SELECT {_SET_COLS} FROM {_view(cur)} s WHERE s.activity_id = %s AND NOT s.is_warmup "
+                "AND COALESCE(s.reps, 0) > 0 ORDER BY s.set_index", (activity_id,))
     return list(cur.fetchall())
 
 
@@ -113,7 +120,7 @@ def _previous_exercise(cur, exercise: str, act_date, activity_id: int) -> Option
     if act_date is None:
         return None
     cur.execute(
-        "SELECT s.activity_id, a.date FROM strength_sets_effective s JOIN activities a ON a.activity_id = s.activity_id "
+        f"SELECT s.activity_id, a.date FROM {_view(cur)} s JOIN activities a ON a.activity_id = s.activity_id "
         "WHERE s.exercise = %s AND NOT s.is_warmup AND COALESCE(s.reps, 0) > 0 "
         "AND (a.date, a.activity_id) < (%s, %s) ORDER BY a.date DESC, a.activity_id DESC LIMIT 1",
         (exercise, act_date, activity_id))
@@ -131,7 +138,7 @@ def _previous_exercise(cur, exercise: str, act_date, activity_id: int) -> Option
 def _strength_breakdown(cur, a: Dict[str, Any]) -> Dict[str, Any]:
     aid = a["activity_id"]
     rows = _working_rows(cur, aid)
-    cur.execute("SELECT source FROM strength_sets_effective WHERE activity_id = %s LIMIT 1", (aid,))
+    cur.execute(f"SELECT source FROM {_view(cur)} WHERE activity_id = %s LIMIT 1", (aid,))
     src_row = cur.fetchone()
     source = src_row["source"] if src_row else "none"
     order: List[str] = []
@@ -160,7 +167,7 @@ def _strength_breakdown(cur, a: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "kind": "strength",
         "source": source,
-        "exact_sets_pending": source != "exact",
+        "exact_sets_pending": source not in ("exact", "manual"),  # manual = the owner's own log (truth)
         "weights_note": DUMBBELL_NOTE,
         "totals": {
             "working_sets": len(rows),
@@ -337,11 +344,13 @@ def recompute(cur, activity_id: int) -> Optional[Dict[str, Any]]:
 
 
 def refresh_exact(cur) -> int:
-    """Recompute pending/answered debriefs still on pre-edit values whose activity now has exact rows."""
+    """Recompute pending/answered debriefs still on pre-edit values whose activity now has exact rows or the
+    owner's own logged sets."""
     cur.execute(
         "SELECT d.activity_id FROM workout_debriefs d WHERE d.exact_sets_pending "
         "AND d.status IN ('pending', 'answered') "
-        "AND EXISTS (SELECT 1 FROM strength_sets_exact x WHERE x.activity_id = d.activity_id) "
+        f"AND EXISTS (SELECT 1 FROM {_view(cur)} v WHERE v.activity_id = d.activity_id "
+        "AND v.source IN ('exact', 'manual')) "
         "ORDER BY d.id")
     ids = [r["activity_id"] for r in cur.fetchall()]
     for aid in ids:
@@ -369,7 +378,15 @@ def list_debriefs(cur, status: str = "pending", limit: int = 50) -> List[Dict[st
 
 
 def scan(cur, days: int = 3) -> Dict[str, int]:
-    return {"created": create_pending(cur, days), "refreshed": refresh_exact(cur)}
+    """Link the owner's logged workouts to their Garmin activities first, so a debrief created now already uses
+    the owner's sets; then create pending debriefs and refresh the ones that were waiting."""
+    linked = 0
+    cur.execute("SELECT to_regclass('workouts') IS NOT NULL AS ok")
+    if cur.fetchone()["ok"]:
+        from .workouts import link_activities
+
+        linked = link_activities(cur)
+    return {"linked": linked, "created": create_pending(cur, days), "refreshed": refresh_exact(cur)}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -387,7 +404,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     with db.cursor() as cur:
         ensure_debrief_schema(cur)
         res = scan(cur, args.days)
-    print(f"debriefs: created={res['created']} refreshed={res['refreshed']}")
+    print(f"debriefs: linked={res['linked']} created={res['created']} refreshed={res['refreshed']}")
     return 0
 
 

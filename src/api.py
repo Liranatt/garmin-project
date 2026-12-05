@@ -44,6 +44,8 @@ from .routes import onboarding as _onboarding
 from .routes import home as _home
 from .routes import debriefs as _debriefs
 from .routes import schedule as _schedule
+from .routes import workouts as _workouts
+from .routes import performance as _performance
 
 try:
     from .pipeline.migrations import schema_audit
@@ -83,12 +85,15 @@ async def _lifespan(application: FastAPI):
                 from .base_schema import ensure_nutrition_schema, ensure_onboarding_schema
                 from .coach.debrief_schema import ensure_debrief_schema
                 from .schedule.schema import ensure_schedule_schema
+                from .coach.workout_schema import ensure_truth_view, ensure_workout_schema
                 from .nutrition import db as _ndb
                 with _ndb.cursor() as _cur:
                     ensure_nutrition_schema(_cur)
                     ensure_onboarding_schema(_cur)
                     ensure_debrief_schema(_cur)
                     ensure_schedule_schema(_cur)
+                    ensure_workout_schema(_cur)
+                    ensure_truth_view(_cur)   # the owner's logged sets win over Garmin's
             except Exception:
                 log.exception("nutrition schema bootstrap failed")
     except Exception:
@@ -142,6 +147,8 @@ app.include_router(_onboarding.router)
 app.include_router(_home.router)
 app.include_router(_debriefs.router)
 app.include_router(_schedule.router)
+app.include_router(_workouts.router)
+app.include_router(_performance.router)
 
 # Local convenience: serve the dashboard at /ui/ so one address works without
 # Caddy (on the server Caddy serves web/ and proxies /api).

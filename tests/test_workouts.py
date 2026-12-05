@@ -1,0 +1,207 @@
+"""Workouts run from the site: templates from the test sessions, per-unit set normalisation, the best attempt
+going to fitness_tests, matching to the Garmin activity, the owner's sets winning in strength_sets_truth (and in the
+debrief), and the calendar showing the workout planned in a training entry. Temp schema, synthetic data only."""
+import uuid
+from datetime import date, datetime
+
+import pytest
+
+from src.coach import workouts as wk
+
+D = date(2030, 5, 6)  # a Monday
+
+
+def test_templates_follow_the_session_order_and_put_extras_after_their_test():
+    t = wk.templates()
+    assert list(t)[:4] == ["back", "legs", "chest", "arms"]
+    keys = [i["key"] for i in t["chest"]["items"]]
+    assert keys.index("dips_max_reps") == keys.index("weighted_dips_5rm") + 1
+    assert all(i["label"] for s in t.values() for i in s["items"])
+    assert next(i for i in t["back"]["items"] if i["key"] == "pullups_max")["exercise"] == "pull_up"
+
+
+def test_normalize_set_per_unit():
+    kg = {"unit": "kg"}
+    assert wk.normalize_set(kg, 60.0, 5, None) == {"weight_kg": 60.0, "reps": 5, "value": 60.0}
+    assert wk.normalize_set(kg, None, 5, 62.5)["weight_kg"] == 62.5
+    reps = {"unit": "reps"}
+    assert wk.normalize_set(reps, None, None, 11) == {"weight_kg": None, "reps": 11, "value": 11.0}
+    sec = {"unit": "s"}
+    assert wk.normalize_set(sec, 5.0, 3, 75) == {"weight_kg": None, "reps": None, "value": 75}
+
+
+def test_best_attempt_rules():
+    kg = {"unit": "kg"}
+    sets = [{"done": True, "weight_kg": 80, "reps": 5}, {"done": True, "weight_kg": 85, "reps": 3},
+            {"done": False, "weight_kg": 100, "reps": 5}]
+    assert wk.best_attempt(kg, sets)["weight_kg"] == 85  # 85x3 (93.5) beats 80x5 (93.3); undone ignored
+    assert wk.best_attempt({"unit": "s", "better": "lower"},
+                           [{"done": True, "value": 1500}, {"done": True, "value": 1450}])["value"] == 1450
+    assert wk.best_attempt({"unit": "reps"}, [{"done": True, "value": 9}, {"done": True, "value": 12}])["value"] == 12
+    assert wk.best_attempt(kg, [{"done": False, "weight_kg": 50, "reps": 5}]) is None
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    from src import db_utils
+
+    if not db_utils.get_conn_str():
+        pytest.skip("no database configured")
+    try:
+        conn = db_utils.connect()
+    except Exception:
+        pytest.skip("database not reachable")
+    schema = f"wk_test_{uuid.uuid4().hex[:8]}"
+    conn.autocommit = True
+    conn.cursor().execute(f"CREATE SCHEMA {schema}")
+    monkeypatch.setenv("NUTRITION_DB_SCHEMA", schema)
+    monkeypatch.setenv("MEAL_TZ", "UTC")
+    monkeypatch.setenv("SCHEDULE_TZ", "Asia/Jerusalem")
+    monkeypatch.setenv("STUDY_CALENDAR_JSON", "/nonexistent/upcoming.json")
+    monkeypatch.setenv("STUDY_FEED_DIR", "/nonexistent-feed")
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from src.base_schema import bootstrap_base_schema, ensure_onboarding_schema
+    from src.coach.debrief_schema import ensure_debrief_schema
+    from src.coach.workout_schema import ensure_truth_view, ensure_workout_schema
+    from src.nutrition import db
+    from src.routes import schedule as sched
+    from src.routes import workouts as wroutes
+    from src.schedule.schema import ensure_schedule_schema
+
+    with db.cursor() as cur:
+        bootstrap_base_schema(cur)
+        ensure_onboarding_schema(cur)
+        ensure_debrief_schema(cur)
+        ensure_schedule_schema(cur)
+        ensure_workout_schema(cur)
+        ensure_workout_schema(cur)  # idempotent
+        assert ensure_truth_view(cur)
+    try:
+        app = FastAPI(telemetry={"tracing": False, "metrics": False, "logs": False})
+    except TypeError:
+        app = FastAPI()
+    app.include_router(wroutes.router)
+    app.include_router(sched.router)
+    yield TestClient(app)
+    conn.cursor().execute(f"DROP SCHEMA {schema} CASCADE")
+    conn.close()
+
+
+def _put(client, wid, item, idx, **body):
+    r = client.put(f"/api/v1/workouts/{wid}/items/{item}/sets/{idx}", json=body)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _tests(client_db_cursor_sql, *params):
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        cur.execute(client_db_cursor_sql, params)
+        return list(cur.fetchall())
+
+
+def test_plan_tick_and_best_result(client):
+    ev = client.post("/api/v1/schedule/events", json={"title": "אימון", "kind": "training",
+                                                      "start": "2030-05-06T18:00", "end": "2030-05-06T19:00"}).json()
+    w = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "back",
+                                              "schedule_event_id": ev["id"]}).json()
+    assert w["label"] and w["status"] == "planned" and w["progress"]["done"] == 0
+    again = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "back"}).json()
+    assert again["id"] == w["id"] and again["schedule_event_id"] == ev["id"]
+
+    j = _put(client, w["id"], "pullups_max", 1, value=10, done=True)
+    assert j["progress"]["done"] == 1
+    _put(client, w["id"], "weighted_pullup_5rm", 1, weight_kg=10, reps=5, done=True)
+    _put(client, w["id"], "weighted_pullup_5rm", 2, weight_kg=15, reps=5, done=True)
+    rows = _tests("SELECT test_key, value, reps, unit, date FROM fitness_tests WHERE workout_id = %s ORDER BY test_key",
+                  w["id"])
+    assert [(r["test_key"], r["value"], r["reps"]) for r in rows] == [("pullups_max", 10.0, None),
+                                                                    ("weighted_pullup_5rm", 15.0, 5)]
+    _put(client, w["id"], "weighted_pullup_5rm", 2, done=False)  # untick: best falls back to 10 kg
+    rows = _tests("SELECT value FROM fitness_tests WHERE workout_id = %s AND test_key = 'weighted_pullup_5rm'", w["id"])
+    assert [r["value"] for r in rows] == [10.0]
+    _put(client, w["id"], "weighted_pullup_5rm", 2, reps=6)  # a partial change keeps the weight
+    s2 = next(s for s in client.get(f"/api/v1/workouts/{w['id']}").json()["sets"]
+              if s["item_key"] == "weighted_pullup_5rm" and s["set_index"] == 2)
+    assert s2["weight_kg"] == 15 and s2["reps"] == 6 and s2["done"] is False
+
+    # the calendar shows the workout in the training entry
+    day = client.get("/api/v1/schedule/day?date=2030-05-06").json()
+    entry = next(e for e in day["events"] if e["source"] == "mine")
+    assert entry["workout"]["id"] == w["id"] and day["workouts"][0]["session_key"] == "back"
+
+    # moving the workout moves its results; finishing stamps it
+    j = client.patch(f"/api/v1/workouts/{w['id']}", json={"date": "2030-05-07", "status": "done"}).json()
+    assert j["status"] == "done" and j["completed_at"]
+    assert {r["date"] for r in _tests("SELECT date FROM fitness_tests WHERE workout_id = %s", w["id"])} == \
+        {date(2030, 5, 7)}
+    assert client.delete(f"/api/v1/workouts/{w['id']}").status_code == 200
+    assert _tests("SELECT 1 FROM fitness_tests WHERE workout_id = %s", w["id"]) == []
+
+
+def test_validation(client):
+    assert client.post("/api/v1/workouts", json={"date": "2030-05-06", "session_key": "nope"}).status_code == 422
+    assert client.post("/api/v1/workouts", json={"date": "2030-05-06", "session_key": "back",
+                                                 "schedule_event_id": 999}).status_code == 422
+    w = client.post("/api/v1/workouts", json={"date": "2030-05-06", "session_key": "legs"}).json()
+    assert client.put(f"/api/v1/workouts/{w['id']}/items/pullups_max/sets/1", json={"value": 3}).status_code == 404
+    assert client.put(f"/api/v1/workouts/{w['id']}/items/squat_5rm/sets/0", json={"value": 3}).status_code == 422
+    assert client.patch(f"/api/v1/workouts/{w['id']}", json={"status": "maybe"}).status_code == 422
+    assert client.get("/api/v1/workouts/9999").status_code == 404
+    t = client.get("/api/v1/workouts/templates").json()["sessions"]
+    assert [s["key"] for s in t][:4] == ["back", "legs", "chest", "arms"]
+
+
+def test_owner_sets_win_over_garmin_and_feed_the_debrief(client):
+    from src.coach import debriefs
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO activities (activity_id, date, start_time_local, activity_type, duration_sec, "
+                    "average_hr) VALUES (11, %s, %s, 'strength_training', 3000, 120), "
+                    "(12, %s, %s, 'strength_training', 2400, 110)",
+                    (D, datetime(2030, 5, 6, 18, 5), date(2030, 4, 29), datetime(2030, 4, 29, 18, 0)))
+        # the watch's (wrong) recording of both sessions
+        for aid in (11, 12):
+            cur.execute("INSERT INTO strength_sets (activity_id, set_index, set_type, start_time, reps, weight_kg, "
+                        "category_name, exercise_name, hr_avg) VALUES (%s, 0, 'active', %s, 6, NULL, 'PULL_UP', "
+                        "'pull_up', 130)", (aid, datetime(2030, 5, 6, 15, 10)))
+    ev = client.post("/api/v1/schedule/events", json={"title": "גב", "kind": "training",
+                                                      "start": "2030-05-06T18:00", "end": "2030-05-06T19:00"}).json()
+    w = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "back",
+                                              "schedule_event_id": ev["id"]}).json()
+    _put(client, w["id"], "pullups_max", 1, value=10, done=True)
+    _put(client, w["id"], "row_8rm", 1, weight_kg=50, reps=8, done=True)
+    _put(client, w["id"], "dead_hang_max", 1, value=60, done=True)  # seconds: not a strength set
+
+    with db.cursor() as cur:
+        res = debriefs.scan(cur, days=100000)
+        assert res["linked"] == 1
+        cur.execute("SELECT activity_id, status FROM workouts WHERE id = %s", (w["id"],))
+        r = cur.fetchone()
+        assert r["activity_id"] == 11 and r["status"] == "done"
+        cur.execute("SELECT exercise, reps, weight_kg, source FROM strength_sets_truth WHERE activity_id = 11 "
+                    "ORDER BY set_index")
+        rows = cur.fetchall()
+        assert [(x["exercise"], x["reps"], x["weight_kg"], x["source"]) for x in rows] == \
+            [("pull_up", 10, None, "manual"), ("t_bar_row", 8, 50.0, "manual")]
+        cur.execute("SELECT source, reps FROM strength_sets_truth WHERE activity_id = 12")
+        assert [(x["source"], x["reps"]) for x in cur.fetchall()] == [("fit", 6)]  # untouched session
+        cur.execute("SELECT breakdown, exact_sets_pending FROM workout_debriefs WHERE activity_id = 11")
+        d = cur.fetchone()
+        assert d["breakdown"]["source"] == "manual" and d["exact_sets_pending"] is False
+        ex = {e["exercise"]: e for e in d["breakdown"]["exercises"]}
+        assert ex["pull_up"]["total_reps"] == 10 and ex["pull_up"]["vs_previous"]["reps_delta"] == 4
+
+    # a later correction rebuilds the breakdown right away
+    _put(client, w["id"], "pullups_max", 1, value=12)
+    with db.cursor() as cur:
+        cur.execute("SELECT breakdown FROM workout_debriefs WHERE activity_id = 11")
+        ex = {e["exercise"]: e for e in cur.fetchone()["breakdown"]["exercises"]}
+        assert ex["pull_up"]["total_reps"] == 12
