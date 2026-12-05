@@ -12,6 +12,7 @@ from then on ``strength_sets_truth`` uses the owner's sets for that activity, an
 from __future__ import annotations
 
 import datetime as _dt
+import re
 from typing import Any, Dict, List, Optional
 
 from ..routes.onboarding import TEST_CATALOGUE, TEST_SESSIONS, epley_1rm
@@ -38,10 +39,22 @@ def templates() -> Dict[str, Dict[str, Any]]:
     return out
 
 
+EXTRA_PREFIX = "x:"  # an exercise the owner added to the workout: "x:<exercise key>", weight + reps
+
+
 def item_spec(session_key: str, item_key: str) -> Optional[Dict[str, Any]]:
+    """A template item, or an extra exercise ``x:<exercise_key>``. Once the owner logs a workout, its whole set list
+    (which exercise, sets, reps, weight) is theirs: Garmin's labels for that activity are ignored, so anything done
+    but not in the template is added as an extra exercise."""
     t = templates().get(session_key)
     if not t:
         return None
+    if item_key.startswith(EXTRA_PREFIX):
+        ex = item_key[len(EXTRA_PREFIX):]
+        if not re.fullmatch(r"[a-z0-9_]{2,60}", ex):
+            return None
+        return {"key": item_key, "label": ex, "unit": "kg", "how": "", "exercise": ex, "better": "higher",
+                "optional": True, "test_key": None, "parent": None, "extra": True}
     return next((i for i in t["items"] if i["key"] == item_key), None)
 
 
@@ -99,6 +112,8 @@ def workout_json(cur, w: Dict[str, Any]) -> Dict[str, Any]:
 
 def sync_test_result(cur, workout: Dict[str, Any], spec: Dict[str, Any]) -> None:
     """Replace this workout's fitness_tests row for the item with its best done attempt (or remove it)."""
+    if not spec.get("test_key"):
+        return  # an extra exercise is training, not a test
     cur.execute("DELETE FROM fitness_tests WHERE workout_id = %s AND test_key = %s", (workout["id"], spec["key"]))
     cur.execute("SELECT * FROM workout_sets WHERE workout_id = %s AND item_key = %s", (workout["id"], spec["key"]))
     best = best_attempt(spec, list(cur.fetchall()))

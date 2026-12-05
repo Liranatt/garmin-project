@@ -205,3 +205,26 @@ def test_owner_sets_win_over_garmin_and_feed_the_debrief(client):
         cur.execute("SELECT breakdown FROM workout_debriefs WHERE activity_id = 11")
         ex = {e["exercise"]: e for e in cur.fetchone()["breakdown"]["exercises"]}
         assert ex["pull_up"]["total_reps"] == 12
+
+
+def test_extra_exercise_counts_as_logged_and_is_not_a_test(client):
+    from src.coach import debriefs
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO activities (activity_id, date, start_time_local, activity_type, duration_sec) "
+                    "VALUES (21, %s, %s, 'strength_training', 3000)", (D, datetime(2030, 5, 6, 9, 0)))
+        # the watch thinks it was push-ups
+        cur.execute("INSERT INTO strength_sets (activity_id, set_index, set_type, start_time, reps, category_name, "
+                    "exercise_name) VALUES (21, 0, 'active', %s, 9, 'PUSH_UP', 'push_up')", (datetime(2030, 5, 6, 9, 5),))
+    w = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "arms"}).json()
+    _put(client, w["id"], "x:pull_up", 1, reps=9, done=True)                 # it was pull-ups
+    _put(client, w["id"], "x:dumbbell_hammer_curl", 1, weight_kg=24, reps=10, done=True)
+    assert client.put(f"/api/v1/workouts/{w['id']}/items/x:Bad Key/sets/1", json={"reps": 1}).status_code == 404
+    with db.cursor() as cur:
+        debriefs.scan(cur, days=100000)
+        cur.execute("SELECT exercise, reps, weight_kg FROM strength_sets_truth WHERE activity_id = 21 ORDER BY set_index")
+        assert [(r["exercise"], r["reps"], r["weight_kg"]) for r in cur.fetchall()] == \
+            [("pull_up", 9, None), ("dumbbell_hammer_curl", 10, 24.0)]
+        cur.execute("SELECT COUNT(*) AS n FROM fitness_tests WHERE workout_id = %s", (w["id"],))
+        assert cur.fetchone()["n"] == 0
