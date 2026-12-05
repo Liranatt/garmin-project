@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <title>My health — Liran Attar</title>
-<meta name="description" content="A personal health dashboard built on my Garmin data: daily recovery, training, statistical patterns, and an AI analyst." />
+<meta name="description" content="A personal health dashboard built on my Garmin data: a daily coach home, training, nutrition and statistical patterns." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -288,6 +288,35 @@ textarea.inp { resize: vertical; border-radius: 14px; }
 .rec { color: var(--up); font-weight: 600; }
 .skm { display: grid; gap: 10px; } .skm .skeleton { height: 46px; }
 
+/* home */
+.scale.rpe { display: grid; grid-template-columns: repeat(5, 44px); }
+.scale.wrapx { flex-wrap: wrap; }
+.kpis.tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpis.tiles .kpi { padding: 14px 16px; border-radius: 18px; } .kpis.tiles .big { font-size: 28px; }
+.dbc { display: grid; gap: 12px; }
+.dbc .dh { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+.exl { padding: 8px 0; border-top: 1px solid var(--line); display: grid; gap: 4px; } .exl:first-child { border-top: 0; }
+.exl .t { font-weight: 700; } .exl .d { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.q { display: grid; gap: 6px; } .q .lbl { color: var(--ink); }
+.strokes { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.strokes label { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+.evl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--line); align-items: baseline; } .evl:first-of-type { border-top: 0; }
+.evl .tm { font: 600 13px var(--num); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.slotc { border: 1.5px solid var(--line); border-radius: 18px; padding: 12px 14px; display: grid; gap: 8px; } .slotc.now { border-color: var(--accent); } .slotc.past { opacity: .55; }
+.opt { display: grid; gap: 4px; padding-top: 8px; border-top: 1px dashed var(--line); } .opt:first-of-type { border-top: 0; padding-top: 0; }
+.vid { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; }
+.vid label { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; } .vid input { width: 20px; height: 20px; accent-color: var(--accent); }
+.lrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); } .lrow:first-of-type { border-top: 0; } .lrow .v { font: 700 15px var(--num); text-align: end; }
+.wbars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; align-items: end; }
+.wb { display: grid; gap: 4px; justify-items: center; font-size: 11.5px; color: var(--ink-3); }
+.wb b { display: block; width: 100%; max-width: 30px; height: 44px; border-radius: 8px; background: var(--sunk); position: relative; overflow: hidden; }
+.wb b i { position: absolute; inset: auto 0 0; background: var(--ink-3); opacity: .45; }
+.wb.met b i { background: var(--accent); opacity: 1; height: 100% !important; }
+.wb.cur b { outline: 2px solid var(--ink); outline-offset: 1px; }
+.sub { margin: 18px 0 8px; font: 700 13px var(--txt); color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+.plc { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; } .plc:first-of-type { border-top: 0; }
+.pform { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); background: var(--sunk); border-radius: 16px; padding: 14px; margin-top: 10px; } .pform .f { display: grid; gap: 4px; align-content: start; } .pform .f.wide, .pform .chat-actions { grid-column: 1 / -1; } .pform .inp { background: var(--card); }
+
 /* chat */
 .chat-log { display: grid; gap: 10px; max-height: 480px; overflow-y: auto; padding: 4px 2px 12px; align-content: start; }
 .msg { padding: 11px 15px; border-radius: 18px; max-width: min(720px, 92%); overflow-wrap: anywhere; font-size: 14.5px; }
@@ -353,16 +382,15 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
 <a class="sr" href="#main">Skip to content</a>
 <header class="top" id="top">
   <div class="wrap">
-    <button class="brand" id="brand" aria-label="Back to Today">health<b>/</b></button>
+    <button class="brand" id="brand" aria-label="Back to Home">health<b>/</b></button>
     <nav class="nav" id="nav" aria-label="Sections">
-      <a href="#start" data-v="start">Start here<i id="navBadge" hidden></i></a>
-      <a href="#today" data-v="today">Today</a>
-      <a href="#trends" data-v="trends">Trends</a>
+      <a href="#home" data-v="home">Home</a>
       <a href="#training" data-v="training">Training</a>
-      <a href="#patterns" data-v="patterns">Patterns</a>
-      <a href="#ask" data-v="ask">Ask</a>
       <a href="#nutrition" data-v="nutrition">Nutrition</a>
-      <a href="#plan" data-v="plan">Training plan<i>soon</i></a>
+      <a href="#plan" data-v="plan">Plan</a>
+      <a href="#trends" data-v="trends">Trends</a>
+      <a href="#lab" data-v="lab">Lab</a>
+      <a href="#start" data-v="start" id="navStart" hidden>Start here<i id="navBadge" hidden></i></a>
     </nav>
     <span class="api" id="apiStat" title="API status"><i></i><span>checking</span></span>
     <a class="back" href="../" aria-label="Back to portfolio"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Portfolio</span></a>
@@ -395,25 +423,22 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
   </div>
 </section>
 
-<!-- TODAY -->
-<section class="view" id="v-today" hidden>
+<!-- HOME -->
+<section class="view" id="v-home" hidden>
   <div class="banner soft" id="startBanner" hidden></div>
   <div class="hero">
     <div>
-      <span class="eyebrow">Today</span>
-      <h1 id="todayTitle">&nbsp;</h1>
-      <p class="lead" id="todayLead">Loading the latest numbers from my Garmin.</p>
+      <span class="eyebrow">Home</span>
+      <h1 id="homeTitle">&nbsp;</h1>
     </div>
-    <div class="meta" id="todayMeta"></div>
+    <div class="meta" id="homeMeta"></div>
   </div>
-  <div class="kpis" id="kpis"><div class="skeleton" style="height:150px"></div><div class="skeleton" style="height:150px"></div><div class="skeleton" style="height:150px"></div></div>
-  <div class="grid" style="margin-top:18px">
-    <div class="card s7">
-      <div class="head"><h2>Last 30 days</h2><a href="#trends" class="muted">All trends &rarr;</a></div>
-      <div class="chips" id="miniToggles" style="margin-bottom:10px"></div>
-      <div class="ch sm"><canvas id="miniChart"></canvas></div>
-    </div>
-    <div class="card s5">
+  <div class="stackv">
+    <div class="stackv" id="hDebriefs"></div>
+    <div class="card" id="hToday"><div class="skeleton" style="height:140px"></div></div>
+    <div class="card" id="hProgress"><div class="skeleton" style="height:240px"></div></div>
+    <div class="kpis tiles" id="kpis"></div>
+    <div class="card">
       <div class="head"><h2>Recent workouts</h2><a href="#training" class="muted">Training &rarr;</a></div>
       <div class="rows" id="recentWorkouts"></div>
     </div>
@@ -465,9 +490,9 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
 </section>
 
 <!-- PATTERNS -->
-<section class="view" id="v-patterns" hidden>
+<section class="view" id="v-lab" hidden>
   <div class="hero">
-    <div><span class="eyebrow">Patterns</span><h1>What moves what</h1>
+    <div><span class="eyebrow">Lab</span><h1>What moves what</h1>
     <p class="lead">Correlations between training and next-day recovery, plus a statistical deep dive: persistence, state transitions and volatility.</p></div>
     <div class="seg" data-range aria-label="Time window"></div>
   </div>
@@ -526,32 +551,6 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
       <div class="ch"><canvas id="effectsTimelineChart"></canvas></div>
       <div class="scroll" id="effectsContent" style="margin-top:14px"></div>
       <div id="effectsFindings"></div><div id="effectsCaveats"></div>
-    </div>
-  </div>
-</section>
-
-<!-- ASK -->
-<section class="view" id="v-ask" hidden>
-  <div class="hero">
-    <div><span class="eyebrow">Ask</span><h1>Ask my data</h1>
-    <p class="lead">An AI analyst that queries my health database and answers in three layers: the facts, the drivers, the mechanics. It can take 30&ndash;90 seconds.</p></div>
-    <div class="meta"><span class="pill soft" id="agentPill">AI agent</span></div>
-  </div>
-  <div class="grid">
-    <div class="card s8">
-      <div class="suggest" id="suggest"></div>
-      <div id="chatLog" class="chat-log"><div class="msg system">Ask about sleep, training effects, correlations or recovery patterns.</div></div>
-      <form id="chatForm" class="chat-form">
-        <textarea id="chatInput" placeholder="e.g. How did running affect my next-day HRV?" aria-label="Your question"></textarea>
-        <div class="chat-actions">
-          <button class="btn acc" type="submit" id="sendBtn">Send</button>
-          <button class="btn ghost" type="button" id="clearChatBtn">Clear</button>
-        </div>
-      </form>
-    </div>
-    <div class="card s4">
-      <div class="head"><h2>Weekly insights</h2></div>
-      <div id="insightsList" class="stackv" style="gap:10px"></div>
     </div>
   </div>
 </section>
@@ -624,7 +623,7 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
   <div class="hero">
     <div><span class="eyebrow">Training plan</span><h1>The week ahead</h1>
     <p class="lead">A weekly plan, with strength sessions broken down into exercises, sets, reps and heart rate.</p></div>
-    <div class="meta"><span class="pill warn">Coming soon</span><span class="pill soft">No plan yet</span></div>
+    <div class="meta"><span class="pill soft">No plan yet</span></div>
   </div>
   <div class="stackv">
     <div class="card">
@@ -644,6 +643,7 @@ footer code { background: var(--sunk); padding: 1px 7px; border-radius: 8px; }
       <div class="scroll" id="planLast"></div>
       <p class="muted" style="margin:14px 0 0" id="planHist">Sessions will appear here once a plan is added.</p>
     </div>
+    <div class="card" id="placesCard"></div>
   </div>
 </section>
 
@@ -675,14 +675,12 @@ const METRICS = [
   { key: "sleep",     label: "Sleep score", unit: "/100", color: "#2a78d6", higherBetter: true, snap: ["sleep_score", "sleep"] },
   { key: "stress",    label: "Stress",      unit: "/100", color: "#e0a100", higherBetter: false, snap: ["stress", "stress_score"] },
   { key: "battery",   label: "Body battery", unit: "peak", color: "#7c5cff", higherBetter: true, snap: ["battery", "body_battery"] },
-  { key: "readiness", label: "Readiness",   unit: "",    color: "#64748b", higherBetter: true,  snap: ["training_readiness", "readiness"] },
 ];
 const SPORT_COLORS = { running: "#0fa77a", cycling: "#2a78d6", "road biking": "#2a78d6", "indoor cycling": "#5aa0ec", walking: "#e0a100", "strength training": "#eb6834", basketball: "#7c5cff", "lap swimming": "#19b6d9", swimming: "#19b6d9", hiking: "#6aa84f", pilates: "#c77dba", yoga: "#c77dba", mobility: "#c77dba", "indoor cardio": "#ff7eb3", other: "#64748b" };
 const EVENTS = [{ date: "2026-02-28", label: "Reserve duty" }];
 const OUTCOME_LABEL = { sleep: "Sleep", stress: "Stress", hrv: "HRV", rhr: "Resting HR" };
-const SUGGESTIONS = ["How did my sleep trend this month?", "How did running affect my next-day HRV?", "What was my best recovery week and why?", "Does strength training raise my resting HR?"];
 
-const state = { snap: null, history: [], workouts: [], wsummary: null, cross: null, insights: [], range: 90, active: new Set(["restingHr", "hrv", "sleep", "battery"]), sport: "all", showAllWorkouts: false, apiOk: null };
+const state = { snap: null, history: [], workouts: [], wsummary: null, cross: null, range: 90, active: new Set(["restingHr", "hrv", "sleep", "battery"]), sport: "all", showAllWorkouts: false, apiOk: null };
 
 /* ─── helpers ────────────────────────────────── */
 const $ = (id) => document.getElementById(id);
@@ -741,10 +739,10 @@ function normalizeHistory(p) {
     date: dateStr(first(r, ["date", "timestamp", "as_of"])),
     restingHr: num(first(r, ["resting_hr", "restingHr", "rhr"])), hrv: num(first(r, ["hrv", "hrv_last_night", "hrv_ms", "rmssd"])),
     sleep: num(first(r, ["sleep_score", "sleepScore", "sleep"])), stress: num(first(r, ["stress", "stress_level", "stress_score", "avg_stress"])),
-    battery: num(first(r, ["battery", "body_battery", "bb_peak"])), readiness: num(first(r, ["training_readiness", "readiness", "readiness_score"])),
+    battery: num(first(r, ["battery", "body_battery", "bb_peak"])), steps: num(first(r, ["total_steps", "steps"])),
     load: num(first(r, ["training_load", "daily_load_acute", "load", "acute_load"])),
     weight: num(first(r, ["weight_kg", "weight", "body_weight_kg"])),
-  })).filter((r) => r.date && [r.restingHr, r.hrv, r.sleep, r.stress, r.battery, r.readiness, r.load].some((v) => v !== null)).sort((a, b) => a.date.localeCompare(b.date));
+  })).filter((r) => r.date && [r.restingHr, r.hrv, r.sleep, r.stress, r.battery, r.steps, r.load].some((v) => v !== null)).sort((a, b) => a.date.localeCompare(b.date));
 }
 function normalizeWorkouts(p) {
   const rows = Array.isArray(p && p.data) ? p.data : Array.isArray(p) ? p : [];
@@ -756,12 +754,6 @@ function normalizeWorkouts(p) {
       avgHr: num(first(r, ["average_hr", "avg_hr", "avgHr"])), load: num(first(r, ["training_load", "trainingLoad"])) };
   }).filter((r) => r.date).sort((a, b) => a.date.localeCompare(b.date));
 }
-function normalizeInsights(p) {
-  const raw = Array.isArray(p) ? p : Array.isArray(p && p.insights) ? p.insights : Array.isArray(p && p.data) ? p.data : (p && (p.insight || p.message || p.text)) ? [p] : [];
-  return raw.slice(0, 12);
-}
-function cleanText(t) { return String(t || "").replace(/\r/g, "").replace(/```[\s\S]*?```/g, "\n").replace(/^\s*\|.*\|\s*$/gm, "").replace(/^\s*[-=]{3,}\s*$/gm, "").replace(/\n{3,}/g, "\n\n").trim(); }
-
 /* ─── windows ────────────────────────────────── */
 function lastDataDate() { const h = state.history; return h.length ? h[h.length - 1].date : new Date().toISOString().slice(0, 10); }
 function cutoff() { if (!isFinite(state.range)) return "0000-00-00"; const d = new Date(lastDataDate() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - state.range + 1); return d.toISOString().slice(0, 10); }
@@ -814,59 +806,314 @@ function toggles(containerId, rerender) {
   box.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
     const k = b.dataset.m; if (state.active.has(k)) { if (state.active.size > 1) state.active.delete(k); } else state.active.add(k);
     document.querySelectorAll(".chip[data-m]").forEach((x) => x.setAttribute("aria-pressed", String(state.active.has(x.dataset.m))));
-    ["today", "trends"].forEach((v) => (charts[v] || []).forEach((c) => { if (c.config.type === "line" && c.data.datasets.some((d) => d._k)) { c.data.datasets.forEach((d) => { if (d._k) d.hidden = !state.active.has(d._k); }); c.update(); } }));
+    ["home", "trends"].forEach((v) => (charts[v] || []).forEach((c) => { if (c.config.type === "line" && c.data.datasets.some((d) => d._k)) { c.data.datasets.forEach((d) => { if (d._k) d.hidden = !state.active.has(d._k); }); c.update(); } }));
   }));
 }
 
-/* ─── TODAY ──────────────────────────────────── */
-function spark(vals, color) {
-  const pts = vals.map((v, i) => [i, v]).filter((p) => p[1] != null); if (pts.length < 2) return "";
-  const mn = Math.min(...pts.map((p) => p[1])), mx = Math.max(...pts.map((p) => p[1])), rg = mx - mn || 1, n = vals.length - 1 || 1;
-  const X = (i) => (i / n * 100).toFixed(1), Y = (v) => (28 - ((v - mn) / rg) * 24).toFixed(1);
-  let d = "", pen = false; vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + X(i) + " " + Y(v); pen = true; });
-  const last = pts[pts.length - 1];
-  return `<svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+/* ─── HOME (coach home) ─────────────────────── */
+const FRIENDLY_LOC = { building_gym: "Building gym", home_bodyweight: "Home, bodyweight", big_gym: "Big gym", pool: "Pool", building_pilates: "Building pilates", outdoor_run: "Outdoor run" };
+const LOC_KEYS = ["building_gym", "home_bodyweight", "big_gym", "pool", "building_pilates", "outdoor_run"];
+const locLabel = (k) => FRIENDLY_LOC[k] || String(k).replace(/_/g, " ");
+const KIND_LABEL = { focused: "25–30 min supersets", full: "up to 60 min" };
+const SKI_VIDEOS = [
+  { id: "GlXqERvdTaM", t: "Squats", len: "4:27" }, { id: "hRYe24R0TAs", t: "Knee stability and balance", len: "4:36" },
+  { id: "iNRMOY0YF50", t: "Strength and balance", len: "2:21" }, { id: "qvlf1pq9gXU", t: "Wall sit", len: "0:46" },
+  { id: "GKVovgiq0Mw", t: "Lateral jumps", len: "0:44" }, { id: "Mc-kAjA383Y", t: "Hip mobility", len: "10:42" },
+  { id: "PdocnI5B54I", t: "Ankle mobility", len: "10:00" }, { id: "vXQecGpR5dY", t: "Hip mobility", len: "11:29" },
+];
+const VIDEO_KEY = "health-video-done";
+const videoOfDay = (iso) => { const p = iso.split("-").map(Number); return SKI_VIDEOS[Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 864e5) % SKI_VIDEOS.length]; };
+const hm = { debs: [], ans: {}, places: null, prog: null, ci: null, nutP: null };
+const hhmm = (iso) => String(iso || "").slice(11, 16);
+const signed = (v, d = 1) => { if (v == null || !Number.isFinite(v)) return ""; const a = Math.round(Math.abs(v) * 10 ** d) / 10 ** d; return (a === 0 ? "±" : v > 0 ? "+" : "−") + a; };
+// delta pill: dir "up" = increase is good, "down" = decrease is good, null = neutral
+const dpill = (v, text, dir) => { if (v == null || !Number.isFinite(v)) return ""; const z = Math.abs(v) < 1e-9; const cls = z || !dir ? "soft" : ((v > 0) === (dir === "up") ? "up" : "down"); return `<span class="pill ${cls}">${esc(text)}</span>`; };
+const ar = (k, v, i) => `<div class="ar"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${i ? `<div class="i">${esc(i)}</div>` : ""}</div>`;
+const sectionHead = (t, sub) => `<div class="head"><h2>${esc(t)}</h2>${sub || ""}</div>`;
+const sectionErr = (t, e, act) => `${sectionHead(t)}${retryBlock("Couldn't load " + t.toLowerCase(), e && e.message ? e.message : "The API didn't respond.", act)}`;
+
+/* debriefs */
+function strengthBody(b) {
+  const ex = b.exercises || [];
+  const lines = ex.map((e) => {
+    const top = e.top_set ? `top ${fmt(e.top_set.weight_kg)} kg × ${e.top_set.reps}` : `${e.total_reps} reps total`;
+    const v = e.vs_previous; let d = "";
+    if (v) {
+      const parts = [];
+      if (e.top_set && v.top_weight_delta_kg != null) parts.push(dpill(v.top_weight_delta_kg, `top ${signed(v.top_weight_delta_kg)} kg`, "up"));
+      if (v.est_1rm_delta_kg != null) parts.push(dpill(v.est_1rm_delta_kg, `e1RM ${signed(v.est_1rm_delta_kg)} kg`, "up"));
+      if (!parts.length && v.reps_delta != null) parts.push(dpill(v.reps_delta, `reps ${signed(v.reps_delta, 0)}`, "up"));
+      d = parts.join("") + `<span class="muted">vs ${esc(v.date ? shortDate(dateStr(v.date)) : "last time")}</span>`;
+    } else d = `<span class="pill soft">first time</span>`;
+    return `<div class="exl"><div class="t" dir="auto">${esc(e.label || exName(e.exercise))}</div><div class="d"><span>${esc(e.sets)} set${e.sets === 1 ? "" : "s"} · ${esc(top)}${e.best_est_1rm_kg ? ` · e1RM ${esc(fmt(e.best_est_1rm_kg))} kg` : ""}</span></div><div class="d">${d}</div></div>`;
+  }).join("");
+  const t = b.totals || {};
+  const warn = b.exact_sets_pending ? `<div class="finding warn"><b>Watch numbers, pre-edit.</b> They update after the Garmin Connect pull.</div>` : "";
+  return `${warn}${lines || emptyBlock("No sets recorded", "This session has no logged working sets.", "dumbbell")}<div class="sumline"><span class="pill soft">${esc(t.working_sets != null ? t.working_sets : 0)} working sets</span>${t.volume_kg ? `<span class="pill soft">${esc(Math.round(t.volume_kg).toLocaleString("en-US"))} kg volume</span>` : ""}${t.avg_hr ? `<span class="pill soft">${esc(fmt(t.avg_hr, 0))} bpm avg</span>` : ""}</div>${b.weights_note ? `<div class="hint">${esc(b.weights_note)}</div>` : ""}`;
 }
-function deltaPill(m, cur, prev) {
-  if (cur == null || prev == null) return "";
-  const d = cur - prev; if (Math.abs(d) < 0.05 * Math.max(1, Math.abs(prev)) * 0.2 || Math.abs(d) < 0.5) return `<span class="pill soft">steady</span>`;
-  const good = m.higherBetter ? d > 0 : d < 0;
-  return `<span class="pill ${good ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(Math.abs(d) < 10 ? 1 : 0)}</span>`;
+function runBody(b) {
+  const v = b.vs_previous;
+  const pd = v && v.pace_delta_sec_per_km != null ? ` (${Math.abs(v.pace_delta_sec_per_km)} s/km ${v.pace_delta_sec_per_km < 0 ? "faster" : v.pace_delta_sec_per_km > 0 ? "slower" : "same"})` : "";
+  const hd = v && v.avg_hr_delta != null ? ` (${signed(v.avg_hr_delta, 0)})` : "";
+  return `<div class="ar-grid">${ar("Distance", b.distance_km != null ? fmt(b.distance_km, 2) + " km" : "—", v && v.median_distance_km != null ? "median " + fmt(v.median_distance_km, 2) + " km" : "")}${ar("Pace", b.pace_str ? b.pace_str + " /km" : "—", v && v.median_pace_str ? "median " + v.median_pace_str + pd : "")}${ar("Avg HR", b.avg_hr != null ? fmt(b.avg_hr, 0) + " bpm" : "—", v && v.median_avg_hr != null ? "median " + fmt(v.median_avg_hr, 0) + hd : "")}</div>${v ? `<div class="hint">Compared with the median of your previous ${esc(v.runs_compared)} run${v.runs_compared === 1 ? "" : "s"}.</div>` : ""}`;
 }
-function renderToday() {
-  paintBanner();
-  const h = state.history, snap = state.snap || {};
-  const today = new Date().toISOString().slice(0, 10);
-  const latest = dateStr(first(snap, ["date", "as_of", "timestamp"])) || (h.length ? h[h.length - 1].date : "");
-  $("todayTitle").textContent = latest ? longDate(latest) : "No data yet";
-  const nDays = h.length; const spanTxt = nDays ? `${shortDate(h[0].date)} ${h[0].date.slice(0, 4)} to ${shortDate(h[nDays - 1].date)} ${h[nDays - 1].date.slice(0, 4)}` : "";
-  const age = latest ? Math.round((Date.parse(today) - Date.parse(latest)) / 864e5) : null;
-  $("todayLead").textContent = nDays ? "My latest Garmin numbers, each compared with the week before." : "Once the API is reachable, my latest Garmin numbers show up here.";
-  $("todayMeta").innerHTML = (nDays ? `<span class="pill soft">${nDays} days of data</span><span class="pill soft">${esc(spanTxt)}</span>` : "") + (age != null && age > 2 ? `<span class="pill warn">last sync ${age} days ago</span>` : "");
-  const box = $("kpis");
-  const ms = availMetrics();
-  if (!ms.length) { box.innerHTML = `<div style="grid-column:1/-1">${emptyBlock("No health data yet", "Nothing came back from the history endpoint. Once the backend has synced a few days, the tiles appear here.", "chart", false)}</div>`; }
-  else {
-    const lastDate = h.length ? h[h.length - 1].date : null;
-    box.innerHTML = ms.map((m) => {
-      let v = num(first(snap, m.snap)), when = "today";
-      if (v == null) { for (let i = h.length - 1; i >= 0 && i > h.length - 22; i--) if (h[i][m.key] != null) { v = h[i][m.key]; when = h[i].date; break; } if (when !== "today" && v == null) when = ""; }
-      const series = h.map((r) => r[m.key]); const w1 = series.slice(-7), w0 = series.slice(-14, -7); const a1 = avg(w1), a0 = avg(w0);
-      const recent = series.slice(-30);
-      const capWhen = v == null ? "no reading yet" : when === "today" ? (latest ? "latest " + shortDate(latest) : "latest") : "last reading " + shortDate(when);
-      return `<div class="kpi ${v == null ? "miss" : ""}"><div class="lbl">${esc(m.label)}</div><div class="big num">${v == null ? "—" : esc(fmt(v, 0))}<small>${esc(m.unit)}</small></div>
-        <div class="cap"><span>${esc(capWhen)}</span></div>
-        <div class="cap"><span>7d avg ${esc(fmt(a1))}</span>${deltaPill(m, a1, a0)}</div>${spark(recent, m.color)}</div>`;
-    }).join("");
+function swimBody(b) {
+  const v = b.vs_previous;
+  const pd = v && v.pace_delta_sec_per_100m != null ? ` (${Math.abs(v.pace_delta_sec_per_100m)} s ${v.pace_delta_sec_per_100m < 0 ? "faster" : v.pace_delta_sec_per_100m > 0 ? "slower" : "same"})` : "";
+  return `<div class="ar-grid">${ar("Distance", b.distance_m != null ? fmt(b.distance_m, 0) + " m" : "—", v && v.median_distance_m != null ? "median " + fmt(v.median_distance_m, 0) + " m" : "")}${ar("Pace", b.pace_per_100m_str ? b.pace_per_100m_str + " /100 m" : "—", v && v.median_pace_per_100m_str ? "median " + v.median_pace_per_100m_str + pd : "")}${ar("Avg HR", b.avg_hr != null ? fmt(b.avg_hr, 0) + " bpm" : "—", "")}</div>`;
+}
+function otherBody(b) {
+  return `<div class="ar-grid">${ar("Duration", b.duration_min != null ? fmt(b.duration_min, 0) + " min" : "—", "")}${ar("Avg HR", b.avg_hr != null ? fmt(b.avg_hr, 0) + " bpm" : "—", b.max_hr != null ? "max " + fmt(b.max_hr, 0) : "")}${ar("Calories", b.calories != null ? fmt(b.calories, 0) + " kcal" : "—", "")}</div>`;
+}
+const STROKES = [["freestyle", "Freestyle"], ["breaststroke", "Breaststroke"], ["backstroke", "Backstroke"], ["butterfly", "Butterfly"]];
+const isSwim = (d) => /swim/.test(String(d.activity_type || (d.breakdown || {}).activity_type || "").toLowerCase()) || (d.breakdown || {}).kind === "swim";
+function scaleHtml(key, n, label, cls) {
+  return `<div class="scale ${cls || ""}" data-sc="${key}" role="group" aria-label="${esc(label)}">${Array.from({ length: n }, (_, i) => `<button type="button" data-v="${i + 1}" aria-pressed="false" aria-label="${esc(label)} ${i + 1} of ${n}">${i + 1}</button>`).join("")}</div>`;
+}
+function debriefCard(d) {
+  const b = d.breakdown || {}, kind = b.kind || "other";
+  const name = d.activity_name || b.activity_name || prettySport(d.activity_type || "workout");
+  const date = dateStr(d.activity_date || b.date); const tm = (String(d.start_time_local || b.start_time || "").match(/T(\d\d:\d\d)/) || [])[1];
+  const sub = [date ? longDate(date) : "", tm || "", b.duration_min != null ? fmt(b.duration_min, 0) + " min" : ""].filter(Boolean).join(" · ");
+  const body = kind === "strength" ? strengthBody(b) : kind === "running" ? runBody(b) : kind === "swim" ? swimBody(b) : otherBody(b);
+  const strokes = isSwim(d) ? `<div class="q" style="margin-top:14px"><span class="lbl">Stroke split (% of the swim, must total 100)</span><div class="strokes">${STROKES.map((s) => `<label>${s[1]}<input class="inp" type="number" min="0" max="100" step="1" inputmode="numeric" data-stroke="${s[0]}" value="25" /></label>`).join("")}</div><div><span class="pill up" data-total>Total 100</span></div></div>` : "";
+  return `<div class="card dbc" data-deb="${d.id}">
+    <div class="dh"><div><span class="eyebrow">Debrief</span><h2 dir="auto" style="margin-top:8px">${esc(name)}</h2></div><span class="muted">${esc(sub)}</span></div>
+    <div class="dbbody">${body}${strokes}
+      <div class="q" style="margin-top:14px"><span class="lbl">How did you feel? <span class="hint">1 drained, 5 great</span></span>${scaleHtml("feeling", 5, "Feeling", "wrapx")}</div>
+      <div class="q" style="margin-top:12px"><span class="lbl">How hard was it (RPE)? <span class="hint">1 very easy, 10 maximal</span></span>${scaleHtml("rpe", 10, "Hardness", "rpe")}</div>
+      <div class="q" style="margin-top:12px"><span class="lbl">Did you enjoy it? <span class="hint">1 not at all, 5 loved it</span></span>${scaleHtml("enjoyment", 5, "Enjoyment", "wrapx")}</div>
+      <div class="q" style="margin-top:12px"><label class="lbl" for="pn${d.id}">Pain or niggles</label><textarea class="inp" id="pn${d.id}" dir="auto" rows="2" data-f="pain" placeholder="Optional"></textarea></div>
+      <div class="q" style="margin-top:12px"><label class="lbl" for="nt${d.id}">Notes</label><textarea class="inp" id="nt${d.id}" dir="auto" rows="2" data-f="notes" placeholder="Optional"></textarea></div>
+      <div class="chat-actions" style="margin-top:14px"><button class="btn acc" type="button" data-act="d-save">Save</button><button class="btn ghost" type="button" data-act="d-skip">Skip</button></div>
+    </div></div>`;
+}
+function coachNotesCard(list) {
+  return `<div class="card">${sectionHead("Coach notes", '<span class="muted">last answered debriefs</span>')}${list.map((d) => {
+    const b = d.breakdown || {}; const name = d.activity_name || b.activity_name || prettySport(d.activity_type || "workout"); const date = dateStr(d.activity_date || b.date);
+    return `<details class="insight" style="margin-top:8px"><summary><span dir="auto">${esc(name)}</span> <span class="muted">${esc(date ? shortDate(date) : "")}</span></summary><div class="body" dir="auto">${esc(d.coach_note)}</div></details>`;
+  }).join("")}</div>`;
+}
+async function homeDebriefs() {
+  const box = $("hDebriefs"); let pend = [], ans = [];
+  try { pend = (await getJson("/api/v1/debriefs?status=pending&limit=20")).debriefs || []; }
+  catch (e) { box.innerHTML = `<div class="card">${sectionErr("Debriefs", e, "h-deb")}</div>`; return; }
+  try { ans = ((await getJson("/api/v1/debriefs?status=answered&limit=30")).debriefs || []).filter((d) => d.coach_note).slice(0, 3); } catch (e) {}
+  hm.debs = pend; hm.ans = {}; pend.forEach((d) => { hm.ans[d.id] = {}; });
+  box.innerHTML = (pend.length ? pend.map(debriefCard).join("") : `<div class="card">${sectionHead("Debriefs")}${emptyBlock("Nothing to debrief", "After a workout syncs from Garmin, its breakdown and a few quick questions show up here.", "dumbbell")}</div>`) + (ans.length ? coachNotesCard(ans) : "");
+}
+async function saveDebrief(card) {
+  const id = Number(card.dataset.deb), a = hm.ans[id] || {}, d = hm.debs.find((x) => x.id === id);
+  if (!a.feeling || !a.rpe || !a.enjoyment) { toast("Answer feeling, hardness and enjoyment first.", true); return; }
+  const body = { feeling: a.feeling, rpe: a.rpe, enjoyment: a.enjoyment, pain_notes: card.querySelector('[data-f="pain"]').value.trim() || null, notes: card.querySelector('[data-f="notes"]').value.trim() || null };
+  const inputs = card.querySelectorAll("[data-stroke]");
+  if (inputs.length && d && isSwim(d)) {
+    const sp = {}; let tot = 0; inputs.forEach((i) => { const v = Number(i.value) || 0; sp[i.dataset.stroke] = v; tot += v; });
+    if (Math.abs(tot - 100) > 1) { toast("The stroke split must total 100 (now " + tot + ").", true); return; }
+    body.swim_strokes = sp;
   }
-  toggles("miniToggles");
-  const rows = h.slice(-30); destroyView("today");
-  if (rows.length < 2) $("miniChart").parentElement.innerHTML = emptyBlock("Not enough data", "At least two days of metrics are needed to draw the chart.");
-  else lineChart("today", "miniChart", rows, state.active, { rolling: false });
+  const btn = card.querySelector('[data-act="d-save"]'); btn.disabled = true;
+  try { await send("POST", `/api/v1/debriefs/${id}/answer`, body); card.querySelector(".dbbody").innerHTML = `<div class="note"><b>Saved.</b> Coach note arrives within the hour.</div>`; }
+  catch (e) { btn.disabled = false; toast("Couldn't save: " + e.message, true); }
+}
+async function skipDebrief(card, btn) {
+  if (!btn.classList.contains("sure")) { const t = btn.textContent; btn.classList.add("sure"); btn.textContent = "Tap again to skip"; setTimeout(() => { if (btn.isConnected) { btn.classList.remove("sure"); btn.textContent = t; } }, 3000); return; }
+  try { await send("POST", `/api/v1/debriefs/${Number(card.dataset.deb)}/skip`); card.remove(); toast("Skipped"); } catch (e) { toast("Couldn't skip: " + e.message, true); }
+}
+
+/* today */
+const agoTxt = (iso) => { const h = (Date.now() - Date.parse(iso)) / 36e5; return h < 48 ? Math.max(1, Math.round(h)) + " h ago" : Math.round(h / 24) + " days ago"; };
+function calendarNotice(cal, noPlaces) {
+  const out = []; const feed = " The calendar comes from the home server's calendar feed.";
+  const btn = ` <button class="btn ghost" type="button" data-act="h-refresh" style="padding:5px 12px;font-size:12.5px">Refresh calendar</button>`;
+  if (cal && cal.error) out.push(`<div class="finding warn"><b>Calendar problem:</b> <span dir="auto">${esc(cal.error)}</span>.${esc(feed)}${btn}</div>`);
+  else if (cal && !cal.pulled_at) out.push(`<div class="finding warn"><b>The calendar has never synced.</b>${esc(feed)}${btn}</div>`);
+  else if (cal && cal.stale) out.push(`<div class="finding warn"><b>The calendar is stale</b> (last synced ${esc(agoTxt(cal.pulled_at))}).${esc(feed)}${btn}</div>`);
+  if (noPlaces) out.push(`<div class="finding">No places are set up, so free slots have no locations. <a href="#plan">Edit places</a></div>`);
+  return out.join("");
+}
+function slotCard(s) {
+  const now = !s.past && s.remaining_min != null && s.remaining_min < s.minutes;
+  const opts = (s.options || []).map((o) => `<div class="opt"><div><b dir="auto">${esc(o.place)}</b> <span class="pill soft">${esc(o.usable_min)} min usable</span> <span class="pill acc">${esc(KIND_LABEL[o.kind] || o.kind)}</span></div><div class="chips">${(o.locations || []).map((l) => `<span class="pill soft">${esc(locLabel(l))}</span>`).join("") || '<span class="muted">No training locations set for this place</span>'}</div></div>`).join("")
+    || `<div class="muted">${s.from_place || s.to_place ? "Travel time leaves less than the minimum session length." : "No place known for this slot yet."}</div>`;
+  return `<div class="slotc ${now ? "now" : ""} ${s.past ? "past" : ""}"><div class="head" style="margin:0"><b class="num">${esc(hhmm(s.start))}–${esc(hhmm(s.end))}</b><span>${now ? `<span class="pill acc">${esc(s.remaining_min)} min left</span> ` : ""}<span class="muted">${esc(s.minutes)} min free</span></span></div>${opts}</div>`;
+}
+function todayHtml(day, pl, today) {
+  const evs = (day.events || []).map((e) => `<div class="evl"><span class="tm">${e.all_day ? "All day" : esc(hhmm(e.start) + (e.end ? "–" + hhmm(e.end) : ""))}</span><span><span dir="auto">${esc(e.title || "Untitled")}</span>${e.place ? ` <span class="pill soft" dir="auto">${esc(e.place)}</span>` : ""}</span></div>`).join("");
+  const slots = day.slots || [], live = slots.filter((s) => !s.past), past = slots.filter((s) => s.past);
+  const slotsHtml = (live.length ? `<div class="stackv" style="gap:10px">${live.map(slotCard).join("")}</div>` : `<div class="muted">${past.length ? "No free slots left today." : "No free slots today."}</div>`)
+    + (past.length ? `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Earlier today (${past.length})</summary><div class="stackv" style="gap:10px;margin-top:8px">${past.map(slotCard).join("")}</div></details>` : "");
+  const v = videoOfDay(today); let done = false; try { done = localStorage.getItem(VIDEO_KEY) === today; } catch (e) {}
+  return `${sectionHead("Today", `<span class="muted">${day.base_place ? "Base: " + esc(day.base_place) : ""}</span>`)}
+    ${calendarNotice(day.calendar, pl && !(pl.items || []).length)}
+    <div class="sub">Calendar</div>${evs || '<div class="muted">No events on the calendar today.</div>'}
+    <div class="sub">Free slots</div>${slotsHtml}
+    <div class="sub">Planned session</div><div class="finding">No plan yet: the weekly plan starts after the food baseline and the fitness-test week. <a href="#plan">Plan</a></div>
+    <div class="sub">Ski-prep video of the day</div>
+    <div class="vid"><span><b>${esc(v.t)}</b> <span class="muted">${esc(v.len)}</span><br><a href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener noreferrer">Watch on YouTube &#8599;</a></span><label><input type="checkbox" id="vidDone" ${done ? "checked" : ""} />Done today</label></div>
+    <div class="sub">Nutrition to-dos</div><div id="hNutri"><div class="skeleton" style="height:40px"></div></div>`;
+}
+async function homeToday() {
+  const box = $("hToday"), today = localISO(new Date()); let day, pl = null;
+  try { [day, pl] = await Promise.all([getJson("/api/v1/schedule/today"), getJson("/api/v1/places").catch(() => null)]); }
+  catch (e) { box.innerHTML = sectionErr("Today", e, "h-today"); return; }
+  if (pl) hm.places = pl;
+  box.innerHTML = todayHtml(day, pl, today); homeNutri();
+}
+function loadNutriToday() {
+  if (!hm.nutP) { const t = localISO(new Date()); hm.nutP = Promise.all([getJson("/api/v1/nutrition/day?date=" + t).catch(() => null), getJson("/api/v1/checkin?date=" + t).catch(() => null)]).then(([day, ci]) => { hm.ci = ci; return { day, ci }; }); }
+  return hm.nutP;
+}
+async function homeNutri() {
+  const { day, ci } = await loadNutriToday(); const box = $("hNutri"); if (!box) return;
+  if (!day && !ci) { box.innerHTML = `<div class="muted">Couldn't read today's nutrition.</div>`; return; }
+  const meals = day ? (day.meals || []).length : 0, pend = day ? day.pending_meals || 0 : 0, oq = day ? (day.open_questions || []).length : 0;
+  const saved = !!ci && ["sleep_hours", "sleep_quality", "water_ml", "waist_cm", "neck_cm", "notes"].some((k) => ci[k] != null && ci[k] !== "");
+  box.innerHTML = `<div class="sumline" style="margin-top:0"><span class="pill ${meals ? "up" : "warn"}">${meals ? meals + " meal" + (meals === 1 ? "" : "s") + " logged" : "No meals logged yet"}</span>${pend ? `<span class="pill warn">${pend} awaiting analysis</span>` : ""}${oq ? `<span class="pill warn">${oq} question${oq > 1 ? "s" : ""} to answer</span>` : ""}<span class="pill ${saved ? "up" : "warn"}">${saved ? "Check-in saved" : "Check-in not saved yet"}</span></div><div style="margin-top:8px"><a href="#nutrition">${meals ? "Open Nutrition" : "Log a meal"} &rarr;</a>${saved ? "" : ` &middot; <a href="#nutrition">Daily check-in</a>`}</div>`;
+}
+
+/* progress */
+const cap2 = (t) => `<span>${esc(t)}</span>`;
+const tile = (label, big, unit, cap, cls) => `<div class="kpi ${big == null ? "miss" : ""}"><div class="lbl">${esc(label)}</div><div class="big num ${cls || ""}">${big == null ? "—" : esc(big)}${unit ? `<small>${esc(unit)}</small>` : ""}</div><div class="cap">${cap || ""}</div></div>`;
+const dayNum = (iso) => Math.floor(Date.parse(iso + "T00:00:00Z") / 864e5);
+const numDate = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+function progressHtml(p) {
+  const w = p.weight || {}, wa = p.waist || {}, ss = p.sessions || {}, g = w.goal;
+  const hasW = (w.series || []).length > 0;
+  let tiles = "";
+  const vg = w.vs_goal_line_kg;
+  tiles += tile("Trend", w.trend_kg != null ? fmt(w.trend_kg) : null, "kg", w.latest ? cap2(`latest ${fmt(w.latest.weight_kg)} kg, ${shortDate(w.latest.date)}`) : cap2("no weigh-ins yet"));
+  tiles += tile("Vs goal line", vg != null ? signed(vg) : null, "kg", vg == null ? cap2(g ? "needs a weigh-in" : "no goal set") : `<span class="pill ${vg <= 0 ? "up" : "warn"}">${vg <= 0 ? "below the line" : "above the line"}</span>${w.expected_today_kg != null ? cap2("line: " + fmt(w.expected_today_kg) + " kg") : ""}`, vg == null ? "" : vg <= 0 ? "up" : "down");
+  tiles += tile("Rate", w.rate_kg_per_week != null ? signed(w.rate_kg_per_week, 2) : null, "kg/wk", (w.rate_kg_per_week == null ? cap2("needs 4+ weigh-ins in 3 weeks") : "") + (w.needed_kg_per_week != null ? cap2("needed " + signed(w.needed_kg_per_week, 2) + " kg/wk") : "") + (w.needed_rate_above_safe ? `<span class="pill warn">needed pace is above the safe rate</span>` : ""));
+  const dl = w.days_left;
+  tiles += tile("To go", w.to_go_kg != null ? fmt(w.to_go_kg) : null, "kg", dl != null ? cap2(dl > 0 ? dl + " days left" : "goal date reached") : cap2(g ? "" : "no goal set"));
+  tiles += tile("Waist", wa.latest_cm != null ? fmt(wa.latest_cm) : null, "cm", wa.latest_cm == null ? cap2("no measurement yet") : wa.change_cm != null ? dpill(wa.change_cm, signed(wa.change_cm) + " cm since first", "down") : cap2("one measurement so far"));
+  const lifts = (p.lifts || []).map((l) => {
+    const unit = l.metric === "max_reps" ? "reps" : "kg e1RM"; const ch = l.sessions && l.sessions.length > 1 && l.latest != null && l.first != null ? l.latest - l.first : null;
+    return `<div class="lrow"><span><b>${esc(l.label)}</b></span><span class="v">${l.latest != null ? esc(fmt(l.latest)) + ` <small class="muted">${unit}</small>` : "—"}</span><span>${ch != null ? dpill(ch, signed(ch) + " since first", "up") : '<span class="pill soft">first session</span>'}</span></div>`;
+  }).join("");
+  const tgt = ss.target_per_week || 1;
+  const bars = (ss.weeks || []).map((k) => `<div class="wb ${k.met ? "met" : ""} ${k.current ? "cur" : ""}" title="Week of ${esc(shortDate(k.week_start))}: ${esc(k.sessions)} of ${esc(tgt)}"><b><i style="height:${Math.min(100, (k.sessions / tgt) * 100)}%"></i></b><span>${esc(k.sessions)}</span></div>`).join("");
+  const chart = hasW || g ? `<div class="ch sm"><canvas id="hwChart"></canvas></div>${hasW ? "" : `<p class="muted" style="margin:8px 0 0">No weigh-ins yet. Weight arrives on its own from Garmin Connect; the dashed line is the goal line.</p>`}` : emptyBlock("No weight data yet", "Once weigh-ins arrive from Garmin Connect and a goal is set, the trend and goal line appear here.");
+  return `${sectionHead("Progress", '<span class="muted">weight, lifts, consistency</span>')}${chart}
+    <div class="kpis tiles" style="margin-top:14px">${tiles}</div>
+    <div class="sub">Key lifts</div>${lifts || '<div class="muted">No key lifts logged yet. Back squat, bench, deadlift, Romanian deadlift, overhead press and pull-ups show up after a session.</div>'}
+    <div class="sub">Sessions</div>
+    <div class="head" style="margin-bottom:8px"><span><b class="num" style="font-size:22px">${esc(ss.this_week != null ? ss.this_week : 0)} / ${esc(tgt)}</b> <span class="muted">this week</span></span><span class="pill ${ss.streak_weeks ? "up" : "soft"}">${esc(ss.streak_weeks || 0)} week streak</span></div>
+    ${bars ? `<div class="wbars">${bars}</div><div class="hint" style="margin-top:6px">Last 8 weeks, green = target met, outlined = this week.</div>` : ""}`;
+}
+function drawWeightChart(p) {
+  const w = p.weight || {}, g = w.goal, ser = w.series || []; if (!$("hwChart")) return;
+  const ds = [];
+  if (ser.length) {
+    ds.push({ label: "Weigh-ins", data: ser.map((r) => ({ x: dayNum(r.date), y: r.weight_kg })), showLine: false, pointRadius: 3, pointHoverRadius: 5, backgroundColor: cssv("--s6"), borderColor: cssv("--s6"), order: 2 });
+    ds.push({ label: "Trend", data: ser.map((r) => ({ x: dayNum(r.date), y: r.trend_kg })), borderColor: cssv("--accent-2"), backgroundColor: cssv("--accent-2"), borderWidth: 2.5, pointRadius: 0, tension: .25, order: 1 });
+  }
+  if (g) ds.push({ label: "Goal line", data: [{ x: dayNum(g.start_date), y: g.start_kg }, { x: dayNum(g.goal_date), y: g.goal_kg }], borderColor: cssv("--s2"), backgroundColor: cssv("--s2"), borderDash: [6, 4], borderWidth: 2, pointRadius: 3, order: 3 });
+  const ax = axes({ x: { type: "linear", ticks: { callback: (v) => shortDate(numDate(v)), color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 6, maxRotation: 0 } }, y: { title: { display: true, text: "kg", color: cssv("--ink-3") }, grace: "8%" } });
+  mk("home", "hwChart", { type: "line", data: { datasets: ds }, options: chartBase({ interaction: { mode: "nearest", intersect: false }, plugins: { legend: legendOpts(), tooltip: tooltipOpts({ title: (it) => shortDate(numDate(it[0].parsed.x)), label: (it) => ` ${it.dataset.label}: ${fmt(it.parsed.y, 1)} kg` }) }, scales: ax }) });
+}
+async function homeProgress() {
+  const box = $("hProgress"); destroyView("home");
+  try { hm.prog = await getJson("/api/v1/home/progress"); } catch (e) { hm.prog = null; box.innerHTML = sectionErr("Progress", e, "h-prog"); renderKpis(); return; }
+  box.innerHTML = progressHtml(hm.prog); drawWeightChart(hm.prog); renderKpis();
+}
+
+/* compact KPIs + workouts */
+function renderKpis() {
+  const h = state.history, snap = state.snap || {}; const box = $("kpis"); if (!box) return;
+  const lastOf = (k, snapKeys) => { const sv = num(first(snap, snapKeys)); if (sv != null) return { v: sv, d: dateStr(first(snap, ["date", "as_of"])) }; for (let i = h.length - 1; i >= 0 && i > h.length - 22; i--) if (h[i][k] != null) return { v: h[i][k], d: h[i].date }; return null; };
+  const rhr = lastOf("restingHr", ["resting_hr", "rhr"]), stp = lastOf("steps", ["total_steps", "steps"]);
+  const c = (r, empty) => r ? cap2(r.d ? shortDate(r.d) : "latest") : cap2(empty);
+  const ci = hm.ci || {}, wt = hm.prog && hm.prog.weight;
+  box.innerHTML = tile("Resting HR", rhr ? fmt(rhr.v, 0) : null, "bpm", c(rhr, "no reading yet"))
+    + tile("Steps", stp ? Math.round(stp.v).toLocaleString("en-US") : null, "", c(stp, "no step data"))
+    + tile("Sleep (check-in)", ci.sleep_hours != null ? fmt(Number(ci.sleep_hours)) : null, "h", ci.sleep_hours != null || ci.sleep_quality != null ? cap2(ci.sleep_quality != null ? "quality " + ci.sleep_quality + " of 5" : "today") : cap2("not logged today"))
+    + tile("Weight trend", wt && wt.trend_kg != null ? fmt(wt.trend_kg) : null, "kg", cap2(wt && wt.latest ? "latest " + shortDate(wt.latest.date) : "no weigh-ins yet"));
+}
+function renderRecent() {
   const w = state.workouts.slice(-6).reverse();
   $("recentWorkouts").innerHTML = w.length ? w.map((r) => `<div class="row"><div class="badge" style="background:${sportColor(r.type)}">${esc(r.type.charAt(0).toUpperCase())}</div><div><div class="n">${esc(r.name)}</div><div class="s">${esc(shortDate(r.date))} &middot; ${esc(r.type)}</div></div><div><div class="v">${r.durMin != null ? esc(fmt(r.durMin, 0)) + " min" : "—"}</div><div class="c">${r.avgHr != null ? esc(fmt(r.avgHr, 0)) + " bpm" : r.distKm ? esc(fmt(r.distKm)) + " km" : ""}</div></div></div>`).join("")
     : emptyBlock("No workouts yet", "Synced Garmin activities will be listed here.", "dumbbell");
 }
+function renderHome() {
+  paintBanner();
+  const today = localISO(new Date());
+  $("homeTitle").textContent = new Date(today + "T00:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+  const h = state.history, latest = h.length ? h[h.length - 1].date : "", age = latest ? Math.round((Date.parse(today) - Date.parse(latest)) / 864e5) : null;
+  $("homeMeta").innerHTML = age != null && age > 2 ? `<span class="pill warn">last Garmin sync ${age} days ago</span>` : "";
+  hm.nutP = null; hm.ci = null;
+  if (!state.apiOk) { $("hDebriefs").innerHTML = ""; $("hToday").innerHTML = emptyBlock("The health API is offline", "Home needs the API for debriefs, today's schedule and progress. Retry once it is back.", "cloud", false); $("hProgress").innerHTML = ""; renderKpis(); renderRecent(); return; }
+  homeDebriefs(); homeToday(); homeProgress(); renderRecent(); renderKpis(); loadNutriToday().then(renderKpis);
+}
+async function homeRefreshCal(btn) {
+  btn.disabled = true; btn.textContent = "Refreshing…";
+  try { await send("POST", "/api/v1/schedule/refresh"); toast("Calendar refreshed"); } catch (e) { toast("Refresh failed: " + e.message, true); }
+  homeToday();
+}
+
+/* places editor (Plan view) */
+const pl = { items: null, err: null, edit: null };
+async function loadPlaces() {
+  try { const r = await getJson("/api/v1/places"); pl.items = r.items || []; pl.err = null; hm.places = r; } catch (e) { pl.err = e; pl.items = pl.items || []; }
+}
+function placeForm(p) {
+  p = p || {}; const locs = new Set(p.locations || []);
+  return `<div class="pform" data-pf="${p.id != null ? p.id : "new"}">
+    <label class="f"><span class="lbl">Name</span><input class="inp" data-pf-f="name" dir="auto" maxlength="120" value="${esc(p.name || "")}" /></label>
+    <label class="f"><span class="lbl">Travel minutes</span><input class="inp" data-pf-f="travel" type="number" min="0" max="180" inputmode="numeric" value="${esc(p.travel_min != null ? p.travel_min : 0)}" /></label>
+    <label class="f wide"><span class="lbl">Match terms, comma-separated</span><input class="inp" data-pf-f="terms" dir="auto" value="${esc((p.match_terms || []).join(", "))}" /><span class="hint">Words that appear in calendar event titles or locations. An event containing one of them counts as being at this place.</span></label>
+    <div class="f wide"><span class="lbl">Training locations here</span><div class="chips">${LOC_KEYS.map((k) => `<button type="button" class="chip" data-loc="${k}" aria-pressed="${locs.has(k)}">${esc(locLabel(k))}</button>`).join("")}</div></div>
+    <label class="f"><span class="lbl">Home</span><span class="inline"><input type="checkbox" data-pf-f="home" ${p.is_home ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--accent)" /><span class="muted">Where the day starts and ends</span></span></label>
+    <label class="f wide"><span class="lbl">Notes</span><textarea class="inp" data-pf-f="notes" dir="auto" rows="2" maxlength="2000">${esc(p.notes || "")}</textarea></label>
+    <div class="chat-actions wide"><button class="btn acc" type="button" data-act="pl-save">Save place</button><button class="btn ghost" type="button" data-act="pl-cancel">Cancel</button></div></div>`;
+}
+function renderPlaces() {
+  const box = $("placesCard"); if (!box) return;
+  if (pl.items === null) { box.innerHTML = `${sectionHead("Where I train")}<div class="skeleton" style="height:80px"></div>`; loadPlaces().then(renderPlaces); return; }
+  const rows = pl.items.map((p) => pl.edit === p.id ? placeForm(p) : `<div class="plc"><div class="head" style="margin:0"><b dir="auto">${esc(p.name)}</b><span class="chat-actions"><button class="btn ghost" type="button" data-act="pl-edit" data-id="${p.id}" style="padding:6px 14px">Edit</button><button class="btn ghost" type="button" data-act="pl-del" data-id="${p.id}" style="padding:6px 14px">Delete</button></span></div>
+      <div class="chips">${p.is_home ? '<span class="pill acc">Home</span>' : ""}<span class="pill soft">${esc(p.travel_min)} min travel</span>${(p.locations || []).map((l) => `<span class="pill soft">${esc(locLabel(l))}</span>`).join("")}</div>
+      ${(p.match_terms || []).length ? `<div class="chips">${p.match_terms.map((t) => `<span class="xchip" dir="auto">${esc(t)}</span>`).join("")}</div>` : '<div class="muted">No match terms, so no calendar event matches this place.</div>'}
+      ${p.notes ? `<div class="muted" dir="auto">${esc(p.notes)}</div>` : ""}</div>`).join("");
+  box.innerHTML = `${sectionHead("Where I train", '<button class="btn ghost" type="button" data-act="pl-add" style="padding:6px 14px">Add place</button>')}
+    <p class="muted" style="margin:-6px 0 10px">Places turn calendar events into where you are, so free slots get realistic options. Match terms are words that appear in calendar event titles or locations.</p>
+    ${pl.err ? retryBlock("Couldn't load places", pl.err.message, "pl-reload") : ""}${pl.edit === "new" ? placeForm(null) : ""}${rows || (pl.edit === "new" || pl.err ? "" : '<div class="muted">No places yet. Add one to get location options in your free slots.</div>')}`;
+}
+async function savePlace(form) {
+  const f = (k) => form.querySelector(`[data-pf-f="${k}"]`); const id = form.dataset.pf;
+  const body = { name: f("name").value.trim(), match_terms: f("terms").value.split(",").map((t) => t.trim()).filter(Boolean), locations: Array.from(form.querySelectorAll("[data-loc]")).filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.loc), travel_min: Number(f("travel").value) || 0, is_home: f("home").checked, notes: f("notes").value.trim() || null };
+  if (!body.name) { toast("A place needs a name.", true); return; }
+  const btn = form.querySelector('[data-act="pl-save"]'); btn.disabled = true;
+  try { await send(id === "new" ? "POST" : "PUT", id === "new" ? "/api/v1/places" : "/api/v1/places/" + id, body); pl.edit = null; await loadPlaces(); rendered.delete("home"); renderPlaces(); toast("Place saved"); }
+  catch (e) { btn.disabled = false; toast(e.message, true); }
+}
+async function deletePlace(id, btn) {
+  if (!btn.classList.contains("sure")) { const t = btn.textContent; btn.classList.add("sure"); btn.textContent = "Delete?"; setTimeout(() => { if (btn.isConnected) { btn.classList.remove("sure"); btn.textContent = t; } }, 3000); return; }
+  try { await send("DELETE", "/api/v1/places/" + id); await loadPlaces(); rendered.delete("home"); renderPlaces(); toast("Place deleted"); } catch (e) { toast(e.message, true); }
+}
+function initHome() {
+  $("v-home").addEventListener("click", (e) => {
+    const sc = e.target.closest(".scale[data-sc] button");
+    if (sc) { const card = sc.closest("[data-deb]"), grp = sc.parentElement; const a = hm.ans[Number(card.dataset.deb)] = hm.ans[Number(card.dataset.deb)] || {}; a[grp.dataset.sc] = Number(sc.dataset.v); grp.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === sc))); return; }
+    const b = e.target.closest("[data-act]"); if (!b) return; const act = b.dataset.act, card = b.closest("[data-deb]");
+    if (act === "d-save") saveDebrief(card); else if (act === "d-skip") skipDebrief(card, b);
+    else if (act === "h-refresh") homeRefreshCal(b);
+    else if (act === "h-deb") homeDebriefs(); else if (act === "h-today") homeToday(); else if (act === "h-prog") homeProgress();
+  });
+  $("v-home").addEventListener("input", (e) => {
+    if (!e.target.matches("[data-stroke]")) return; const card = e.target.closest("[data-deb]"); let t = 0; card.querySelectorAll("[data-stroke]").forEach((i) => { t += Number(i.value) || 0; });
+    const pill = card.querySelector("[data-total]"); pill.textContent = "Total " + Math.round(t * 10) / 10; pill.className = "pill " + (Math.abs(t - 100) <= 1 ? "up" : "warn");
+  });
+  $("v-home").addEventListener("change", (e) => { if (e.target.id === "vidDone") { try { if (e.target.checked) localStorage.setItem(VIDEO_KEY, localISO(new Date())); else localStorage.removeItem(VIDEO_KEY); } catch (err) {} } });
+  $("placesCard").addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-loc]"); if (chip) { chip.setAttribute("aria-pressed", String(chip.getAttribute("aria-pressed") !== "true")); return; }
+    const b = e.target.closest("[data-act]"); if (!b) return; const act = b.dataset.act;
+    if (act === "pl-add") { pl.edit = "new"; renderPlaces(); } else if (act === "pl-edit") { pl.edit = Number(b.dataset.id); renderPlaces(); }
+    else if (act === "pl-cancel") { pl.edit = null; renderPlaces(); } else if (act === "pl-save") savePlace(b.closest("[data-pf]"));
+    else if (act === "pl-del") deletePlace(Number(b.dataset.id), b); else if (act === "pl-reload") { pl.items = null; renderPlaces(); }
+  });
+}
+
 
 /* ─── TRENDS ─────────────────────────────────── */
 function renderTrends() {
@@ -1030,9 +1277,14 @@ async function renderPlanLast() {
   const exs = exerciseList().map((e) => e[0]);
   el.innerHTML = `<div class="skm"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>`;
   const progs = await Promise.all(exs.map(getProgress)); if ($("planLast") !== el || current !== "plan") return;
+  try {
   const tr = exs.map((k, i) => { const r = progs[i]; if (!r || !r.length) return ""; const l = r[r.length - 1], bw = isBW(r), e1 = Math.max(0, ...r.map((x) => x.best_est_1rm_kg || 0));
     return `<tr><td>${esc(exName(k))}</td><td class="n">${esc(shortDate(l.date))}</td><td class="n">${!(l.top_weight_kg > 0) ? esc("Bodyweight × " + (l.top_set_reps || "—")) : esc(fmt(l.top_weight_kg) + " kg × " + (l.top_set_reps || "—"))}</td><td class="n">${esc(l.sets)}</td><td class="n">${e1 ? esc(fmt(e1) + " kg") : "—"}</td><td class="n">${r.length}</td></tr>`; }).join("");
   el.innerHTML = `<table><thead><tr><th>Exercise</th><th class="n">Last done</th><th class="n">Last top set</th><th class="n">Sets</th><th class="n">Best est. 1RM</th><th class="n">Sessions</th></tr></thead><tbody>${tr}</tbody></table>`;
+  } catch (e) {  // never leave the skeleton spinning: show what went wrong
+    console.error("plan table", e);
+    el.innerHTML = strengthEmpty("Couldn't build the table", String((e && e.message) || e));
+  }
 }
 
 /* ─── PATTERNS ───────────────────────────────── */
@@ -1045,7 +1297,7 @@ function formulas() {
 const finding = (html, warn) => `<div class="finding ${warn ? "warn" : ""}">${html}</div>`;
 function heatBg(v, diag) { if (diag) return "background:var(--sunk);color:var(--ink-3)"; if (v == null) return "background:var(--sunk);color:var(--ink-3)"; const a = (0.1 + Math.abs(v) * 0.55).toFixed(2); return v >= 0 ? `background:rgba(0,169,139,${a})` : `background:rgba(214,51,74,${a})`; }
 function renderPatterns() {
-  destroyView("patterns"); formulas(); renderCross();
+  destroyView("lab"); formulas(); renderCross();
   const h = histWin();
   const guard = (id, fn) => { try { fn(); } catch (e) { console.warn("render " + id, e); $(id).innerHTML = emptyBlock("Couldn't render this analysis", "Not enough clean data in this window."); } };
   const need = h.length >= 5;
@@ -1077,7 +1329,7 @@ function pearsonView(h) {
   $("pearsonFindings").innerHTML = notable.length ? `<hr class="sep">` + notable.slice(0, 3).map((n) => finding(`<strong>${esc(n.a.label)}</strong> and <strong>${esc(n.b.label)}</strong> ${n.r >= 0 ? "move together" : "move in opposite directions"} (${Math.abs(n.r) >= .7 ? "strong" : Math.abs(n.r) >= .4 ? "moderate" : "weak"}, r = ${n.r.toFixed(2)}).`)).join("") : "";
   if (notable.length) {
     const t = notable[0]; const labels = h.map((r) => r.date);
-    mk("patterns", "pearsonTimeSeriesChart", { type: "line", data: { labels, datasets: [
+    mk("lab", "pearsonTimeSeriesChart", { type: "line", data: { labels, datasets: [
       { label: t.a.label, data: h.map((r) => r[t.a.key]), borderColor: t.a.color, backgroundColor: t.a.color + "22", borderWidth: 2, pointRadius: h.length > 120 ? 0 : 3, tension: .3, spanGaps: true, yAxisID: "y" },
       { label: t.b.label, data: h.map((r) => r[t.b.key]), borderColor: t.b.color, backgroundColor: t.b.color + "22", borderWidth: 2, pointRadius: h.length > 120 ? 0 : 3, tension: .3, spanGaps: true, yAxisID: "y1" }] },
       options: chartBase({ interaction: { mode: "index", intersect: false }, plugins: { legend: legendOpts(), title: titleOpts(`${t.a.label} vs ${t.b.label}: r = ${t.r.toFixed(2)}`), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) },
@@ -1093,10 +1345,10 @@ function arView(h) {
   res.sort((a, b) => Math.abs(b.ar1) - Math.abs(a.ar1));
   if (!res.length) { $("arCoefficients").innerHTML = emptyBlock("Not enough consecutive days", "Persistence needs runs of consecutive daily readings."); return; }
   $("arCoefficients").innerHTML = res.map((r) => { const a = Math.abs(r.ar1); return `<div class="ar"><div class="k">${esc(r.label)}</div><div class="v" style="color:${a >= .7 ? "var(--accent)" : a >= .4 ? "var(--warn)" : "var(--ink-3)"}">${r.ar1.toFixed(2)}</div><div class="i">${a >= .7 ? "High persistence" : a >= .4 ? "Moderate" : "Low persistence"}</div></div>`; }).join("");
-  mk("patterns", "arScatterChart", { type: "scatter", data: { datasets: res.slice(0, 2).map((m) => ({ label: `${m.label} (φ = ${m.ar1.toFixed(2)})`, data: m.today.map((t, i) => ({ x: t, y: m.tomorrow[i] })), backgroundColor: m.color + "66", borderColor: m.color, pointRadius: 4, pointHoverRadius: 6 })) },
+  mk("lab", "arScatterChart", { type: "scatter", data: { datasets: res.slice(0, 2).map((m) => ({ label: `${m.label} (φ = ${m.ar1.toFixed(2)})`, data: m.today.map((t, i) => ({ x: t, y: m.tomorrow[i] })), backgroundColor: m.color + "66", borderColor: m.color, pointRadius: 4, pointHoverRadius: 6 })) },
     options: chartBase({ plugins: { legend: legendOpts(), title: titleOpts("Today vs tomorrow"), tooltip: tooltipOpts({ label: (c) => `Today ${fmt(c.raw.x)} → tomorrow ${fmt(c.raw.y)}` }) }, scales: axes({ x: { title: { display: true, text: "today", color: cssv("--ink-3") }, grid: { color: cssv("--line") } }, y: { title: { display: true, text: "tomorrow", color: cssv("--ink-3") } } }) }) });
   const most = res[0], least = res[res.length - 1]; const labels = h.map((r) => r.date).slice(1); const dl = (m) => h.slice(0, -1).map((r, i) => (r[m.key] != null && h[i + 1][m.key] != null) ? Math.abs(h[i + 1][m.key] - r[m.key]) : null);
-  mk("patterns", "arDeltaChart", { type: "bar", data: { labels, datasets: [{ label: `${most.label}: daily |Δ|`, data: dl(most), backgroundColor: most.color + "99" }].concat(most.key !== least.key ? [{ label: `${least.label}: daily |Δ|`, data: dl(least), backgroundColor: least.color + "99" }] : []) },
+  mk("lab", "arDeltaChart", { type: "bar", data: { labels, datasets: [{ label: `${most.label}: daily |Δ|`, data: dl(most), backgroundColor: most.color + "99" }].concat(most.key !== least.key ? [{ label: `${least.label}: daily |Δ|`, data: dl(least), backgroundColor: least.color + "99" }] : []) },
     options: chartBase({ plugins: { legend: legendOpts(), title: titleOpts("Absolute day-over-day change (most vs least persistent)"), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }) });
   $("arFindings").innerHTML = `<hr class="sep">` + finding(`<strong>${esc(most.label)}</strong> is the most persistent (φ = ${most.ar1.toFixed(2)}) and changes slowly. <strong>${esc(least.label)}</strong> is the least (φ = ${least.ar1.toFixed(2)}) and can shift overnight.`);
   const cv = [`Based on <strong>${most.today.length} consecutive-day pairs</strong>.`]; if (res.some((r) => r.ar1 < 0)) cv.push("A negative AR(1) means the metric tends to reverse day to day, which can be over-correction or sensor noise.");
@@ -1108,7 +1360,7 @@ function markovView(h) {
   const states = ["Low", "Moderate", "Good", "High"], cols = ["#d6334a", "#e0a100", "#2a9d8f", "#0fa77a"]; const cls = (x) => x < 30 ? 0 : x < 55 ? 1 : x < 75 ? 2 : 3;
   const tl = v.map((r) => ({ date: r.date, s: cls(r.battery), v: r.battery })); const cnt = states.map(() => states.map(() => 0)); for (let i = 0; i < tl.length - 1; i++) cnt[tl[i].s][tl[i + 1].s]++;
   const probs = cnt.map((row) => { const t = row.reduce((a, b) => a + b, 0); return t ? row.map((x) => x / t) : row.map(() => 0); });
-  mk("patterns", "markovTimeline", { type: "bar", data: { labels: tl.map((d) => d.date), datasets: [{ data: tl.map(() => 1), backgroundColor: tl.map((d) => cols[d.s]), borderWidth: 0, barPercentage: 1, categoryPercentage: 1 }] },
+  mk("lab", "markovTimeline", { type: "bar", data: { labels: tl.map((d) => d.date), datasets: [{ data: tl.map(() => 1), backgroundColor: tl.map((d) => cols[d.s]), borderWidth: 0, barPercentage: 1, categoryPercentage: 1 }] },
     options: chartBase({ plugins: { legend: { display: false }, title: titleOpts("Body battery state by day"), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label), label: (it) => { const d = tl[it.dataIndex]; return ` ${states[d.s]} (${d.v})`; } }) }, scales: { x: { display: false }, y: { display: false } } }) });
   $("markovMatrix").innerHTML = `<table class="heat"><thead><tr><th>From \\ to</th>${states.map((s) => `<th class="n">${s}</th>`).join("")}</tr></thead><tbody>${states.map((s, i) => { const tot = cnt[i].reduce((a, b) => a + b, 0); return `<tr><th>${s}</th>${probs[i].map((p, j) => `<td style="background:rgba(0,169,139,${(0.08 + p * 0.6).toFixed(2)})" title="${cnt[i][j]} of ${tot}">${tot ? Math.round(p * 100) + "%" : "—"}</td>`).join("")}</tr>`; }).join("")}</tbody></table>`;
   const top = states.map((s, i) => ({ s, p: probs[i][i] })).filter((d) => d.p > .4).sort((a, b) => b.p - a.p).slice(0, 2);
@@ -1117,10 +1369,10 @@ function markovView(h) {
 function distView(h) {
   const ds = availMetrics().map((m) => { const v = h.map((r) => r[m.key]).filter((x) => x != null); if (!v.length) return null; const a = avg(v), s = sd(v); return { ...m, min: Math.min(...v), max: Math.max(...v), med: median(v), avg: a, sd: s, cv: (a && s) ? s / Math.abs(a) * 100 : null, q1: pct(v, 25), q3: pct(v, 75), n: v.length }; }).filter(Boolean);
   if (!ds.length) { $("distributionTable").innerHTML = emptyBlock("No data", "Nothing to summarize in this window."); return; }
-  mk("patterns", "distributionChart", { type: "bar", data: { labels: ds.map((d) => d.label), datasets: [{ label: "Range (min–max)", data: ds.map((d) => [d.min, d.max]), backgroundColor: cssv("--sunk"), borderColor: cssv("--line"), borderWidth: 1, barPercentage: .5 }, { label: "IQR (Q1–Q3)", data: ds.map((d) => [d.q1, d.q3]), backgroundColor: ds.map((d) => d.color + "99"), borderColor: ds.map((d) => d.color), borderWidth: 1.5, barPercentage: .5 }] },
+  mk("lab", "distributionChart", { type: "bar", data: { labels: ds.map((d) => d.label), datasets: [{ label: "Range (min–max)", data: ds.map((d) => [d.min, d.max]), backgroundColor: cssv("--sunk"), borderColor: cssv("--line"), borderWidth: 1, barPercentage: .5 }, { label: "IQR (Q1–Q3)", data: ds.map((d) => [d.q1, d.q3]), backgroundColor: ds.map((d) => d.color + "99"), borderColor: ds.map((d) => d.color), borderWidth: 1.5, barPercentage: .5 }] },
     options: chartBase({ indexAxis: "y", plugins: { legend: legendOpts(), tooltip: tooltipOpts({ label: (c) => { const d = ds[c.dataIndex]; return c.datasetIndex === 0 ? ` Range ${fmt(d.min)} – ${fmt(d.max)}` : ` IQR ${fmt(d.q1)} – ${fmt(d.q3)} (median ${fmt(d.med)})`; } }) }, scales: axes({ x: { grid: { color: cssv("--line") } }, y: { grid: { display: false } } }) }) });
   const labels = h.map((r) => r.date); const vol = [...ds].filter((d) => d.cv != null).sort((a, b) => b.cv - a.cv);
-  mk("patterns", "distributionSparklines", { type: "line", data: { labels, datasets: vol.slice(0, 4).map((d) => ({ label: d.label, data: h.map((r) => r[d.key]), borderColor: d.color, borderWidth: 1.6, pointRadius: h.length > 120 ? 0 : 2, tension: .3, spanGaps: true })) },
+  mk("lab", "distributionSparklines", { type: "line", data: { labels, datasets: vol.slice(0, 4).map((d) => ({ label: d.label, data: h.map((r) => r[d.key]), borderColor: d.color, borderWidth: 1.6, pointRadius: h.length > 120 ? 0 : 2, tension: .3, spanGaps: true })) },
     options: chartBase({ interaction: { mode: "index", intersect: false }, plugins: { legend: legendOpts(), title: titleOpts("Daily values over time"), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }), plugins: eventPlugin(labels) });
   $("distributionTable").innerHTML = `<table><thead><tr><th>Metric</th><th class="n">Min</th><th class="n">Q1</th><th class="n">Median</th><th class="n">Q3</th><th class="n">Max</th><th class="n">Mean</th><th class="n">SD</th><th class="n">CV</th><th class="n">N</th></tr></thead><tbody>${ds.map((d) => `<tr><td><span class="dot" style="background:${d.color};margin-inline-end:8px"></span>${esc(d.label)}</td><td class="n">${fmt(d.min)}</td><td class="n">${fmt(d.q1)}</td><td class="n"><strong>${fmt(d.med)}</strong></td><td class="n">${fmt(d.q3)}</td><td class="n">${fmt(d.max)}</td><td class="n">${fmt(d.avg)}</td><td class="n">${d.sd ? d.sd.toFixed(1) : "—"}</td><td class="n" style="font-weight:700;color:${d.cv && d.cv > 30 ? "var(--warn)" : "var(--accent)"}">${d.cv ? d.cv.toFixed(1) + "%" : "—"}</td><td class="n">${d.n}</td></tr>`).join("")}</tbody></table>`;
   if (vol.length > 1) $("distributionFindings").innerHTML = `<hr class="sep">` + finding(`<strong>${esc(vol[0].label)}</strong> is the most volatile (CV = ${vol[0].cv.toFixed(1)}%), <strong>${esc(vol[vol.length - 1].label)}</strong> the most stable (CV = ${vol[vol.length - 1].cv.toFixed(1)}%).`);
@@ -1132,52 +1384,16 @@ function effectsView(h) {
   availMetrics().forEach((m) => { const aw = [], ar = []; for (let i = 0; i < h.length - 1; i++) { const nv = h[i + 1][m.key]; if (nv == null) continue; (wd.has(h[i].date) ? aw : ar).push(nv); } if (aw.length >= 3 && ar.length >= 3) eff.push({ ...m, aw: avg(aw), ar: avg(ar), diff: avg(aw) - avg(ar), nw: aw.length, nr: ar.length }); });
   if (!eff.length) { $("effectsContent").innerHTML = emptyBlock("Not enough paired days", "Needs at least three workout days and three rest days with a next-day reading."); ["effectsChart", "effectsTimelineChart"].forEach((id) => { $(id).parentElement.style.display = "none"; }); return; }
   ["effectsChart", "effectsTimelineChart"].forEach((id) => { $(id).parentElement.style.display = ""; });
-  mk("patterns", "effectsChart", { type: "bar", data: { labels: eff.map((e) => e.label), datasets: [{ label: "After workout", data: eff.map((e) => e.aw), backgroundColor: "#0fa77acc", borderRadius: 4 }, { label: "After rest", data: eff.map((e) => e.ar), backgroundColor: cssv("--ink-3") + "66", borderRadius: 4 }] }, options: chartBase({ plugins: { legend: legendOpts(), tooltip: tooltipOpts() }, scales: axes() }) });
+  mk("lab", "effectsChart", { type: "bar", data: { labels: eff.map((e) => e.label), datasets: [{ label: "After workout", data: eff.map((e) => e.aw), backgroundColor: "#0fa77acc", borderRadius: 4 }, { label: "After rest", data: eff.map((e) => e.ar), backgroundColor: cssv("--ink-3") + "66", borderRadius: 4 }] }, options: chartBase({ plugins: { legend: legendOpts(), tooltip: tooltipOpts() }, scales: axes() }) });
   const tm = [...eff].sort((a, b) => Math.abs(b.diff) / (b.aw || 1) - Math.abs(a.diff) / (a.aw || 1))[0]; const labels = h.map((r) => r.date).slice(1); const vals = [], bg = [];
   for (let i = 0; i < h.length - 1; i++) { vals.push(h[i + 1][tm.key]); bg.push(wd.has(h[i].date) ? "#0fa77acc" : cssv("--ink-3") + "55"); }
-  mk("patterns", "effectsTimelineChart", { type: "bar", data: { labels, datasets: [{ label: "Next-day " + tm.label, data: vals, backgroundColor: bg, borderRadius: 2 }] }, options: chartBase({ plugins: { legend: { display: false }, title: titleOpts(`Next-day ${tm.label}: green = after a workout, gray = after rest`), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }) });
+  mk("lab", "effectsTimelineChart", { type: "bar", data: { labels, datasets: [{ label: "Next-day " + tm.label, data: vals, backgroundColor: bg, borderRadius: 2 }] }, options: chartBase({ plugins: { legend: { display: false }, title: titleOpts(`Next-day ${tm.label}: green = after a workout, gray = after rest`), tooltip: tooltipOpts({ title: (it) => shortDate(it[0].label) }) }, scales: axes({ x: { ticks: { callback: function (v) { return shortDate(labels[v]); }, color: cssv("--ink-3"), font: { size: 11 }, maxTicksLimit: 10, maxRotation: 0 } } }) }) });
   $("effectsContent").innerHTML = `<table><thead><tr><th>Metric</th><th class="n">After workout</th><th class="n">After rest</th><th class="n">Diff</th><th class="n">N (w / r)</th></tr></thead><tbody>${eff.map((e) => { const good = (e.higherBetter && e.diff > 0) || (!e.higherBetter && e.diff < 0); return `<tr><td>${esc(e.label)}</td><td class="n">${fmt(e.aw)}</td><td class="n">${fmt(e.ar)}</td><td class="n" style="font-weight:700;color:${Math.abs(e.diff) < .05 ? "inherit" : good ? "var(--up)" : "var(--down)"}">${e.diff >= 0 ? "+" : ""}${e.diff.toFixed(1)}</td><td class="n" style="color:var(--ink-3)">${e.nw} / ${e.nr}</td></tr>`; }).join("")}</tbody></table>`;
   const costly = eff.filter((e) => (e.higherBetter && e.diff < -1) || (!e.higherBetter && e.diff > 1)), bene = eff.filter((e) => (e.higherBetter && e.diff > 1) || (!e.higherBetter && e.diff < -1)); const parts = [];
   if (costly.length) parts.push(`Training shows a next-day cost in <strong>${costly.map((e) => esc(e.label)).join(", ")}</strong>.`); if (bene.length) parts.push(`<strong>${bene.map((e) => esc(e.label)).join(", ")}</strong> tend${bene.length > 1 ? "" : "s"} to improve after workout days.`); if (!parts.length) parts.push("Workout and rest days show similar next-day recovery.");
   $("effectsFindings").innerHTML = `<hr class="sep">` + finding(parts.join(" "));
   const cv = [`Based on <strong>${eff[0].nw} workout days</strong> and <strong>${eff[0].nr} rest days</strong>.`]; if (eff[0].nw < 8 || eff[0].nr < 8) cv.push("Small sample, so single outliers move the averages."); cv.push("A simple before/after comparison: it ignores intensity, time of day and cumulative fatigue.");
   $("effectsCaveats").innerHTML = finding(`<strong>Limitations.</strong> ${cv.join(" ")}`, true);
-}
-
-/* ─── ASK ────────────────────────────────────── */
-function md(text) {
-  const t = esc(cleanText(text)); return t.split(/\n{2,}/).map((p) => { p = p.trim(); if (/^###\s/.test(p)) { const [hd, ...rest] = p.split("\n"); return `<h4>${hd.replace(/^###\s*/, "")}</h4>` + (rest.length ? `<div>${rest.join("<br>").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</div>` : ""); } return `<div>${p.replace(/\n/g, "<br>").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</div>`; }).join("");
-}
-function addMsg(cls, html) { const n = document.createElement("div"); n.className = "msg " + cls; n.innerHTML = html; const log = $("chatLog"); log.appendChild(n); log.scrollTop = log.scrollHeight; return n; }
-function setAgent(kind) { const p = $("agentPill"); p.className = "pill " + (kind === "off" ? "warn" : kind === "on" ? "up" : "soft"); p.textContent = kind === "off" ? "Agent offline" : kind === "on" ? "Agent online" : "AI agent"; }
-async function sendChat(message) {
-  addMsg("user", esc(message)); const pend = addMsg("bot", "Analyzing (typically 30–90 seconds)…");
-  try {
-    const r = await postJson("/api/v1/chat", { message }); let res = r;
-    if (r.job_id) { res = null; for (let i = 0; i < 80; i++) { await new Promise((ok) => setTimeout(ok, 2500)); let s; try { s = await getJson("/api/v1/chat/status/" + r.job_id); } catch (e) { continue; } if (s.status === "processing" || s.status === "running") continue; res = s; break; } }
-    if (!res) { pend.textContent = "The agent is taking too long. Try again in a minute."; return; }
-    const reply = first(res, ["answer", "response", "message", "text", "output"]);
-    if (res.error || res.status === "failed" || res.status === "error") {
-      setAgent("off"); pend.className = "msg bot off";
-      pend.innerHTML = `<strong>The AI agent is offline.</strong> The server has no model configured, so it can't run the full analysis.${reply ? `<div class="fb">${esc(cleanText(reply))}</div>` : ""}`; return;
-    }
-    setAgent("on"); pend.innerHTML = reply ? md(reply) : "No response.";
-  } catch (e) { pend.className = "msg bot off"; pend.innerHTML = `<strong>Can't reach the API.</strong> ${esc(e.message)}. Check that the backend is running at <code>${esc(API_BASE || location.origin)}</code>.`; }
-  finally { $("chatLog").scrollTop = $("chatLog").scrollHeight; }
-}
-function initChat() {
-  const form = $("chatForm"), input = $("chatInput"), btn = $("sendBtn");
-  $("suggest").innerHTML = SUGGESTIONS.map((s) => `<button type="button" class="chip" aria-pressed="true">${esc(s)}</button>`).join("");
-  $("suggest").querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => { input.value = c.textContent; input.focus(); }));
-  form.addEventListener("submit", async (e) => { e.preventDefault(); const m = input.value.trim(); if (!m) return; input.value = ""; btn.disabled = true; await sendChat(m); btn.disabled = false; input.focus(); });
-  $("clearChatBtn").addEventListener("click", () => { $("chatLog").innerHTML = '<div class="msg system">Chat cleared.</div>'; });
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
-}
-function renderAsk() {
-  const items = state.insights; const box = $("insightsList");
-  if (!items.length) { box.innerHTML = emptyBlock("No weekly insights yet", "The weekly analysis pipeline writes its summary here when the AI agent has run.", "chart"); return; }
-  box.innerHTML = items.map((it) => { const full = cleanText(typeof it === "string" ? it : first(it, ["insight", "message", "text", "summary", "content"]) || ""); const ag = typeof it === "string" ? "agent" : first(it, ["agent", "agent_name", "source", "role"]) || "agent"; const tm = typeof it === "string" ? "" : first(it, ["timestamp", "created_at", "date", "time"]) || "";
-    const short = full.replace(/\s+/g, " ").slice(0, 180); return `<article class="insight"><div><span class="pill acc">${esc(String(ag).replace(/_/g, " "))}</span> <span class="muted">${esc(tm)}</span></div><div>${esc(short)}${full.length > 180 ? "…" : ""}</div>${full.length > 190 ? `<details><summary>Show full analysis</summary><div class="body">${esc(full)}</div></details>` : ""}</article>`; }).join("");
 }
 
 /* ─── NUTRITION ──────────────────────────────── */
@@ -1486,7 +1702,7 @@ function renderNutrition() {
 
 /* ─── PLAN ───────────────────────────────────── */
 function renderPlan() {
-  renderPlanLast();
+  renderPlanLast(); renderPlaces();
   const n = state.workouts.filter((r) => r.type === "strength training").length;
   $("planHist").textContent = n ? `${n} strength sessions are already recorded from Garmin (see Training). The table above is built from them. A plan with targets will show here once it is connected.` : "Sessions will appear here once a plan is added.";
 }
@@ -1535,6 +1751,7 @@ const BANNER_TO = { photos: "photos", measurements: "meas", weight: "weight", in
 function paintBanner() {
   const b = $("startBanner"), o = SS.onb, left = o ? (o.banner_pending || []).filter((k) => BANNER_ITEMS[k]) : [];
   const nb = $("navBadge"); if (nb) { nb.hidden = !left.length; nb.textContent = left.length; }
+  const ns = $("navStart"); if (ns) ns.hidden = !(o && !o.all_done);
   if (!b) return;
   if (!left.length) { b.hidden = true; return; }
   b.innerHTML = `<div><b>Waiting for tomorrow morning:</b> ` + left.map((k) => `<a href="#start?s=${BANNER_TO[k]}">${esc(BANNER_ITEMS[k](o))}</a>`).join(", ") + `</div>`;
@@ -1741,20 +1958,21 @@ function initStart() {
 }
 
 /* ─── router ─────────────────────────────────── */
-const VIEWS = { today: renderToday, trends: renderTrends, training: renderTraining, patterns: renderPatterns, ask: renderAsk, nutrition: renderNutrition, plan: renderPlan, start: renderStart };
-const RANGE_VIEWS = ["trends", "training", "patterns"];
-const rendered = new Set(); let current = "today"; let loaded = false;
+const VIEWS = { home: renderHome, trends: renderTrends, training: renderTraining, lab: renderPatterns, nutrition: renderNutrition, plan: renderPlan, start: renderStart };
+const ALIAS = { today: "home", patterns: "lab" };
+const RANGE_VIEWS = ["trends", "training", "lab"];
+const rendered = new Set(); let current = "home"; let loaded = false;
 function show(name) {
-  if (!VIEWS[name]) name = "today"; current = name;
+  name = ALIAS[name] || name; if (!VIEWS[name]) name = "home"; current = name;
   Object.keys(VIEWS).forEach((v) => { $("v-" + v).hidden = v !== name; });
   document.querySelectorAll(".nav a").forEach((a) => { if (a.dataset.v === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   const a = document.querySelector('.nav a[aria-current="page"]'); if (a && a.scrollIntoView) { try { a.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) {} }
   if (loaded && !rendered.has(name)) { rendered.add(name); VIEWS[name](); }
   else (charts[name] || []).forEach((c) => { try { c.resize(); } catch (e) {} });
-  document.title = (name === "today" ? "My health" : name === "start" ? "Start here · My health" : name.charAt(0).toUpperCase() + name.slice(1) + " · My health") + " — Liran Attar";
+  document.title = (name === "home" ? "My health" : name === "start" ? "Start here · My health" : name.charAt(0).toUpperCase() + name.slice(1) + " · My health") + " — Liran Attar";
   window.scrollTo(0, 0);
 }
-function route() { const [name, q] = (location.hash || "#today").slice(1).split("?"); show(name); SS.want = new URLSearchParams(q || "").get("s"); if (SS.want) setTimeout(scrollWant, 90); }
+function route() { const [name, q] = (location.hash || "#home").slice(1).split("?"); show(name); SS.want = new URLSearchParams(q || "").get("s"); if (SS.want) setTimeout(scrollWant, 90); }
 function invalidate(views) { views.forEach((v) => { rendered.delete(v); destroyView(v); }); if (loaded && !rendered.has(current)) { rendered.add(current); VIEWS[current](); } }
 function initRange() {
   const opts = [["30d", 30], ["90d", 90], ["180d", 180], ["All", Infinity]];
@@ -1784,12 +2002,11 @@ async function boot() {
   let status = null; try { status = await getJson("/health-check", 12000); } catch (e) {}
   const stxt = status ? String(status.status || status.message || "") : "";
   const reachable = !!status;
-  const [snapR, histR, workR, effR, insR] = await Promise.allSettled(reachable ? [getJson("/api/v1/snapshot/latest"), getJson("/api/v1/metrics/history?days=3650"), getJson("/api/v1/workouts/progress?days=3650&sport=all"), getJson("/api/v1/analytics/cross-effects?days=365"), getJson("/api/v1/insights/latest")] : [Promise.reject(), Promise.reject(), Promise.reject(), Promise.reject(), Promise.reject()]);
+  const [snapR, histR, workR, effR] = await Promise.allSettled(reachable ? [getJson("/api/v1/snapshot/latest"), getJson("/api/v1/metrics/history?days=3650"), getJson("/api/v1/workouts/progress?days=3650&sport=all"), getJson("/api/v1/analytics/cross-effects?days=365")] : [Promise.reject(), Promise.reject(), Promise.reject(), Promise.reject()]);
   state.snap = snapR.status === "fulfilled" ? (snapR.value.snapshot || snapR.value.data || snapR.value) : null;
   state.history = histR.status === "fulfilled" ? normalizeHistory(histR.value) : [];
   if (workR.status === "fulfilled") { state.workouts = normalizeWorkouts(workR.value); state.wsummary = workR.value.summary || null; }
   state.cross = effR.status === "fulfilled" ? (effR.value.data && !effR.value.pearson_effects ? effR.value.data : effR.value) : null;
-  state.insights = insR.status === "fulfilled" ? normalizeInsights(insR.value) : [];
   const dataOk = histR.status === "fulfilled" || workR.status === "fulfilled";
   state.apiOk = reachable && dataOk;
   if (!reachable) setApi("off", "offline"); else if (/wak|boot|start/i.test(stxt) && !dataOk) setApi("wait", "waking up"); else if (!dataOk) setApi("off", "data error"); else setApi("on", "online");
@@ -1799,13 +2016,12 @@ async function boot() {
   st.rows = null; st.err = false; st.p = null; st.sets = {}; st.prog = {};
   loaded = true; rendered.clear(); rendered.add(current); VIEWS[current]();
   if (current !== "start") loadOnb();
-  if (current !== "today") { /* other views render lazily */ }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  initTheme(); initRange(); initChat(); initStart(); setAgent("idle");
+  initTheme(); initRange(); initStart(); initHome();
   if (typeof Chart !== "undefined") { Chart.defaults.font.family = '"Inter","Segoe UI",system-ui,sans-serif'; Chart.defaults.color = cssv("--ink-3"); }
-  $("brand").addEventListener("click", () => { location.hash = "#today"; });
+  $("brand").addEventListener("click", () => { location.hash = "#home"; });
   $("retryBtn").addEventListener("click", () => { $("retryBtn").disabled = true; boot().finally(() => { $("retryBtn").disabled = false; }); });
   const top = $("top"); const onScroll = () => top.classList.toggle("scrolled", window.scrollY > 6); window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
   window.addEventListener("hashchange", route);

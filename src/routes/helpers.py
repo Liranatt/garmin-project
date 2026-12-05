@@ -382,8 +382,11 @@ def _build_snapshot_payload(row: Dict[str, Any], field_map: Dict[str, Optional[s
     stress = _num(_pick_row_value(row, stress_col or ""))
     load = _num(_pick_row_value(row, load_col or ""))
     readiness = _num(_pick_row_value(row, readiness_col or ""))
+    steps = _num(_pick_row_value(row, field_map.get("steps") or ""))
 
     snapshot = {
+        "total_steps": steps,
+        "steps": steps,
         "resting_hr": resting_hr,
         "restingHeartRate": resting_hr,
         "rhr": resting_hr,
@@ -427,9 +430,12 @@ def _build_history_rows(rows: List[Dict[str, Any]], field_map: Dict[str, Optiona
         load = _num(_pick_row_value(row, field_map["load"] or ""))
         readiness = _num(_pick_row_value(row, field_map["readiness"] or ""))
         weight = _num(_pick_row_value(row, field_map.get("weight") or ""))
+        steps = _num(_pick_row_value(row, field_map.get("steps") or ""))
 
         out.append(
             {
+                "total_steps": steps,
+                "steps": steps,
                 "date": date_val,
                 "timestamp": date_val,
                 "as_of": date_val,

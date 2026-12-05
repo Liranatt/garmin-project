@@ -41,6 +41,9 @@ from .routes.helpers import (
 from .routes import strength as _strength
 from .routes import meals as _meals
 from .routes import onboarding as _onboarding
+from .routes import home as _home
+from .routes import debriefs as _debriefs
+from .routes import schedule as _schedule
 
 try:
     from .pipeline.migrations import schema_audit
@@ -78,10 +81,14 @@ async def _lifespan(application: FastAPI):
             log.info("DB pool ready  (min=%s, max=%s)", minconn, maxconn)
             try:
                 from .base_schema import ensure_nutrition_schema, ensure_onboarding_schema
+                from .coach.debrief_schema import ensure_debrief_schema
+                from .schedule.schema import ensure_schedule_schema
                 from .nutrition import db as _ndb
                 with _ndb.cursor() as _cur:
                     ensure_nutrition_schema(_cur)
                     ensure_onboarding_schema(_cur)
+                    ensure_debrief_schema(_cur)
+                    ensure_schedule_schema(_cur)
             except Exception:
                 log.exception("nutrition schema bootstrap failed")
     except Exception:
@@ -132,6 +139,9 @@ app.add_middleware(
 
 app.include_router(_meals.router)
 app.include_router(_onboarding.router)
+app.include_router(_home.router)
+app.include_router(_debriefs.router)
+app.include_router(_schedule.router)
 
 # Local convenience: serve the dashboard at /ui/ so one address works without
 # Caddy (on the server Caddy serves web/ and proxies /api).
@@ -183,6 +193,7 @@ def snapshot_latest() -> Dict[str, Any]:
             "stress": _first_existing("daily_metrics", ["stress_level", "avg_stress_level"]),
             "load": _first_existing("daily_metrics", ["tr_acute_load", "daily_load_acute", "bb_drained"]),
             "readiness": _first_existing("daily_metrics", ["training_readiness", "readiness"]),
+            "steps": _first_existing("daily_metrics", ["total_steps", "steps"]),
         }
 
         select_cols = [c for c in field_map.values() if c]
@@ -222,6 +233,7 @@ def metrics_history(days: int = Query(default=60, ge=1, le=3650)) -> Dict[str, A
             "load": _first_existing("daily_metrics", ["daily_load_acute", "tr_acute_load", "bb_drained"]),
             "readiness": _first_existing("daily_metrics", ["training_readiness", "readiness"]),
             "weight": _first_existing("daily_metrics", ["weight_kg"]),
+            "steps": _first_existing("daily_metrics", ["total_steps", "steps"]),
         }
         select_cols = [c for c in field_map.values() if c]
         rows = _fetch_all(
