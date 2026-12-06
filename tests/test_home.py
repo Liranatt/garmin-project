@@ -164,3 +164,45 @@ def test_progress_route(client):
     s = j["sessions"]
     assert s["target_per_week"] == 2 and s["this_week"] >= 1
     assert sum(wk["sessions"] for wk in s["weeks"]) == 2  # walking is not a session
+
+
+def test_day_route_sleep_and_targets(client, monkeypatch):
+    from src.nutrition import db
+
+    day = date(2030, 3, 4)
+    with db.cursor() as cur:
+        cur.execute("SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() "
+                    "AND table_name = 'daily_metrics' AND column_name = 'sleep_start_local'")
+        assert cur.fetchone()
+        cur.execute("INSERT INTO daily_metrics (date, sleep_seconds, sleep_score, sleep_score_qualifier, "
+                    "sleep_start_local, sleep_end_local, deep_sleep_sec, rem_sleep_sec, light_sleep_sec) "
+                    "VALUES (%s, 25920, 78, 'FAIR', '2030-03-03 23:10:00', '2030-03-04 06:20:00', 5400, 4500, 14400)",
+                    (day,))
+        cur.execute("INSERT INTO daily_metrics (date, sleep_seconds) VALUES (%s, NULL)", (day + timedelta(days=1),))
+        cur.execute("INSERT INTO daily_checkin (date, sleep_hours, sleep_quality) VALUES (%s, 7.0, 4)", (day,))
+        cur.execute("INSERT INTO daily_checkin (date, waist_cm) VALUES (%s, 90)", (day + timedelta(days=1),))
+        cur.execute("UPDATE user_profile SET kcal_target = 2200, protein_target_g = 170 WHERE id = 1")
+    j = client.get(f"/api/v1/home/day?date={day}").json()
+    assert j["date"] == "2030-03-04"
+    w = j["sleep"]["watch"]
+    assert w["hours"] == 7.2 and w["score"] == 78 and w["qualifier"] == "FAIR"
+    assert w["start"] == "2030-03-03T23:10" and w["end"] == "2030-03-04T06:20"
+    assert w["deep_pct"] == 20.8 and w["rem_pct"] == 17.4 and w["light_pct"] == 55.6
+    assert j["sleep"]["checkin"] == {"hours": 7.0, "quality": 4}
+    assert j["targets"] == {"kcal_target": 2200.0, "protein_target_g": 170.0}
+    # absent: no sleep seconds, check-in without sleep fields, and a day without rows
+    nxt = client.get(f"/api/v1/home/day?date={day + timedelta(days=1)}").json()
+    assert nxt["sleep"] == {"watch": None, "checkin": None}
+    assert client.get("/api/v1/home/day?date=2030-04-01").json()["sleep"] == {"watch": None, "checkin": None}
+    # default date is today_local()
+    monkeypatch.setattr(home, "today_local", lambda: day)
+    assert client.get("/api/v1/home/day").json()["sleep"]["watch"]["hours"] == 7.2
+
+
+def test_day_route_targets_null_without_profile(client):
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        cur.execute("DELETE FROM user_profile")
+    j = client.get("/api/v1/home/day?date=2030-03-04").json()
+    assert j["targets"] == {"kcal_target": None, "protein_target_g": None}

@@ -464,3 +464,54 @@ def test_cli_available(tmp_path, monkeypatch):
     exe = tmp_path / "claude-bin"
     exe.write_text("")
     assert analyzer.cli_available(str(exe)) is True
+
+
+# ---- text-only meals -------------------------------------------------------------------------
+
+def test_text_only_prompt_and_system_prompt():
+    p = analyzer.build_prompt([], caption="2 eggs and toast")
+    assert '"2 eggs and toast"' in p and "no photos" in p and "SOURCE OF TRUTH" in p
+    assert "Read each one" not in p and "Photos (" not in p and "- /" not in p
+    assert "Output schema" in p
+    assert "photo" not in analyzer.SYSTEM_PROMPT_TEXT.replace("no photos", "")
+
+
+def test_analyze_meal_text_only(tmp_path):
+    class Spy(FakeBackend):
+        def complete(self, prompt, system, photo_dir):
+            self.systems = getattr(self, "systems", []) + [(system, photo_dir)]
+            return super().complete(prompt, system, photo_dir)
+
+    be = Spy([GOOD])
+    res = analyzer.analyze_meal(be, [], caption="200g rice")
+    assert len(res.items) == 2 and "200g rice" in be.prompts[0] and "no photos" in be.prompts[0]
+    assert be.systems[0][0] == analyzer.SYSTEM_PROMPT_TEXT and be.systems[0][1].exists()
+    with pytest.raises(AnalysisError):
+        analyzer.analyze_meal(FakeBackend([GOOD]), [], caption="  ")
+    with pytest.raises(AnalysisError):
+        analyzer.analyze_meal(FakeBackend([GOOD]), [])
+
+
+def test_text_meal_endpoint(client):
+    r = client.post("/api/v1/meals/text", json={"caption": "  oatmeal with milk ", "eaten_at": "2030-03-03T08:30:00"})
+    assert r.status_code == 201, r.text
+    m = r.json()
+    assert m["status"] == "pending" and m["caption"] == "oatmeal with milk"
+    assert m["photos"] == [] and m["items"] == []
+    assert datetime.fromisoformat(m["eaten_at"]) == datetime(2030, 3, 3, 8, 30, tzinfo=timezone.utc)  # MEAL_TZ=UTC
+    r = client.post("/api/v1/meals/text", json={"caption": "tea", "eaten_at": "2030-03-03T10:00:00+02:00"})
+    assert datetime.fromisoformat(r.json()["eaten_at"]) == datetime(2030, 3, 3, 8, 0, tzinfo=timezone.utc)
+    r = client.post("/api/v1/meals/text", json={"caption": "snack"})
+    assert r.status_code == 201 and r.json()["eaten_at"]
+    for bad in ({"caption": ""}, {"caption": "   "}, {"caption": "x" * 501}, {}):
+        assert client.post("/api/v1/meals/text", json=bad).status_code == 422
+
+
+def test_text_meal_is_analyzed_and_reanalyzable(client):
+    mid = client.post("/api/v1/meals/text", json={"caption": "200g rice"}).json()["id"]
+    be = FakeBackend([GOOD, GOOD])
+    assert runner.analyze_pending(be)["estimated"] == 1
+    assert "200g rice" in be.prompts[0] and "no photos" in be.prompts[0]
+    assert len(client.get(f"/api/v1/meals/{mid}").json()["items"]) == 2
+    assert client.post(f"/api/v1/meals/{mid}/reanalyze").status_code in (200, 202)
+    assert runner.analyze_pending(be)["estimated"] == 1

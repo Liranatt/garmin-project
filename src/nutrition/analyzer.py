@@ -102,6 +102,12 @@ SYSTEM_PROMPT = (
     "Never run commands. Reply with ONE JSON object and nothing else (no prose, no code fences)."
 )
 
+SYSTEM_PROMPT_TEXT = (
+    "You are an expert registered dietitian doing precise food logging from the owner's written description "
+    "of a meal (there are no photos). You have no tools; never run commands. "
+    "Reply with ONE JSON object and nothing else (no prose, no code fences)."
+)
+
 SCHEMA_HELP = """{
   "meal_type": "breakfast|lunch|dinner|snack|drink|other",
   "items": [
@@ -119,11 +125,18 @@ def build_prompt(photo_paths: List[str], caption: Optional[str] = None, answer: 
                  prior_question: Optional[str] = None, locked_items: Optional[List[dict]] = None,
                  eaten_at: Optional[str] = None, correction: Optional[str] = None,
                  known_foods: Optional[List[dict]] = None) -> str:
-    lines = [
-        "Analyze this meal/snack/drink from the photos below (one eating occasion).",
-        "Photos (Read each one):",
-        *[f"- {p}" for p in photo_paths],
-    ]
+    text_only = not photo_paths
+    if text_only:
+        lines = [
+            "Analyze this meal/snack/drink (one eating occasion). There are no photos: the owner's "
+            "description below is the only source of information.",
+        ]
+    else:
+        lines = [
+            "Analyze this meal/snack/drink from the photos below (one eating occasion).",
+            "Photos (Read each one):",
+            *[f"- {p}" for p in photo_paths],
+        ]
     if eaten_at:
         lines.append(f"Local time eaten: {eaten_at}")
     if caption:
@@ -131,9 +144,14 @@ def build_prompt(photo_paths: List[str], caption: Optional[str] = None, answer: 
             f'User caption: "{caption}"',
             "The caption is the owner's own description and it is the SOURCE OF TRUTH for what was eaten: "
             "the foods, their kind (e.g. a home-made bread named in the caption), counts, products and cooking "
-            "fat. Never replace a captioned food with what it looks like in the photo, and name the item the "
-            "way the caption does (same language). Use the photos only to size portions the caption does not "
-            "state, to read labels, and to add items the caption does not mention. For a home-made dish named "
+            "fat. "
+            + ("Name the item the way the caption does (same language). Size portions the caption does not "
+               "state with typical serving sizes and lower the confidence. "
+               if text_only else
+               "Never replace a captioned food with what it looks like in the photo, and name the item the "
+               "way the caption does (same language). Use the photos only to size portions the caption does "
+               "not state, to read labels, and to add items the caption does not mention. ")
+            + "For a home-made dish named "
             "in the caption, estimate it from a typical recipe for that dish (source \"recipe\") and say which "
             "recipe assumptions you used in notes.",
         ]
@@ -144,9 +162,15 @@ def build_prompt(photo_paths: List[str], caption: Optional[str] = None, answer: 
     lines += [
         "",
         "Method:",
-        "1. Identify EVERY food and drink visible (also snacks, condiments, drinks incl. water).",
-        "2. Estimate grams per item using visual references (plate/bowl size, cutlery, packaging, "
-        "hands, known product sizes). Say which reference you used in notes.",
+        *([
+            "1. Identify EVERY food and drink the description mentions (also snacks, condiments, drinks).",
+            "2. Estimate grams per item from the stated quantities or typical serving sizes. Say which "
+            "assumption you used in notes.",
+        ] if text_only else [
+            "1. Identify EVERY food and drink visible (also snacks, condiments, drinks incl. water).",
+            "2. Estimate grams per item using visual references (plate/bowl size, cutlery, packaging, "
+            "hands, known product sizes). Say which reference you used in notes.",
+        ]),
         "3. Explicitly account for hidden calories: cooking oil/butter, dressings, sauces, "
         "sugar/milk in drinks, nuts/seeds, cheese. Add them as separate items when plausible.",
         "4. Per item give kcal, protein_g, carbs_g, fat_g, fiber_g; for drinks also water_ml. "
@@ -158,8 +182,10 @@ def build_prompt(photo_paths: List[str], caption: Optional[str] = None, answer: 
         "8. If the caption or a visible nutrition label gives exact values or grams, use them "
         "exactly (scale label values to the grams eaten) and set source to \"label\" (label) or "
         "\"weighed\" (caption grams/quantities) and locked true; confidence 1.",
-        "9. If a photo is not food or drink, return no items for it (items may be empty) and "
-        "explain in notes. Never invent food.",
+        ("9. If the description is not about food or drink, return no items and explain in notes. "
+         "Never invent food." if text_only else
+         "9. If a photo is not food or drink, return no items for it (items may be empty) and "
+         "explain in notes. Never invent food."),
     ]
     if locked_items:
         lines += [
@@ -255,16 +281,25 @@ def analyze_meal(backend: VisionBackend, photo_paths: List[Path], *, caption: Op
                  locked_items: Optional[List[dict]] = None, eaten_at: Optional[str] = None,
                  known_foods: Optional[List[dict]] = None) -> MealAnalysis:
     """Run the backend; one retry when the output is not valid JSON for the schema."""
-    if not photo_paths:
-        raise AnalysisError("meal has no photos")
-    photo_dir = Path(os.path.commonpath([str(p.parent) for p in photo_paths]))
+    system = SYSTEM_PROMPT
+    if photo_paths:
+        photo_dir = Path(os.path.commonpath([str(p.parent) for p in photo_paths]))
+    elif (caption or "").strip():
+        import tempfile
+
+        from .images import photos_root
+        root = photos_root()
+        photo_dir = root if root.is_dir() else Path(tempfile.gettempdir())
+        system = SYSTEM_PROMPT_TEXT
+    else:
+        raise AnalysisError("meal has no photos and no description")
     paths = [str(p) for p in photo_paths]
     correction = None
     last_err = ""
     for attempt in range(2):
         prompt = build_prompt(paths, caption, answer, prior_question, locked_items, eaten_at, correction,
                               known_foods)
-        text = backend.complete(prompt, SYSTEM_PROMPT, photo_dir)
+        text = backend.complete(prompt, system, photo_dir)
         try:
             result = parse_analysis(text)
             if answer:

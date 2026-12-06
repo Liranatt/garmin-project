@@ -300,7 +300,33 @@ textarea.inp { resize: vertical; border-radius: 14px; }
 .strokes label { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
 .evl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--line); align-items: baseline; } .evl:first-of-type { border-top: 0; }
 .evl .tm { font: 600 13px var(--num); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.slotc { border: 1.5px solid var(--line); border-radius: 18px; padding: 12px 14px; display: grid; gap: 8px; } .slotc.now { border-color: var(--accent); } .slotc.past { opacity: .55; }
+/* home: the day card */
+.dadd-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 13.5px; } .dadd-btn svg { width: 16px; height: 16px; }
+.dstats { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ds { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.ds .lbl { display: flex; align-items: center; gap: 6px; font: 700 12.5px var(--txt); } .ds .lbl svg { width: 16px; height: 16px; flex: none; } .ds .lbl span { color: var(--ink-3); }
+.ds .v { font: 800 26px/1.05 var(--num); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ds .v small { font: 600 12.5px var(--txt); color: var(--ink-3); margin-inline-start: 5px; letter-spacing: 0; }
+.ds .bar { display: block; height: 6px; border-radius: 99px; background: var(--sunk, var(--line)); overflow: hidden; } .ds .bar i { display: block; height: 100%; border-radius: inherit; }
+.ds .cap { font-size: 12.5px; color: var(--ink-3); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.linkbtn { border: 0; background: none; padding: 0; font: 600 12.5px var(--txt); color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 560px) { .dstats { grid-template-columns: 1fr 1fr; } .ds-sleep { grid-column: 1 / -1; } }
+.dpanel { margin-top: 12px; border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 10px; background: var(--sunk, transparent); }
+.dpanel textarea { width: 100%; }
+.dprow { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.dpf { display: grid; gap: 4px; font: 600 12.5px var(--txt); color: var(--ink-3); } .dpf .inp { width: 130px; }
+.dcam { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; } .dcam svg { width: 17px; height: 17px; }
+.dpanel .hint { margin: 0; }
+.dl-ad { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; } .dl-ad .aev { width: auto; max-width: 100%; padding: 4px 10px; }
+.dl-ad .aev .tm { font: 700 11.5px var(--num); opacity: .8; flex: none; }
+.dl { --hp: 46px; position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); margin-top: 10px; border: 1px solid var(--line); border-radius: 14px; max-height: min(500px, 62vh); overflow-y: auto; overscroll-behavior: contain; background: var(--card); }
+.dl-gut { position: relative; } .dl-gut span { position: absolute; inset-inline-end: 8px; font: 600 10.5px var(--num); color: var(--ink-3); transform: translateY(-50%); } .dl-gut span.f { transform: translateY(3px); }
+.dl-col { position: relative; border-inline-start: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hp) - 1px), var(--line) calc(var(--hp) - 1px), var(--line) var(--hp)); }
+.dl-evs { position: absolute; inset-block: 0; inset-inline-start: 0; inset-inline-end: var(--ml, 0px); }
+.dmeal { position: absolute; inset-inline-end: 5px; width: max-content; max-width: 104px; height: 24px; z-index: 3; display: flex; align-items: center; gap: 5px; padding: 0 8px; border: 0; border-radius: 99px; font: 700 11.5px var(--num); color: #fff; background: #e8912d; cursor: pointer; white-space: nowrap; overflow: hidden; box-shadow: 0 0 0 2px var(--card); }
+.dmeal svg { width: 13px; height: 13px; flex: none; } .dmeal b { margin-inline-start: auto; }
+.dmeal.pend { background: color-mix(in srgb, #e8912d 26%, var(--card)); color: var(--ink); }
+.dmeal:hover { filter: brightness(.95); }
 .opt { display: grid; gap: 4px; padding-top: 8px; border-top: 1px dashed var(--line); } .opt:first-of-type { border-top: 0; padding-top: 0; }
 .lrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); } .lrow:first-of-type { border-top: 0; } .lrow .v { font: 700 15px var(--num); text-align: end; }
 .wbars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; align-items: end; }
@@ -901,7 +927,7 @@ const FRIENDLY_LOC = { building_gym: "חדר כושר בבניין", home_bodywe
 const LOC_KEYS = ["building_gym", "home_bodyweight", "big_gym", "pool", "building_pilates", "outdoor_run"];
 const locLabel = (k) => FRIENDLY_LOC[k] || String(k).replace(/_/g, " ");
 const KIND_LABEL = { focused: "סופרסטים של 25–30 דק'", full: "עד 60 דק'" };
-const hm = { debs: [], ans: {}, places: null, prog: null, ci: null, nutP: null };
+const hm = { debs: [], ans: {}, places: null, prog: null, ci: null, nutP: null, sched: null, nday: null, hday: null, panel: null, sq: null, pollT: null, dayH0: null };
 const hhmm = (iso) => String(iso || "").slice(11, 16);
 const signed = (v, d = 1) => { if (v == null || !Number.isFinite(v)) return ""; const a = Math.round(Math.abs(v) * 10 ** d) / 10 ** d; return "\u2066" + (a === 0 ? "±" : v > 0 ? "+" : "−") + a + "\u2069"; };
 // delta pill: dir "up" = increase is good, "down" = decrease is good, null = neutral
@@ -999,52 +1025,183 @@ async function skipDebrief(card, btn) {
   try { await send("POST", `/api/v1/debriefs/${Number(card.dataset.deb)}/skip`); card.remove(); toast("דולג"); } catch (e) { toastErr("לא ניתן לדלג", e); }
 }
 
-/* today */
+/* today: one day as a calendar, with what was eaten and how the night went */
 const agoTxt = (iso) => { const h = (Date.now() - Date.parse(iso)) / 36e5; return h < 48 ? "לפני " + Math.max(1, Math.round(h)) + " שעות" : "לפני " + Math.round(h / 24) + " ימים"; };
-function calendarNotice(cal, noPlaces) {
+function calendarNotice(cal) {
   const out = []; const feed = " היומן מגיע מפיד היומן של שרת הבית.";
   const btn = ` <button class="btn ghost" type="button" data-act="h-refresh" style="padding:5px 12px;font-size:12.5px">רענון יומן</button>`;
   if (cal && cal.error) out.push(`<div class="finding warn"><b>בעיה ביומן:</b> <small dir="auto">${esc(cal.error)}</small>.${esc(feed)}${btn}</div>`);
   else if (cal && !cal.pulled_at) out.push(`<div class="finding warn"><b>היומן מעולם לא סונכרן.</b>${esc(feed)}${btn}</div>`);
   else if (cal && cal.stale) out.push(`<div class="finding warn"><b>היומן ישן</b> (סונכרן לאחרונה ${esc(agoTxt(cal.pulled_at))}).${esc(feed)}${btn}</div>`);
-  if (noPlaces) out.push(`<div class="finding">לא הוגדרו מקומות, ולכן לחלונות הפנויים אין מיקומים. <a href="#plan">עריכת מקומות</a></div>`);
   return out.join("");
 }
-function slotCard(s) {
-  const now = !s.past && s.remaining_min != null && s.remaining_min < s.minutes;
-  const opts = (s.options || []).map((o) => `<div class="opt"><div><b dir="auto">${esc(o.place)}</b> <span class="pill soft">${esc(o.usable_min)} דק' שמישות</span> <span class="pill acc">${esc(KIND_LABEL[o.kind] || o.kind)}</span></div><div class="chips">${(o.locations || []).map((l) => `<span class="pill soft">${esc(locLabel(l))}</span>`).join("") || '<span class="muted">לא הוגדרו מקומות אימון למקום הזה</span>'}</div></div>`).join("")
-    || `<div class="muted">${s.from_place || s.to_place ? "זמן הנסיעה משאיר פחות מאורך האימון המינימלי." : "עדיין לא ידוע מקום לחלון הזה."}</div>`;
-  return `<div class="slotc ${now ? "now" : ""} ${s.past ? "past" : ""}"><div class="head" style="margin:0"><b class="num">${esc(hhmm(s.start))}–${esc(hhmm(s.end))}</b><span>${now ? `<span class="pill acc">${esc(s.remaining_min)} דק' נותרו</span> ` : ""}<span class="muted">${esc(s.minutes)} דק' פנויות</span></span></div>${opts}</div>`;
-}
-function todayHtml(day, pl, today) {
-  const evs = (day.events || []).map((e) => `<div class="evl"><span class="tm">${e.all_day ? "כל היום" : esc(hhmm(e.start) + (e.end ? "–" + hhmm(e.end) : ""))}</span><span>${calPill(e)}${isTraining(e) ? " " + calTag : ""} <span dir="auto">${esc(e.title || "ללא כותרת")}</span>${e.place ? ` <span class="pill soft" dir="auto">${esc(e.place)}</span>` : ""}</span></div>`).join("");
-  const slots = day.slots || [], live = slots.filter((s) => !s.past), past = slots.filter((s) => s.past);
-  const slotsHtml = (live.length ? `<div class="stackv" style="gap:10px">${live.map(slotCard).join("")}</div>` : `<div class="muted">${past.length ? "אין עוד חלונות פנויים היום." : "אין חלונות פנויים היום."}</div>`)
-    + (past.length ? `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">קודם היום (${past.length})</summary><div class="stackv" style="gap:10px;margin-top:8px">${past.map(slotCard).join("")}</div></details>` : "");
-  return `${sectionHead("היום", `<span class="muted">${day.base_place ? "בסיס: " + esc(day.base_place) : ""}</span>`)}
-    ${calendarNotice(day.calendar, pl && !(pl.items || []).length)}
-    <div class="sub">יומן</div>${evs || '<div class="muted">אין אירועים ביומן היום.</div>'}<div style="margin-top:8px"><a href="#calendar">פתיחת לוח השנה &larr;</a></div>
-    <div class="sub">חלונות פנויים</div>${slotsHtml}
-    <div class="sub">אימון להיום</div><div id="hWorkouts"><div class="skeleton" style="height:48px"></div></div>
-    <div class="sub">משימות תזונה</div><div id="hNutri"><div class="skeleton" style="height:40px"></div></div>`;
+const DAY_HP = 46, DAY_PX = DAY_HP / 60; // 46px per hour
+const MEAL_C = "#e8912d";
+const SLEEP_Q = { EXCELLENT: "מצוינת", GOOD: "טובה", FAIR: "סבירה", POOR: "חלשה" };
+const HI = {
+  meal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-2.2 1.2-3.5 3.8-3.5 7v3H17"/></svg>',
+  egg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.5 0 6 4.6 6 9a6 6 0 0 1-12 0c0-4.4 2.5-9 6-9z"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+};
+const hmMin = (s) => { const m = /^(\d{2}):(\d{2})/.exec(s || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const hrsTxt = (h) => { let a = Math.floor(h), b = Math.round((h - a) * 60); if (b === 60) { a++; b = 0; } return a + ":" + String(b).padStart(2, "0"); };
+/* "7:30" or "7.5" or "7" -> hours; null when empty or not a number */
+const parseHours = (s) => { const t = String(s).trim(); const m = t.match(/^(\d{1,2}):(\d{2})$/); if (m) return Number(m[1]) + Number(m[2]) / 60; const n = Number(t.replace(",", ".")); return t && Number.isFinite(n) ? n : null; };
+const nowHM = () => { const n = new Date(); return String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0"); };
+const mealTime = (m) => String(m.eaten_at).slice(11, 16);
+function todayHtml(day) {
+  return `${sectionHead("היום", `<button class="btn acc dadd-btn" type="button" data-act="h-add">${NI.plus}הוספת אוכל</button>`)}
+    ${calendarNotice(day.calendar)}
+    <div class="dstats" id="hDayStats"></div>
+    <div id="hDayPanel"></div>
+    <div id="hDayLine"></div>
+    <div style="margin-top:8px"><a href="#calendar">פתיחת לוח השנה &larr;</a></div>
+    <div class="sub">אימון להיום</div><div id="hWorkouts"><div class="skeleton" style="height:48px"></div></div>`;
 }
 async function homeToday() {
-  const box = $("hToday"), today = localISO(new Date()); let day, pl = null;
-  try { [day, pl] = await Promise.all([getJson("/api/v1/schedule/today"), getJson("/api/v1/places").catch(() => null)]); }
+  const box = $("hToday"); let day, nd = null, hd = null;
+  clearTimeout(hm.pollT);
+  try { [day, { day: nd }, hd] = await Promise.all([getJson("/api/v1/schedule/today"), loadNutriToday(), getJson("/api/v1/home/day").catch(() => null)]); }
   catch (e) { box.innerHTML = sectionErr("היום", e, "h-today"); return; }
-  if (pl) hm.places = pl;
-  box.innerHTML = todayHtml(day, pl, today); homeNutri(); homeWorkouts();
+  hm.sched = day; hm.nday = nd; hm.hday = hd; hm.panel = null;
+  box.innerHTML = todayHtml(day); paintDayStats(); paintDayLine(false); homeWorkouts(); dayPoll();
 }
 function loadNutriToday() {
   if (!hm.nutP) { const t = localISO(new Date()); hm.nutP = Promise.all([getJson("/api/v1/nutrition/day?date=" + t).catch(() => null), getJson("/api/v1/checkin?date=" + t).catch(() => null)]).then(([day, ci]) => { hm.ci = ci; return { day, ci }; }); }
   return hm.nutP;
 }
-async function homeNutri() {
-  const { day, ci } = await loadNutriToday(); const box = $("hNutri"); if (!box) return;
-  if (!day && !ci) { box.innerHTML = `<div class="muted">לא ניתן לקרוא את התזונה של היום.</div>`; return; }
-  const meals = day ? (day.meals || []).length : 0, pend = day ? day.pending_meals || 0 : 0, oq = day ? (day.open_questions || []).length : 0;
-  const saved = !!ci && ["sleep_hours", "sleep_quality", "water_ml", "waist_cm", "neck_cm", "notes"].some((k) => ci[k] != null && ci[k] !== "");
-  box.innerHTML = `<div class="sumline" style="margin-top:0"><span class="pill ${meals ? "up" : "warn"}">${meals ? (meals === 1 ? "ארוחה אחת נרשמה" : meals + " ארוחות נרשמו") : "עדיין לא נרשמו ארוחות"}</span>${pend ? `<span class="pill warn">${pend} ממתינות לניתוח</span>` : ""}${oq ? `<span class="pill warn">${oq} ${plr(oq, "שאלה", "שאלות")} לענות</span>` : ""}<span class="pill ${saved ? "up" : "warn"}">${saved ? "הצ'ק-אין נשמר" : "הצ'ק-אין עוד לא נשמר"}</span></div><div style="margin-top:8px"><a href="#nutrition">${meals ? "לתזונה" : "רישום ארוחה"} &larr;</a>${saved ? "" : ` &middot; <a href="#nutrition">צ'ק-אין יומי</a>`}</div>`;
+function paintDayStats() {
+  const box = $("hDayStats"); if (!box) return;
+  const nd = hm.nday, hd = hm.hday || {}, tg = hd.targets || {}, t = (nd && nd.totals) || {}, sl = hd.sleep || {};
+  const meals = nd ? (nd.meals || []).length : 0, pend = nd ? nd.pending_meals || 0 : 0, oq = nd ? (nd.open_questions || []).length : 0;
+  const n0 = (v) => Math.round(v).toLocaleString("he-IL");
+  const bar = (v, goal, c) => goal ? `<span class="bar"><i style="width:${Math.min(100, ((v || 0) / goal) * 100)}%;background:${c}"></i></span>` : "";
+  const kc = meals ? t.kcal || 0 : null, pr = meals ? t.protein_g || 0 : null;
+  const nutCap = !nd ? "לא ניתן לקרוא את התזונה" : (meals ? `<a href="#nutrition" data-act="h-nut">${meals === 1 ? "ארוחה אחת" : meals + " ארוחות"}</a>` : "עוד לא נרשם אוכל")
+    + (pend ? ` <span class="pill warn">${pend} בניתוח</span>` : "") + (oq ? ` <a class="pill warn" href="#nutrition" data-act="h-nut">${oq} ${plr(oq, "שאלה", "שאלות")}</a>` : "");
+  const left = tg.protein_target_g && pr != null ? tg.protein_target_g - pr : null;
+  const kcal = `<div class="ds"><span class="lbl" style="color:${MEAL_C}">${HI.meal}<span>אכלתי היום</span></span><span class="v">${kc == null ? "—" : n0(kc)}<small>${tg.kcal_target ? "מתוך " + n0(tg.kcal_target) + ' קק"ל' : 'קק"ל'}</small></span>${bar(kc, tg.kcal_target, MEAL_C)}<span class="cap">${nutCap}</span></div>`;
+  const prot = `<div class="ds"><span class="lbl" style="color:var(--accent)">${HI.egg}<span>חלבון</span></span><span class="v">${pr == null ? "—" : n0(pr)}<small>${tg.protein_target_g ? "מתוך " + n0(tg.protein_target_g) + " גרם" : "גרם"}</small></span>${bar(pr, tg.protein_target_g, "var(--accent)")}<span class="cap">${left == null ? (tg.protein_target_g ? "" : "לא הוגדר יעד") : left > 0 ? "נשארו " + n0(left) + " גרם" : "היעד הושג"}</span></div>`;
+  const w = sl.watch, ci = sl.checkin || {}, q = ci.quality;
+  let big = null, cap = [];
+  if (w && w.hours) {
+    big = hrsTxt(w.hours);
+    if (w.score != null) cap.push(`<span class="pill soft">ציון ${esc(w.score)}${SLEEP_Q[w.qualifier] ? " · " + SLEEP_Q[w.qualifier] : ""}</span>`);
+    if (w.start && w.end) cap.push(`<span class="num">${esc(String(w.start).slice(11, 16))}–${esc(String(w.end).slice(11, 16))}</span>`);
+  } else if (ci.hours != null) { big = hrsTxt(Number(ci.hours)); cap.push("לפי מה שהזנת"); }
+  else cap.push(hd.sleep ? "השעון עוד לא סנכרן את הלילה" : "אין נתוני שינה");
+  if (q) cap.push(`<span>הרגשה ${esc(q)}/5</span>`);
+  cap.push(`<button type="button" class="linkbtn" data-act="h-sleep">${big == null ? "הזנה ידנית" : q ? "עריכה" : "איך הרגשת?"}</button>`);
+  const sleep = `<div class="ds ds-sleep"><span class="lbl" style="color:#6b6bd6">${HI.moon}<span>שינה בלילה</span></span><span class="v">${big == null ? "—" : esc(big)}<small>שעות</small></span><span class="cap">${cap.join(" ")}</span></div>`;
+  box.innerHTML = kcal + prot + sleep;
+}
+function paintDayPanel() {
+  const box = $("hDayPanel"); if (!box) return;
+  if (hm.panel === "add") {
+    box.innerHTML = `<div class="dpanel"><label class="lbl" for="hAddCap">מה אכלת?</label>
+      <textarea class="inp" id="hAddCap" dir="auto" rows="2" maxlength="500" placeholder="למשל: 2 פרוסות לחם, חביתה מ-2 ביצים, כפית שמן זית"></textarea>
+      <div class="dprow"><label class="dpf"><span>שעה</span><input class="inp" id="hAddTime" type="text" inputmode="numeric" value="${nowHM()}" aria-label="שעת האכילה" /></label>
+      <label class="btn ghost dcam">${HI.cam}<span id="hAddFileTx">תמונה (לא חובה)</span><input type="file" id="hAddFile" accept="image/*" multiple hidden /></label></div>
+      <p class="hint">תיאור לבד מספיק. התיאור קובע מה אכלת, והתמונה רק עוזרת להעריך כמויות. כשיש תמונה, השעה נלקחת ממנה. הניתוח רץ לבד תוך כמה דקות.</p>
+      <div class="chat-actions"><button class="btn acc" type="button" data-act="h-add-save">שמירה</button><button class="btn ghost" type="button" data-act="h-panel-close">ביטול</button></div></div>`;
+    $("hAddCap").focus();
+  } else if (hm.panel === "sleep") {
+    const sl = (hm.hday && hm.hday.sleep) || {}, ci = sl.checkin || {}, w = sl.watch; hm.sq = ci.quality || null;
+    box.innerHTML = `<div class="dpanel"><div class="dprow"><label class="dpf"><span>כמה ישנת?</span><input class="inp" id="hSlH" type="text" inputmode="decimal" placeholder="${w && w.hours ? "השעון: " + hrsTxt(w.hours) : "למשל 7:30"}" value="${ci.hours != null ? hrsTxt(Number(ci.hours)) : ""}" aria-label="שעות שינה" /></label></div>
+      <div class="q" style="margin-top:10px"><span class="lbl">איך ישנת? <span class="hint">1 גרוע, 5 מצוין</span></span><div class="scale wrapx" id="hSlQ">${[1, 2, 3, 4, 5].map((v) => `<button type="button" data-sq="${v}" aria-pressed="${v === hm.sq}">${v}</button>`).join("")}</div></div>
+      ${w && w.hours ? `<p class="hint">השעון כבר מדד ${hrsTxt(w.hours)} שעות, אז אפשר להשאיר את השעות ריקות ולדרג רק איך הרגשת.</p>` : ""}
+      <div class="chat-actions"><button class="btn acc" type="button" data-act="h-sleep-save">שמירה</button><button class="btn ghost" type="button" data-act="h-panel-close">ביטול</button></div></div>`;
+  } else box.innerHTML = "";
+}
+function dayChip(e, i) {
+  return `<button type="button" class="aev ${calCls(e)} ${isDeadline(e) ? "dl" : ""}" data-act="h-ev" data-i="${i}" title="${esc(calName(e) + " · " + calTime(e))}">${e.all_day ? "" : `<span class="tm">${esc(hhmm(e.start))}</span>`}<span class="tx" dir="auto">${esc(calName(e))}</span>${e.workout ? `<span class="tm">${esc(e.workout.progress.done + "/" + e.workout.progress.required)}${e.workout.status === "done" ? " ✓" : ""}</span>` : ""}</button>`;
+}
+function paintDayLine(keep) {
+  const box = $("hDayLine"), day = hm.sched; if (!box || !day) return;
+  const d = day.date, today = localISO(new Date()), evs = day.events || [], PX = DAY_PX, H1 = 1440;
+  const prev = $("hDl"), st = keep && prev ? prev.scrollTop : null;
+  const chips = [], boxes = [];
+  evs.forEach((e, i) => {
+    if (e.all_day || isDeadline(e)) { chips.push(dayChip(e, i)); return; }
+    const a0 = calMin(e.start, d), b0 = e.end ? calMin(e.end, d) : a0 + 30; boxes.push({ a0, b0, e, i });
+  });
+  const meals = ((hm.nday && hm.nday.meals) || []).filter((m) => dateStr(m.eaten_at) === d).map((m) => ({ m, t: hmMin(mealTime(m)) })).filter((x) => x.t != null).sort((a, b) => a.t - b.t);
+  let H0 = 420; // 07:00, earlier only when something starts before it
+  boxes.forEach((x) => { if (x.a0 >= 0 && x.a0 < H0) H0 = Math.floor(x.a0 / 60) * 60; });
+  meals.forEach((x) => { if (x.t < H0) H0 = Math.floor(x.t / 60) * 60; });
+  const lay = calLanes(boxes.map((x) => { const a = Math.max(x.a0, H0), b = Math.min(Math.max(x.b0, x.a0 + 15), H1), bb = b > a ? b : a + 15; return { a, b: Math.max(bb, a + 30), src: { e: x.e, i: x.i, a, b: bb } }; }));
+  const blocks = lay.map((x) => {
+    const e = x.src.e, h = Math.max((x.src.b - x.src.a) * PX, 22) - 2, w = 100 / x.n, short = h < 36, t = calTime(e);
+    return `<button type="button" class="wev ${calCls(e)}${short ? " short" : ""}" data-act="h-ev" data-i="${x.src.i}" title="${esc(calName(e) + " · " + t + (e.workout ? " · " + e.workout.label : ""))}" style="top:${(x.src.a - H0) * PX}px;height:${h}px;inset-inline-start:calc(${x.lane * w}% + 1px);width:calc(${w}% - 2px);--ln:${h >= 62 ? 2 : 1}"><span class="en" dir="auto">${esc(calName(e))}</span><span class="et">${esc(short ? hhmm(e.start) : t)}${!short && isTraining(e) ? " " + calTag : ""}</span>${e.workout && !short ? `<span class="ew" dir="auto">${esc(e.workout.label)} · ${esc(e.workout.progress.done + "/" + e.workout.progress.required)}${e.workout.status === "done" ? " ✓" : ""}</span>` : ""}</button>`;
+  }).join("");
+  let last = -1e9;
+  const marks = meals.map((x) => {
+    let top = (x.t - H0) * PX - 12; if (top < last + 2) top = last + 2; last = top + 24;
+    const m = x.m, pend = m.status === "pending", kc = m.totals && m.totals.kcal;
+    const tip = (MEAL_HE[m.meal_type] || "ארוחה") + " · " + mealTime(m) + (pend ? " · ממתינה לניתוח" : kc != null ? " · " + Math.round(kc) + ' קק"ל' : "") + (m.caption ? " · " + m.caption : "");
+    return `<button type="button" class="dmeal${pend ? " pend" : ""}" data-act="h-nut" style="top:${top}px" title="${esc(tip)}" aria-label="${esc(tip)}">${HI.meal}<span class="num">${esc(mealTime(m))}</span>${!pend && kc != null ? `<b class="num">${esc(Math.round(kc))}</b>` : ""}</button>`;
+  }).join("");
+  let gut = ""; for (let m = Math.ceil(H0 / 60) * 60, k = 0; m < H1; m += 60, k++) gut += `<span class="${k ? "" : "f"}" style="top:${(m - H0) * PX}px">${calHM(m)}</span>`;
+  const nm = new Date().getHours() * 60 + new Date().getMinutes(), H = (H1 - H0) * PX;
+  const now = d === today && nm >= H0 ? `<div class="wk-now" style="top:${(nm - H0) * PX}px"></div>` : "";
+  box.innerHTML = (chips.length ? `<div class="dl-ad">${chips.join("")}</div>` : "") + (!boxes.length && !chips.length ? '<p class="muted" style="margin:12px 0 0">אין אירועים ביומן היום.</p>' : "")
+    + `<div class="dl" id="hDl" style="--hp:${DAY_HP}px"><div class="dl-gut" style="height:${H}px">${gut}</div><div class="dl-col" style="height:${H}px;--ml:${meals.length ? "112px" : "0px"}"><div class="dl-evs">${blocks}</div>${marks}${now}</div></div>`;
+  hm.dayH0 = H0;
+  const dl = $("hDl"); dl.scrollTop = st != null ? st : d === today ? Math.max(0, (nm - 90 - H0) * PX) : 0;
+  dl.querySelectorAll(".wev").forEach((el) => el.classList.toggle("narrow", el.offsetWidth < 74));
+}
+function dayTick() {
+  if (current !== "home" || hm.dayH0 == null) return; const col = document.querySelector("#hDl .dl-col"); if (!col) return;
+  const old = col.querySelector(".wk-now"); if (old) old.remove();
+  const nm = new Date().getHours() * 60 + new Date().getMinutes();
+  if (hm.sched && hm.sched.date === localISO(new Date()) && nm >= hm.dayH0) col.insertAdjacentHTML("beforeend", `<div class="wk-now" style="top:${(nm - hm.dayH0) * DAY_PX}px"></div>`);
+}
+/* a meal waiting for analysis is checked again every minute while the home page is open */
+function dayPoll() {
+  clearTimeout(hm.pollT); if (!(hm.nday && hm.nday.pending_meals)) return;
+  hm.pollT = setTimeout(() => { if (current === "home" && $("hDayLine")) refreshDayNut(); }, 60000);
+}
+async function refreshDayNut() {
+  hm.nutP = null; const { day } = await loadNutriToday(); hm.nday = day;
+  paintDayStats(); paintDayLine(true); renderKpis(); dayPoll();
+}
+function homeEvent(i) {
+  const e = hm.sched && (hm.sched.events || [])[i]; if (!e) return;
+  if (e.workout) {
+    const k = e.workout.session_key;
+    if (document.querySelector(`.wkb[data-host="home"][data-wk="${CSS.escape(k)}"]`)) { WK.want = k; wkGoto(); } else location.hash = "#plan?w=" + encodeURIComponent(k);
+    return;
+  }
+  location.hash = "#calendar";
+}
+async function homeAddFood(btn) {
+  const cap = $("hAddCap").value.trim(), files = Array.from($("hAddFile").files || []);
+  if (!cap && !files.length) { toast("כתבו מה אכלתם, או צרפו תמונה.", true); return; }
+  const t = parseHM($("hAddTime").value);
+  if (!files.length && !t) { toast("השעה לא ברורה. כתבו למשל 13:30.", true); return; }
+  btn.disabled = true; btn.textContent = "שומר…";
+  try {
+    if (files.length) {
+      const fd = new FormData(); files.forEach((f, i) => { fd.append("files[]", f, f.name); fd.append("captions[]", i ? "" : cap); });
+      const res = await fetch(API_BASE + "/api/v1/meals/upload", { method: "POST", body: fd, mode: "cors" });
+      if (!res.ok) { let d = null; try { d = (await res.json()).detail; } catch (e) {} throw new Error(typeof d === "string" ? d : "HTTP " + res.status); }
+    } else await send("POST", "/api/v1/meals/text", { caption: cap, eaten_at: localISO(new Date()) + "T" + t });
+    hm.panel = null; paintDayPanel(); rendered.delete("nutrition");
+    toast("נשמר. הניתוח ירוץ לבד תוך כמה דקות."); refreshDayNut();
+  } catch (e) { btn.disabled = false; btn.textContent = "שמירה"; toastErr("השמירה נכשלה", e); }
+}
+async function homeSaveSleep(btn) {
+  const raw = $("hSlH").value, h = parseHours(raw), body = { date: localISO(new Date()) };
+  if (raw.trim() && (h == null || h < 0 || h > 24)) { toast("שעות השינה צריכות להיות בין 0 ל-24, למשל 7:30.", true); return; }
+  if (h != null) body.sleep_hours = Math.round(h * 100) / 100;
+  if (hm.sq) body.sleep_quality = hm.sq;
+  if (body.sleep_hours == null && body.sleep_quality == null) { toast("הזינו שעות שינה או דרגו איך ישנתם.", true); return; }
+  btn.disabled = true;
+  try {
+    await send("POST", "/api/v1/checkin", body); hm.panel = null; paintDayPanel(); toast("נשמר");
+    hm.hday = await getJson("/api/v1/home/day").catch(() => hm.hday); hm.nutP = null; await loadNutriToday(); paintDayStats(); renderKpis();
+  } catch (e) { btn.disabled = false; toastErr("השמירה נכשלה", e); }
 }
 
 /* progress */
@@ -1100,10 +1257,9 @@ function renderKpis() {
   const lastOf = (k, snapKeys) => { const sv = num(first(snap, snapKeys)); if (sv != null) return { v: sv, d: dateStr(first(snap, ["date", "as_of"])) }; for (let i = h.length - 1; i >= 0 && i > h.length - 22; i--) if (h[i][k] != null) return { v: h[i][k], d: h[i].date }; return null; };
   const rhr = lastOf("restingHr", ["resting_hr", "rhr"]), stp = lastOf("steps", ["total_steps", "steps"]);
   const c = (r, empty) => r ? cap2(r.d ? shortDate(r.d) : "אחרון") : cap2(empty);
-  const ci = hm.ci || {}, wt = hm.prog && hm.prog.weight;
+  const wt = hm.prog && hm.prog.weight; // sleep has moved into the day card
   box.innerHTML = tile("דופק מנוחה", rhr ? fmt(rhr.v, 0) : null, BPM, c(rhr, "אין קריאה עדיין"))
     + tile("צעדים", stp ? Math.round(stp.v).toLocaleString("he-IL") : null, "", c(stp, "אין נתוני צעדים"))
-    + tile("שינה (צ'ק-אין)", ci.sleep_hours != null ? fmt(Number(ci.sleep_hours)) : null, "שעות", ci.sleep_hours != null || ci.sleep_quality != null ? cap2(ci.sleep_quality != null ? "איכות " + ci.sleep_quality + " מתוך 5" : "היום") : cap2("לא נרשם היום"))
     + tile("מגמת משקל", wt && wt.trend_kg != null ? fmt(wt.trend_kg) : null, KG, cap2(wt && wt.latest ? "אחרון " + shortDate(wt.latest.date) : "אין שקילות עדיין"));
 }
 function renderRecent() {
@@ -1170,10 +1326,21 @@ function initHome() {
   $("v-home").addEventListener("click", (e) => {
     const sc = e.target.closest(".scale[data-sc] button");
     if (sc) { const card = sc.closest("[data-deb]"), grp = sc.parentElement; const a = hm.ans[Number(card.dataset.deb)] = hm.ans[Number(card.dataset.deb)] || {}; a[grp.dataset.sc] = Number(sc.dataset.v); grp.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === sc))); return; }
+    const sq = e.target.closest("#hSlQ [data-sq]");
+    if (sq) { const v = Number(sq.dataset.sq); hm.sq = hm.sq === v ? null : v; sq.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.sq) === hm.sq))); return; }
     const b = e.target.closest("[data-act]"); if (!b) return; const act = b.dataset.act, card = b.closest("[data-deb]");
     if (act === "d-save") saveDebrief(card); else if (act === "d-skip") skipDebrief(card, b);
     else if (act === "h-refresh") homeRefreshCal(b);
+    else if (act === "h-add" || act === "h-sleep") { const p = act === "h-add" ? "add" : "sleep"; hm.panel = hm.panel === p ? null : p; paintDayPanel(); }
+    else if (act === "h-panel-close") { hm.panel = null; paintDayPanel(); }
+    else if (act === "h-add-save") homeAddFood(b); else if (act === "h-sleep-save") homeSaveSleep(b);
+    else if (act === "h-ev") homeEvent(Number(b.dataset.i));
+    else if (act === "h-nut") { nut.date = localISO(new Date()); rendered.delete("nutrition"); if (b.tagName !== "A") location.hash = "#nutrition"; }
     else if (act === "h-deb") homeDebriefs(); else if (act === "h-today") homeToday(); else if (act === "h-prog") homeProgress();
+  });
+  $("v-home").addEventListener("change", (e) => {
+    if (e.target.id !== "hAddFile") return; const n = e.target.files.length;
+    $("hAddFileTx").textContent = n ? (n === 1 ? "תמונה אחת" : n + " תמונות") : "תמונה (לא חובה)";
   });
   $("v-home").addEventListener("input", (e) => {
     if (!e.target.matches("[data-stroke]")) return; const card = e.target.closest("[data-deb]"); let t = 0; card.querySelectorAll("[data-stroke]").forEach((i) => { t += Number(i.value) || 0; });
@@ -2789,7 +2956,7 @@ function initCalendar() {
   });
   ov.addEventListener("change", (ev) => { if (ev.target.id === "cf-all") $("cf-times").hidden = ev.target.checked; });
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !ov.hidden) calClose(); });
-  setInterval(calTick, 60000);
+  setInterval(calTick, 60000); setInterval(dayTick, 60000);
   let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (current === "calendar") calFit(); }, 120); });
 }
 

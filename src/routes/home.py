@@ -251,3 +251,60 @@ def home_progress(days: int = Query(120, ge=14, le=730)):
         "lifts": lift_block(sets),
         "sessions": sessions_block(session_dates, today, weekly_target()),
     }
+
+
+# ---- one day: sleep (watch + check-in) and targets ---------------------------------------------
+
+def _iso_minute(v: Any) -> Optional[str]:
+    if v is None:
+        return None
+    if hasattr(v, "strftime"):
+        return v.strftime("%Y-%m-%dT%H:%M")
+    t = str(v).strip().replace(" ", "T")
+    return t[:16] or None
+
+
+def _pct(row: Dict[str, Any], col: str, sec_col: str, total: float) -> Optional[float]:
+    if row.get(col) is not None:
+        return _r(row[col], 1)
+    if row.get(sec_col) is not None and total:
+        return _r(100.0 * float(row[sec_col]) / total, 1)
+    return None
+
+
+def watch_sleep(row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Night summary from a ``daily_metrics`` row; None without sleep. Missing columns read as null."""
+    if not row or not row.get("sleep_seconds"):
+        return None
+    total = float(row["sleep_seconds"])
+    return {
+        "hours": round(total / 3600, 2),
+        "score": int(row["sleep_score"]) if row.get("sleep_score") is not None else None,
+        "qualifier": row.get("sleep_score_qualifier"),
+        "start": _iso_minute(row.get("sleep_start_local")),
+        "end": _iso_minute(row.get("sleep_end_local")),
+        "deep_pct": _pct(row, "deep_sleep_pct", "deep_sleep_sec", total),
+        "rem_pct": _pct(row, "rem_sleep_pct", "rem_sleep_sec", total),
+        "light_pct": _pct(row, "light_sleep_pct", "light_sleep_sec", total),
+    }
+
+
+@router.get("/home/day")
+def home_day(date: Optional[date] = None):  # the query parameter is named "date"
+    day = date or today_local()
+    with db.cursor() as cur:
+        dm = (_safe_rows(cur, "SELECT * FROM daily_metrics WHERE date = %s", (day,)) or [None])[0]
+        ci = (_safe_rows(cur, "SELECT sleep_hours, sleep_quality FROM daily_checkin WHERE date = %s", (day,))
+              or [None])[0]
+        prof = (_safe_rows(cur, "SELECT kcal_target, protein_target_g FROM user_profile WHERE id = 1")
+                or [{}])[0]
+    checkin = None
+    if ci and (ci["sleep_hours"] is not None or ci["sleep_quality"] is not None):
+        checkin = {"hours": None if ci["sleep_hours"] is None else float(ci["sleep_hours"]),
+                   "quality": ci["sleep_quality"]}
+    return {
+        "date": day.isoformat(),
+        "sleep": {"watch": watch_sleep(dm), "checkin": checkin},
+        "targets": {"kcal_target": _r(prof.get("kcal_target")),
+                    "protein_target_g": _r(prof.get("protein_target_g"))},
+    }

@@ -101,6 +101,13 @@ def add_photos(cur, photos: List[images.Ingested]) -> Dict[str, Any]:
     return {"meal_ids": meal_ids, "duplicates": duplicates, "added": added}
 
 
+def add_text_meal(cur, caption: str, eaten_at) -> int:
+    """Create a pending meal from a description alone (no photos); returns its id."""
+    cur.execute("INSERT INTO meals (eaten_at, status, caption) VALUES (%s, 'pending', %s) RETURNING id",
+                (eaten_at, caption))
+    return cur.fetchone()["id"]
+
+
 # ---- serialization ---------------------------------------------------------------------------
 
 def sum_items(items: Iterable[dict]) -> Dict[str, float]:

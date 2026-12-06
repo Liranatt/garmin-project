@@ -11,7 +11,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..nutrition import analyzer, db, images, runner, store
 
@@ -61,6 +61,27 @@ async def upload_meals(request: Request):
         blobs.append((getattr(f, "filename", None) or f"file{i}", await f.read(),
                       captions[i] if i < len(captions) else ""))
     return await run_in_threadpool(_ingest, blobs)
+
+
+class TextMealIn(BaseModel):
+    caption: str = Field(min_length=1, max_length=500)
+    eaten_at: Optional[datetime] = None
+
+    @field_validator("caption", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+
+@router.post("/meals/text", status_code=201)
+def add_text_meal(body: TextMealIn):
+    """A meal from a description alone (no photo). Naive ``eaten_at`` is local time; missing means now."""
+    when = body.eaten_at or datetime.now(_dt.timezone.utc)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=images.local_tz())
+    with db.cursor() as cur:
+        meal_id = store.add_text_meal(cur, body.caption, when)
+        return store.get_meal(cur, meal_id)
 
 
 # ---- on-demand analysis (background thread) --------------------------------------------------
