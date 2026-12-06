@@ -30,8 +30,9 @@ def test_templates_carry_a_demo_video_per_test():
 
 def test_ski_routines_are_templates_not_tests():
     t = wk.templates()
-    ski = [t[k] for k in ("ski_a", "ski_b", "ski_c")]
-    assert list(t)[-3:] == ["ski_a", "ski_b", "ski_c"]
+    keys = ("ski_a", "ski_b", "ski_c", "ski_d", "ski_e")
+    ski = [t[k] for k in keys]
+    assert tuple(list(t)[-5:]) == keys
     for s in ski:
         tm = s["timer"]
         assert s["kind"] == "ski" and tm["moves"] == len(s["items"])
@@ -47,7 +48,7 @@ def test_ski_routines_are_templates_not_tests():
     ("אימון גב", ["back"]), ("שחייה", ["swim_easy", "swimming"]), ("לשחות בבריכה", ["swim_easy", "swimming"]),
     ("אימון חזה וידיים", ["chest", "arms"]), ("Leg day", ["legs"]), ("גמישות", ["mobility"]),
     ("מכון", ["back", "legs", "chest", "arms"]), ("Gym", ["back", "legs", "chest", "arms"]),
-    ("סקי בוקר", ["ski_a", "ski_b", "ski_c"]), ("אימון סקי", ["ski_a", "ski_b", "ski_c"]),
+    ("סקי בוקר", ["ski_a", "ski_b", "ski_c", "ski_d", "ski_e"]), ("אימון סקי", ["ski_a", "ski_b", "ski_c", "ski_d", "ski_e"]),
     ("OFFPISTE -  רעננה חנות סקי", []), ("פילאטיס", ["pilates"]), ("פילאטיס מכשירים", ["pilates"]),
     ("ארוחת ערב", []), ("מחזה בתיאטרון", []), ("back home", []), ("הגבה למייל", []), ("", []), (None, []),
 ])

@@ -1,7 +1,8 @@
 """Short routines the owner repeats, as workout templates next to the first test sessions.
 
-Morning ski prep: three 7-10 minute routines done at home right after waking (no fixed time), rotated A -> B -> C
-for variety. Equipment: a balance disc (the flat inflatable cushion) and a wall. Each routine fits the Garmin HIIT
+Morning ski prep: five 7-10 minute routines done at home right after waking (no fixed time), rotated A -> E
+for variety (legs, jumps and balance plus core, which skiing needs as much). Equipment: a balance disc (the flat
+inflatable cushion) and a wall. Each routine fits the Garmin HIIT
 "Custom" timer (one move time, one rest time, a number of moves and rounds), so the watch beeps every change and
 records heart rate and duration; the owner follows the item list in order. Items are training, not tests
 (no ``test_key``), so nothing goes to ``fitness_tests``.
@@ -70,10 +71,11 @@ SKI_SESSIONS: List[Dict[str, Any]] = [
                _yt("GKVovgiq0Mw", "BodySmartTV")),
          _item("ski_b_squat_jump", "סקוואט קפיצה רך", "reps",
                "נחיתה שקטה ומיד לסקוואט, בלי לנעול ברכיים.", _search("squat jump soft landing form")),
-         _item("ski_b_high_knees", "ריצה במקום עם ברכיים גבוהות", "s",
-               "קצב מהיר, על כריות כפות הרגליים, ידיים עובדות.", _search("high knees exercise form")),
+         _item("ski_b_shoulder_taps", "פלאנק על כפות הידיים עם נגיעות בכתף", "reps",
+               "אגן לא זז ולא מסתובב בזמן שיד אחת באוויר: זו העבודה נגד סיבוב שיש בכל פנייה. "
+               "רגליים רחבות = קל יותר.", _search("plank shoulder taps form")),
      ]},
-    {"key": "ski_c", "label": "סקי C · ברכיים, ירכיים וגמישות", "kind": "ski", "timer": _timer(45, 15, 4, 2),
+    {"key": "ski_c", "label": "סקי C · ברכיים, ירכיים וגמישות", "kind": "ski", "timer": _timer(40, 15, 5, 2),
      "equipment": EQUIPMENT, "warmup": "דקה של מעגלי ירך ואגן לפני שמתחילים את הטיימר",
      "items": [
          _item("ski_c_cossack", "סקוואט קוזאק לסירוגין (לאנג' צידי עמוק)", "reps",
@@ -83,9 +85,49 @@ SKI_SESSIONS: List[Dict[str, Any]] = [
                _yt("hRYe24R0TAs", "SkiBro")),
          _item("ski_c_glute_bridge", "גשר ישבן ברגל אחת", "reps",
                "סבב 1 ימין, סבב 2 שמאל. אגן ישר, דוחפים דרך העקב.", _search("single leg glute bridge form")),
+         _item("ski_c_side_plank", "פלאנק צד על המרפק", "s",
+               "סבב 1 ימין, סבב 2 שמאל. גוף בקו ישר מהראש לעקבים, אגן גבוה. מחזיק את הצד נגד הכוחות בפנייה.",
+               _search("side plank proper form")),
          _item("ski_c_mobility", "ניידות קרסול וירך", "s",
                "סבב 1: ברך לקיר, 20 שניות לכל קרסול. סבב 2: ישיבת 90/90, 20 שניות לכל ירך.",
                _yt("Mc-kAjA383Y", "Yoga With Tim")),
+     ]},
+    # D and E (2026-12-06): core was nearly missing. Ski sources put plank first, then side plank (the lateral,
+    # anti-rotation demand of a turn), dead bug / hollow hold and rotation; hard leg or jump work is best not done
+    # every day, so the five rotate: A strength + balance, B jumps, C knees + hips, D core, E single leg + core.
+    {"key": "ski_d", "label": "סקי D · ליבה לסקי", "kind": "ski", "timer": _timer(40, 15, 5, 2),
+     "equipment": EQUIPMENT, "warmup": "דקה של חתול-פרה, סיבובי אגן וצעידה במקום לפני שמתחילים את הטיימר",
+     "items": [
+         _item("ski_d_disc_plank", "פלאנק על המרפקים, אמות על הפיתה", "s",
+               "בטן ועכוז מכווצים, גב ישר, הפיתה מתנדנדת ואתה לא. קשה מדי? אמות על הרצפה.",
+               _yt("A2b2EmIg0dA", "E3 Rehab")),
+         _item("ski_d_side_plank_r", "פלאנק צד ימין", "s",
+               "מרפק מתחת לכתף, אגן גבוה. להקשות: הרמת הרגל העליונה.", _search("side plank proper form")),
+         _item("ski_d_side_plank_l", "פלאנק צד שמאל", "s", "כמו הימני.", _search("side plank proper form")),
+         _item("ski_d_dead_bug", "דד באג", "reps",
+               "גב תחתון צמוד לרצפה כל הזמן, יד ורגל נגדיות יורדות לאט. רושמים חזרות.",
+               _search("dead bug exercise form")),
+         _item("ski_d_russian_twist", "סיבובים רוסיים, רגליים באוויר", "reps",
+               "גב ארוך, הסיבוב מהחזה ולא רק מהידיים. רגליים על הרצפה = קל יותר.",
+               _search("russian twist proper form")),
+     ]},
+    {"key": "ski_e", "label": "סקי E · רגל אחת וליבה", "kind": "ski", "timer": _timer(40, 15, 5, 2),
+     "equipment": EQUIPMENT, "warmup": "דקה של סקוואט אוויר ולאנג' קל לפני שמתחילים את הטיימר",
+     "items": [
+         _item("ski_e_sl_rdl", "דדליפט רומני על רגל אחת", "reps",
+               "מחליפים רגל באמצע הזמן. גב ישר, אגן ישר לרצפה, הברך של רגל העמידה רכה. להקשות: עמידה על הפיתה.",
+               _search("single leg romanian deadlift bodyweight form")),
+         _item("ski_e_side_lunge", "לאנג' צידי לסירוגין", "reps",
+               "ישבן אחורה, ברך מעל הבוהן, הרגל השנייה ישרה. כמו העברת משקל בין קצוות.",
+               _search("lateral lunge proper form")),
+         _item("ski_e_calf_raise", "הרמות עקבים על רגל אחת", "reps",
+               "מחליפים רגל באמצע הזמן. יד על הקיר לשיווי משקל, עלייה מלאה וירידה איטית.",
+               _search("single leg calf raise form")),
+         _item("ski_e_bridge_march", "גשר ישבן עם צעידה", "reps",
+               "אגן גבוה ולא נופל לצדדים בזמן שרגל אחת עולה.", _search("glute bridge march form")),
+         _item("ski_e_hollow", "החזקת בננה (Hollow hold)", "s",
+               "גב תחתון צמוד לרצפה, ידיים ורגליים מורמות. קשה מדי? ברכיים כפופות.",
+               _search("hollow body hold beginner")),
      ]},
 ]
 SKI_KEYS = tuple(s["key"] for s in SKI_SESSIONS)

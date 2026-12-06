@@ -1372,11 +1372,12 @@ async function wkLoad(force) {
   return WK.p;
 }
 /* morning ski: three routines done one after another (A, B, C); each bookmark is today's run of it */
-const WK_SKI = ["ski_a", "ski_b", "ski_c"];
+/* the ski routines come from the templates (kind "ski"), in rotation order */
+const wkSkiKeys = () => { const k = (WK.tpl || []).filter((s) => s.kind === "ski").map((s) => s.key); return k.length ? k : ["ski_a", "ski_b", "ski_c", "ski_d", "ski_e"]; };
 function wkSkiState() {
-  const t = wkTodayISO(), done = WK.list.filter((w) => WK_SKI.includes(w.session_key) && w.status === "done").sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id);
+  const SK = wkSkiKeys(), t = wkTodayISO(), done = WK.list.filter((w) => SK.includes(w.session_key) && w.status === "done").sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id);
   const last = done[0] || null, today = last && last.date === t ? last : null;
-  return { today, next: last ? WK_SKI[(WK_SKI.indexOf(last.session_key) + 1) % WK_SKI.length] : WK_SKI[0], last };
+  return { today, next: last ? SK[(SK.indexOf(last.session_key) + 1) % SK.length] : SK[0], last };
 }
 function wkSkiChip(key) {
   const st = wkSkiState();
@@ -1388,7 +1389,7 @@ function wkSkiChip(key) {
 function wkFor(key) {
   if (WK.fresh.has(key)) return null;
   const t = wkTodayISO(), l = WK.list.filter((w) => w.session_key === key);
-  if (WK_SKI.includes(key)) return l.filter((w) => w.date === t).sort((x, y) => y.id - x.id)[0] || null;
+  if (wkSkiKeys().includes(key)) return l.filter((w) => w.date === t).sort((x, y) => y.id - x.id)[0] || null;
   const up = l.filter((w) => w.status === "planned" && w.date >= t).sort((x, y) => x.date.localeCompare(y.date))[0];
   return up || l.sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id)[0] || null;
 }
@@ -1476,7 +1477,7 @@ function wkPaintPlan() {
   wkPaintWeek();
   const tests = WK.tpl.filter((s) => s.kind !== "ski"), ski = WK.tpl.filter((s) => s.kind === "ski");
   box.innerHTML = head + `<div class="wk-list">${tests.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>`
-    + (ski.length ? `<h3 class="wk-sub">סקי בוקר</h3><p class="muted wk-src">7–10 דקות בבית מיד כשקמים, בלי שעה קבועה. כל בוקר האימון הבא בתור: A, B, C וחוזר חלילה. סימון של תרגיל פותח את האימון של היום.</p><div class="wk-list">${ski.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>` : "");
+    + (ski.length ? `<h3 class="wk-sub">סקי בוקר</h3><p class="muted wk-src">7–10 דקות בבית מיד כשקמים, בלי שעה קבועה. כל בוקר האימון הבא בתור: A עד E וחוזר חלילה. ב-B, C ו-E יש תרגיל ליבה, ו-D כולו ליבה. סימון של תרגיל פותח את האימון של היום.</p><div class="wk-list">${ski.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>` : "");
   wkGoto();
 }
 /* "השבוע": the workouts planned or done this week (Sunday to Saturday), from the workout log */
@@ -1502,7 +1503,7 @@ function wkSkiLine() {
 function wkPaintHome() {
   const box = $("hWorkouts"); if (!box) return;
   if (!WK.tpl) return;
-  const main = WK.day.filter((w) => !WK_SKI.includes(w.session_key));
+  const SK = wkSkiKeys(), main = WK.day.filter((w) => !SK.includes(w.session_key));
   box.innerHTML = (main.length ? `<div class="wk-list">${main.map((w) => { const s = wkSess(w.session_key); return s ? wkBookmark("home", s, w) : ""; }).join("")}</div><p class="muted wk-src">${esc(WK_SRC)}</p>`
     : `<div class="finding">אין אימון מתוכנן להיום. <a href="#plan?w=1">לתכנון אימון</a></div>`) + wkSkiLine();
   wkGoto();
