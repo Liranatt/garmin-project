@@ -20,7 +20,8 @@ from .routines import SKI_KEYS, routine_templates
 
 STRENGTH_SESSIONS = ("back", "legs", "chest", "arms")
 # Garmin activity types a session's watch recording can have (LIKE patterns, lower case)
-ACTIVITY_LIKE = {"running": ["%run%"], "swimming": ["%swim%"], "pilates": ["%pilates%", "%yoga%"],
+ACTIVITY_LIKE = {"running": ["%run%"], "swimming": ["%swim%"], "swim_easy": ["%swim%"],
+                 "pilates": ["%pilates%", "%yoga%"],
                  **{k: ["%hiit%", "%cardio%"] for k in SKI_KEYS}}
 
 
@@ -51,6 +52,8 @@ def templates() -> Dict[str, Dict[str, Any]]:
 # not chest. "סקי" fits the three morning ski routines.
 _TITLE_WORDS = [
     ("running", ["ריצה", "ריצת", "לרוץ", "run", "running", "jog", "jogging"]),
+    # a swim in the calendar is usually an easy one; the 400 m test is offered next to it
+    ("swim_easy", ["שחייה", "שחיה", "שחיית", "לשחות", "בריכה", "swim", "swimming"]),
     ("swimming", ["שחייה", "שחיה", "שחיית", "לשחות", "בריכה", "swim", "swimming"]),
     ("back", ["גב", "back day"]),
     ("legs", ["רגליים", "רגלים", "legs", "leg day"]),

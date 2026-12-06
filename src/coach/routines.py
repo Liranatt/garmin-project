@@ -102,10 +102,21 @@ PILATES_SESSION: Dict[str, Any] = {
 }
 
 
+# An easy aerobic swim (e.g. right after a strength session): no test, the watch records distance and pace.
+SWIM_EASY_SESSION: Dict[str, Any] = {
+    "key": "swim_easy", "label": "שחייה קלה (אירובי)", "kind": "class", "minutes": 30,
+    "equipment": "בריכה", "warmup": "",
+    "watch": "פעילות שחייה בבריכה (Pool Swim) בשעון: השעון מודד מרחק, קצב ודופק. מלבד הסימון אין מה לרשום.",
+    "items": [_item("swim_easy_done", "שחייה קלה", "min",
+                    "קצב נוח שאפשר לדבר בו, בלי מבחן זמן. אפשר לרשום כמה דקות שחית.",
+                    _yt("AQy_c30lNjI", "Global Triathlon Network"))],
+}
+
+
 def routine_templates() -> Dict[str, Dict[str, Any]]:
     out = {}
-    p = PILATES_SESSION
-    out[p["key"]] = {**p, "timer": None, "items": [dict(i) for i in p["items"]]}
+    for p in (SWIM_EASY_SESSION, PILATES_SESSION):
+        out[p["key"]] = {**p, "timer": None, "items": [dict(i) for i in p["items"]]}
     for s in SKI_SESSIONS:
         t = s["timer"]
         out[s["key"]] = {"key": s["key"], "label": s["label"], "kind": s["kind"],

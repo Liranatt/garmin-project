@@ -39,12 +39,12 @@ def test_ski_routines_are_templates_not_tests():
         assert all(i["test_key"] is None and not i["optional"] and i["video"]["url"] for i in s["items"])
         assert "HIIT" in s["watch"] and f"{tm['rounds']} סבבים" in s["watch"]
     assert t["pilates"]["kind"] == "class" and [i["key"] for i in t["pilates"]["items"]] == ["pilates_class"]
-    assert all(s["kind"] == "test" for k, s in t.items() if not k.startswith("ski_") and k != "pilates")
+    assert all(s["kind"] == "test" for k, s in t.items() if not k.startswith("ski_") and k not in ("pilates", "swim_easy"))
 
 
 @pytest.mark.parametrize("title, want", [
     ("ריצה", ["running"]), ("ריצה קלה", ["running"]), ("לריצה", ["running"]), ("Run", ["running"]),
-    ("אימון גב", ["back"]), ("שחייה", ["swimming"]), ("לשחות בבריכה", ["swimming"]),
+    ("אימון גב", ["back"]), ("שחייה", ["swim_easy", "swimming"]), ("לשחות בבריכה", ["swim_easy", "swimming"]),
     ("אימון חזה וידיים", ["chest", "arms"]), ("Leg day", ["legs"]), ("גמישות", ["mobility"]),
     ("מכון", ["back", "legs", "chest", "arms"]), ("Gym", ["back", "legs", "chest", "arms"]),
     ("סקי בוקר", ["ski_a", "ski_b", "ski_c"]), ("אימון סקי", ["ski_a", "ski_b", "ski_c"]),
