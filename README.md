@@ -297,6 +297,11 @@ the right Israel hour continue:
 | `ops/nightly.sh weekly` | Sunday 07:00 | `sync` for 7 days, then `analyze` with the weekly email |
 | `ops/calendar_pull.sh` | every 15 min, 06:00-23:59 | the study pipeline's Google Calendar pull (one copy of the calendar; the api re-reads it when it changes) |
 
+Workouts planned on the site also go the other way: `/cal/<WORKOUT_FEED_TOKEN>.ics` (made by `ops/setup.sh feed-token`)
+is an iCal feed Google Calendar subscribes to ("From URL"). Caddy serves that path without the site password, like the
+study feed, so the token is the secret; the subscribe address is shown on the calendar page. Workouts that a Google
+event already shows (planned from it, or on a day whose event names the session) are left out.
+
 Every step runs even if an earlier one failed, under a `flock` (the pulse skips its hour quietly while another run
 holds it). The calendar and debrief steps run inside the running `api` container. Run any mode by hand:
 `ops/nightly.sh morning`.

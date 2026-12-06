@@ -191,6 +191,9 @@ Process the owner's baseline body photos + tape measurements (US Navy estimate +
 range; report ranges, not false precision), the test-week results, and set re-test dates.
 
 ## 5. Known issues / backlog
+- Google Calendar refreshes the subscribed workout feed on its own schedule (often hours), so a newly
+  planned workout reaches Google late. Instant two-way sync would need Google Calendar API write access
+  (an OAuth client the owner sets up); the study pipeline only has the read-only secret iCal address.
 - Lag-1 screening doesn't control y(t-1); CTL/TSB need a burn-in mask; wear-time rule
   could use stress-duration minutes (see the Opus review notes in git history).
 - ~4% of strength sets stay "unknown"; some Garmin subtype codes have placeholder names
