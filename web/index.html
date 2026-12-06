@@ -1923,7 +1923,7 @@ function uploadFiles() {
     nut.uploading = false; $("nUpBar").hidden = true; nut.result = j; clearFiles(); renderResult();
     const ms = (j.meals || []).slice().sort((a, b) => String(a.eaten_at).localeCompare(String(b.eaten_at)));
     if (ms.length) nut.date = dateStr(ms[ms.length - 1].eaten_at) || nut.date;
-    loadDay(); loadSummary();
+    loadDay(); loadSummary(); if (nut.deferred) watchPending();
   };
   xhr.send(fd);
 }
@@ -1938,19 +1938,36 @@ function renderResult() {
 /* analysis */
 function setAnalyzeUI() {
   const st = nut.astat || {}; let msg = "";
-  if (nut.analyzing) msg = st.pending ? `מנתח ${st.pending} ${plr(st.pending, "ארוחה", "ארוחות")}, כ-10 שניות לכל אחת…` : "מנתח…";
+  if (nut.deferred) msg = "הניתוח רץ אוטומטית בשרת, תוך כ-5 דקות מההעלאה. העמוד יתעדכן לבד.";
+  else if (nut.analyzing) msg = st.pending ? `מנתח ${st.pending} ${plr(st.pending, "ארוחה", "ארוחות")}, כ-10 שניות לכל אחת…` : "מנתח…";
   else if (st.finished_at) {
     if (st.skipped) msg = "ריצת ניתוח אחרת כבר פעילה; נסו שוב בעוד דקה.";
     else if (st.last_error) msg = "שגיאת ניתוח: " + st.last_error;
     else msg = `בוצע: ${st.estimated} הוערכו${st.failed ? `, ${st.failed} נכשלו` : ""}.`;
   }
-  document.querySelectorAll("[data-analyze]").forEach((b) => { b.disabled = nut.analyzing; b.textContent = nut.analyzing ? "מנתח…" : "ניתוח עכשיו"; });
+  document.querySelectorAll("[data-analyze]").forEach((b) => { if (nut.deferred) { b.hidden = true; return; } b.disabled = nut.analyzing; b.textContent = nut.analyzing ? "מנתח…" : "ניתוח עכשיו"; });
   document.querySelectorAll("[data-anstat]").forEach((s) => { s.textContent = msg; });
 }
 async function startAnalyze() {
   if (nut.analyzing) return; nut.analyzing = true; nut.astat = { pending: (nut.day && nut.day.pending_meals) || (nut.result && (nut.result.meals || []).length) || 0 }; setAnalyzeUI();
-  try { await send("POST", "/api/v1/meals/analyze-pending"); } catch (e) { nut.analyzing = false; setAnalyzeUI(); toastErr("לא ניתן להתחיל ניתוח", e); return; }
+  let r; try { r = await send("POST", "/api/v1/meals/analyze-pending"); } catch (e) { nut.analyzing = false; setAnalyzeUI(); toastErr("לא ניתן להתחיל ניתוח", e); return; }
+  if (r.deferred) { nut.analyzing = false; nut.deferred = true; setAnalyzeUI(); toast("הארוחה בתור. הניתוח רץ בשרת תוך כ-5 דקות."); watchPending(); return; }
   pollAnalyze();
+}
+/* server mode: the meal-check job analyzes pending meals every few minutes; re-render only when the count changes,
+   so a field being edited elsewhere on the page is not thrown away */
+async function watchPending() {
+  if (nut.watching) return; nut.watching = true;
+  try {
+    for (let i = 0; i < 40; i++) {
+      await wait(30000);
+      if (!nut.day) continue;
+      let d; try { d = await getJson(dayUrl()); } catch (e) { continue; }
+      if (d.date !== nut.day.date) continue;
+      if ((d.pending_meals || 0) !== (nut.day.pending_meals || 0)) { await loadDay(); loadSummary(); if (!d.pending_meals) toast("הניתוח הסתיים. הארוחות עודכנו."); }
+      if (!d.pending_meals) break;
+    }
+  } finally { nut.watching = false; }
 }
 async function pollAnalyze() {
   let errs = 0;
@@ -1964,7 +1981,7 @@ async function pollAnalyze() {
   toast(nut.astat.last_error ? "שגיאת ניתוח: " + nut.astat.last_error : `הניתוח הסתיים: ${nut.astat.estimated} הוערכו${nut.astat.failed ? ", " + nut.astat.failed + " נכשלו" : ""}`, !!nut.astat.last_error);
 }
 async function resumeAnalyze() {
-  try { const st = await getJson("/api/v1/meals/analyze-status"); nut.astat = st; if (st.running && !nut.analyzing) { nut.analyzing = true; setAnalyzeUI(); pollAnalyze(); } } catch (e) {}
+  try { const st = await getJson("/api/v1/meals/analyze-status"); nut.astat = st; nut.deferred = !!st.deferred; setAnalyzeUI(); if (st.deferred) { watchPending(); return; } if (st.running && !nut.analyzing) { nut.analyzing = true; setAnalyzeUI(); pollAnalyze(); } } catch (e) {}
 }
 
 /* profile */
@@ -2074,8 +2091,8 @@ async function mealAction(btn) {
   const card = btn.closest(".meal"), mid = Number(card.dataset.meal), act = btn.dataset.act;
   try {
     if (act === "confirm") { setMeal(await send("POST", `/api/v1/meals/${mid}/confirm`), true); toast("הארוחה אושרה"); }
-    else if (act === "reanalyze") { setMeal(await send("POST", `/api/v1/meals/${mid}/reanalyze`), true); toast("התור התעדכן. לחצו \"ניתוח עכשיו\" כדי להריץ."); }
-    else if (act === "answer") { const i = card.querySelector("[data-q]"), a = i.value.trim(); if (!a) { i.focus(); return; } setMeal(await send("POST", `/api/v1/meals/${mid}/answer`, { answer: a }), true); toast("התשובה נשמרה. לחצו \"ניתוח עכשיו\" כדי להעריך מחדש."); }
+    else if (act === "reanalyze") { setMeal(await send("POST", `/api/v1/meals/${mid}/reanalyze`), true); startAnalyze(); }
+    else if (act === "answer") { const i = card.querySelector("[data-q]"), a = i.value.trim(); if (!a) { i.focus(); return; } setMeal(await send("POST", `/api/v1/meals/${mid}/answer`, { answer: a }), true); toast("התשובה נשמרה. הארוחה תוערך מחדש."); startAnalyze(); }
     else if (act === "add") await addItem(btn.closest(".it"));
     else if (act === "del") {
       if (!btn.classList.contains("sure")) { btn.classList.add("sure"); btn.textContent = "בטוח?"; setTimeout(() => { if (btn.isConnected) { btn.classList.remove("sure"); btn.innerHTML = NI.trash; } }, 3000); return; }

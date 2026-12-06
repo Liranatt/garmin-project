@@ -5,6 +5,7 @@
 #   ops/nightly.sh morning   sync (Garmin, last 3 days) -> calendar -> debriefs -> analyze (no email)
 #   ops/nightly.sh pulse     daytime, hourly: sync today -> calendar -> debriefs for new workouts -> coach notes
 #   ops/nightly.sh meals     meal-photo analysis + coach notes (Claude Code in the analyst containers)
+#   ops/nightly.sh meal-check  every few minutes: analyze meals waiting since upload; silent (no log) when none wait
 #   ops/nightly.sh weekly    sync 7 days (fills gaps) -> analyze with the weekly email
 #   ops/nightly.sh <mode> --gate HH         cron: continue only at HH o'clock Israel time
 #   ops/nightly.sh <mode> --between HH HH   cron: continue only from the first to the second hour (inclusive)
@@ -14,7 +15,7 @@ set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 
 MODE="${1:-}"
-case "$MODE" in morning|pulse|meals|weekly) ;; *) sed -n '2,13p' "$0"; exit 2 ;; esac
+case "$MODE" in morning|pulse|meals|meal-check|weekly) ;; *) sed -n '2,14p' "$0"; exit 2 ;; esac
 HOUR="$(TZ=Asia/Jerusalem date +%H)"
 case "${2:-}" in
   --gate)    [[ "$HOUR" == "${3:?--gate needs an hour, e.g. 06}" ]] || exit 0 ;;
@@ -28,10 +29,18 @@ mkdir -p logs data/photos state/claude-home secrets/web
 DAY="$(TZ=Asia/Jerusalem date +%F)"
 LOG="logs/${DAY}-${MODE}.log"
 
+if [[ "$MODE" == meal-check ]]; then  # cheap check first, so a quiet run writes nothing and starts no container
+  PENDING="$(docker compose exec -T api python -c 'from src.nutrition import db
+with db.cursor() as cur:
+    cur.execute("SELECT COUNT(*) AS n FROM meals WHERE status = %s", ("pending",))
+    print(cur.fetchone()["n"])' 2>/dev/null | tr -dc 0-9)"
+  (( ${PENDING:-0} > 0 )) || exit 0
+fi
+
 exec 9>/tmp/health-nightly.lock
 if ! flock -n 9; then
-  # the hourly pulse simply waits for its next hour when a longer run is going on
-  [[ "$MODE" == pulse ]] && exit 0
+  # the hourly pulse and the meal check simply wait for their next turn when a longer run is going on
+  [[ "$MODE" == pulse || "$MODE" == meal-check ]] && exit 0
   echo "$(date '+%F %T') another health run holds /tmp/health-nightly.lock; not starting ($MODE)" >> "$LOG"
   exit 1
 fi
@@ -72,13 +81,14 @@ case "$MODE" in
     step debriefs  in_api python -m src.coach.debriefs scan --days 2
     coach_notes
     ;;
-  meals)
+  meals|meal-check)
+    echo "-- meals waiting: ${PENDING:-?}"
     if claude_ready; then
       step meals dc run --rm -T meals
     else
       echo "!! step failed: meals (Claude is not logged in: run ops/setup.sh claude)"; FAILED+=("meals")
     fi
-    coach_notes
+    [[ "$MODE" == meals ]] && coach_notes
     ;;
   weekly)
     step "sync 7d" dc run --rm -T sync python src/weekly_sync.py --fetch --days 7

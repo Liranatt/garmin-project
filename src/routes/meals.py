@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from ..nutrition import db, images, runner, store
+from ..nutrition import analyzer, db, images, runner, store
 
 router = APIRouter(prefix="/api/v1", tags=["nutrition"])
 
@@ -86,7 +86,15 @@ def _run_analysis(run_id: str) -> None:
 
 @router.post("/meals/analyze-pending", status_code=202)
 def analyze_pending_meals():
-    """Start analysis of pending meals in a background thread; poll ``GET /meals/analyze-status``."""
+    """Start analysis of pending meals in a background thread; poll ``GET /meals/analyze-status``.
+
+    Without the Claude CLI in this process (the server's api container) nothing runs here: the meals stay pending
+    and the ``meal-check`` job (ops/nightly.sh, every few minutes) analyzes them. Answer ``deferred: true``."""
+    if not analyzer.cli_available():
+        with db.cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS n FROM meals WHERE status = 'pending'")
+            n = int(cur.fetchone()["n"])
+        return JSONResponse({"running": False, "deferred": True, "pending": n}, status_code=202)
     if not _run_lock.acquire(blocking=False):
         return JSONResponse({"run_id": _run_state["run_id"], "running": True, "already_running": True},
                             status_code=202)
@@ -108,7 +116,7 @@ def analyze_pending_meals():
 
 @router.get("/meals/analyze-status")
 def analyze_status():
-    return dict(_run_state)
+    return {**_run_state, "deferred": not analyzer.cli_available()}
 
 
 # ---- photos ----------------------------------------------------------------------------------

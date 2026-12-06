@@ -174,6 +174,13 @@ class VisionBackend(Protocol):
         """Return the model's raw text answer. Raise BackendError on transport/CLI failure."""
 
 
+def cli_available(binary: Optional[str] = None) -> bool:
+    """True when the Claude Code CLI can run in this process. On the server only the analyst job containers have
+    it; the api container does not, so on-demand analysis there is left to the meal-check job."""
+    exe = binary or os.getenv("CLAUDE_BIN") or "claude"
+    return Path(exe).is_file() or shutil.which(exe) is not None
+
+
 @dataclass
 class ClaudeCliBackend:
     """Claude Code CLI headless mode, Read-only, no permission bypass."""

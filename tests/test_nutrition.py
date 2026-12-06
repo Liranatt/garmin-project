@@ -374,6 +374,7 @@ def test_analyze_pending_endpoint_runs_in_background_and_reports(client, monkeyp
         return {"estimated": 1, "failed": 0, "meal_ids": []}
 
     monkeypatch.setattr(meals_route.runner, "analyze_pending", fake)
+    monkeypatch.setattr(meals_route.analyzer, "cli_available", lambda binary=None: True)
     r = client.post("/api/v1/meals/analyze-pending")
     assert r.status_code == 202
     body = r.json()
@@ -399,7 +400,36 @@ def test_analyze_pending_records_error_and_releases_lock(client, monkeypatch):
         raise RuntimeError("claude CLI missing")
 
     monkeypatch.setattr(meals_route.runner, "analyze_pending", boom)
+    monkeypatch.setattr(meals_route.analyzer, "cli_available", lambda binary=None: True)
     assert client.post("/api/v1/meals/analyze-pending").status_code == 202
     st = _wait_idle(client)
     assert "claude CLI missing" in st["last_error"] and st["processed"] == 0
     assert not meals_route._run_lock.locked()
+
+
+def test_analyze_pending_without_cli_defers_to_the_meal_check_job(client, monkeypatch):
+    """The server's api container has no Claude CLI: the meal must stay pending (not 'failed') for the job."""
+    from src.routes import meals as meals_route
+
+    def never(backend=None):
+        raise AssertionError("must not analyze in-process without the CLI")
+
+    mid = upload(client, [(0, 11, "rice")]).json()["meals"][0]["id"]
+    monkeypatch.setattr(meals_route.runner, "analyze_pending", never)
+    monkeypatch.setattr(meals_route.analyzer, "cli_available", lambda binary=None: False)
+    r = client.post("/api/v1/meals/analyze-pending")
+    assert r.status_code == 202
+    assert r.json() == {"running": False, "deferred": True, "pending": 1}
+    assert client.get("/api/v1/meals/analyze-status").json()["deferred"] is True
+    assert not meals_route._run_lock.locked()
+    assert client.get(f"/api/v1/meals/{mid}").json()["status"] == "pending"
+
+
+def test_cli_available(tmp_path, monkeypatch):
+    from src.nutrition import analyzer
+
+    monkeypatch.setenv("CLAUDE_BIN", str(tmp_path / "missing-claude"))
+    assert analyzer.cli_available() is False
+    exe = tmp_path / "claude-bin"
+    exe.write_text("")
+    assert analyzer.cli_available(str(exe)) is True
