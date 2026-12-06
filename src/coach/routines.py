@@ -90,9 +90,22 @@ SKI_SESSIONS: List[Dict[str, Any]] = [
 ]
 SKI_KEYS = tuple(s["key"] for s in SKI_SESSIONS)
 
+# A reformer Pilates class: the instructor sets the exercises, so the log is one item; the watch measures it.
+PILATES_SESSION: Dict[str, Any] = {
+    "key": "pilates", "label": "פילאטיס מכשירים", "kind": "class", "minutes": 50,
+    "equipment": "סטודיו, מכשירי פילאטיס", "warmup": "",
+    "watch": "פעילות Pilates בשעון: מפעילים בתחילת השיעור ועוצרים בסוף. השעון מודד דופק ומשך; "
+             "את התרגילים לא צריך לרשום.",
+    "items": [_item("pilates_class", "השתתפתי בשיעור", "min",
+                    "מסמנים בסוף השיעור. אפשר לרשום כמה דקות היה, וכל דבר שכדאי לזכור בהערה.",
+                    _search("reformer pilates class beginner"))],
+}
+
 
 def routine_templates() -> Dict[str, Dict[str, Any]]:
     out = {}
+    p = PILATES_SESSION
+    out[p["key"]] = {**p, "timer": None, "items": [dict(i) for i in p["items"]]}
     for s in SKI_SESSIONS:
         t = s["timer"]
         out[s["key"]] = {"key": s["key"], "label": s["label"], "kind": s["kind"],

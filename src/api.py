@@ -147,6 +147,7 @@ app.include_router(_onboarding.router)
 app.include_router(_home.router)
 app.include_router(_debriefs.router)
 app.include_router(_schedule.router)
+app.include_router(_schedule.feed_router)  # /cal/<secret>.ics, served by Caddy without the site password
 app.include_router(_workouts.router)
 app.include_router(_performance.router)
 

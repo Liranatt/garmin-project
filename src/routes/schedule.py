@@ -10,7 +10,7 @@ import datetime as _dt
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from psycopg2 import errors as pg_errors
 from pydantic import BaseModel, Field, field_validator
 
@@ -104,8 +104,58 @@ def _workouts_by_day(cur, first: date, last: date) -> Dict[str, List[Dict[str, A
     for w in list(cur.fetchall()):
         j = wk.workout_json(cur, w)
         out.setdefault(j["date"], []).append({k: j[k] for k in ("id", "session_key", "label", "status",
-                                                                "schedule_event_id", "progress")})
+                                                                "schedule_event_id", "progress", "start_time",
+                                                                "end_time", "calendar_uid")})
     return out
+
+
+def _google_fits(events: List[Dict[str, Any]], tz) -> Dict[date, set]:
+    """Per local day, the sessions a Google/study event already commits to (by its title)."""
+    from ..coach.workouts import sessions_for_title
+
+    out: Dict[date, set] = {}
+    for e in events:
+        if e.get("source") in ("mine", "workout") or e.get("all_day"):
+            continue
+        fits = sessions_for_title(e.get("title"))
+        if fits:
+            s = e["start"]
+            out.setdefault(s.astimezone(tz).date() if isinstance(s, datetime) else s, set()).update(fits)
+    return out
+
+
+def workout_events(wmap: Dict[str, List[Dict[str, Any]]], events: List[Dict[str, Any]], tz) -> List[Dict[str, Any]]:
+    """Planned/done workouts that no calendar entry shows yet, as calendar events of their own (source "workout"):
+    timed when the workout has a start time (it then blocks free time), else an all-day chip. A workout linked to a
+    training entry here, planned from a Google event, or on a day whose Google calendar already has an event naming
+    that session is shown by that event instead."""
+    fits = _google_fits(events, tz)
+    out = []
+    for day, ws in wmap.items():
+        d = date.fromisoformat(day)
+        for w in ws:
+            if w["schedule_event_id"] or w.get("calendar_uid") or w["session_key"] in fits.get(d, ()):
+                continue
+            ev = {"source": "workout", "id": f"w{w['id']}", "uid": f"workout-{w['id']}", "kind": "training",
+                  "title": w["label"], "location": None}
+            if w.get("start_time"):
+                s = datetime.combine(d, time.fromisoformat(w["start_time"]), tzinfo=tz)
+                e_ = datetime.combine(d, time.fromisoformat(w["end_time"]), tzinfo=tz) if w.get("end_time") else None
+                if e_ is None or e_ <= s:
+                    e_ = s + timedelta(hours=1)
+                ev.update(start=s, end=e_, all_day=False)
+            else:
+                ev.update(start=d, end=d + timedelta(days=1), all_day=True)
+            out.append(ev)
+    return out
+
+
+def _calendar_events(cur, first: date, last: date, tz):
+    google = _events_between(cur, first, last)
+    mine = own.load(cur, first, last, tz)
+    wmap = _workouts_by_day(cur, first, last)
+    events = merge_sources(google, sf.events_between(first, last, tz), mine, tz)
+    return events + workout_events(wmap, events, tz), wmap
 
 
 def _days(first: date, n: int) -> Dict[str, Any]:
@@ -113,12 +163,9 @@ def _days(first: date, n: int) -> Dict[str, Any]:
     last = first + timedelta(days=n - 1)
     with db.cursor() as cur:
         cs.refresh_if_stale(cur)
-        google = _events_between(cur, first, last)
-        mine = own.load(cur, first, last, tz)
+        events, wmap = _calendar_events(cur, first, last, tz)
         places = _load_places(cur)
         cal = _calendar_block(cur)
-        wmap = _workouts_by_day(cur, first, last)
-    events = merge_sources(google, sf.events_between(first, last, tz), mine, tz)
     days = [av.compute_day(first + timedelta(days=i), events, places) for i in range(n)]
     from ..coach.workouts import sessions_for_title
 
@@ -128,13 +175,106 @@ def _days(first: date, n: int) -> Dict[str, Any]:
         for e in d["events"]:  # a training entry carries the workout planned in it that day
             if e.get("source") == "mine":
                 e["workout"] = next((w for w in ws if w["schedule_event_id"] == e.get("id")), None)
+            elif e.get("source") == "workout":
+                e["workout"] = next((w for w in ws if f"w{w['id']}" == e.get("id")), None)
             elif not e.get("all_day"):  # Google/study event named after a session ("ריצה", "אימון גב")
                 fits = sessions_for_title(e.get("title"))
                 if fits:
                     e["training_for"] = fits
-                    e["workout"] = next((w for w in ws if w["session_key"] in fits and not w["schedule_event_id"]),
-                                        None)
+                    e["workout"] = next((w for w in ws if w["session_key"] in fits and not w["schedule_event_id"]
+                                         and (not w.get("calendar_uid") or w["calendar_uid"] == e.get("uid"))), None)
     return {"days": days, "calendar": cal}
+
+
+# ---- workout feed for Google Calendar ----------------------------------------------------------
+
+def feed_token() -> Optional[str]:
+    """WORKOUT_FEED_TOKEN: the secret file name of the subscribable workout calendar (20+ URL-safe characters)."""
+    import os
+    import re
+
+    t = (os.getenv("WORKOUT_FEED_TOKEN") or "").strip()
+    return t if re.fullmatch(r"[A-Za-z0-9_-]{20,}", t) else None
+
+
+def _ics_text(s: str) -> str:
+    return s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+def workout_feed_ics(cur, today: date, site_url: Optional[str] = None) -> str:
+    """The workouts no Google event already shows (see ``workout_events``), 30 days back to 90 ahead, as iCal."""
+    tz = av.schedule_tz()
+    first, last = today - timedelta(days=30), today + timedelta(days=90)
+    events, wmap = _calendar_events(cur, first, last, tz)
+    by_id = {f"w{w['id']}": w for ws in wmap.values() for w in ws}
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//health//workouts//HE", "CALSCALE:GREGORIAN",
+             "METHOD:PUBLISH", "X-WR-CALNAME:אימונים", "X-WR-TIMEZONE:Asia/Jerusalem"]
+    for e in events:
+        if e.get("source") != "workout":
+            continue
+        w = by_id.get(e["id"], {})
+        title = ("✓ " if w.get("status") == "done" else "") + e["title"]
+        lines += ["BEGIN:VEVENT", f"UID:{e['uid']}@health", f"DTSTAMP:{stamp}", f"SUMMARY:{_ics_text(title)}"]
+        if e["all_day"]:
+            lines += [f"DTSTART;VALUE=DATE:{e['start'].strftime('%Y%m%d')}",
+                      f"DTEND;VALUE=DATE:{e['end'].strftime('%Y%m%d')}"]
+        else:
+            u = lambda v: v.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
+            lines += [f"DTSTART:{u(e['start'])}", f"DTEND:{u(e['end'])}"]
+        if site_url and w.get("session_key"):
+            lines.append(f"DESCRIPTION:{_ics_text(site_url.rstrip('/') + '/#plan?w=' + w['session_key'])}")
+        lines.append("END:VEVENT")
+    lines.append("END:VCALENDAR")
+    return "\r\n".join(_fold(x) for x in lines) + "\r\n"
+
+
+def _fold(line: str) -> str:
+    """iCal content lines are at most 75 octets: continue on the next line after a space, never mid-character."""
+    out, cur, limit = [], b"", 75
+    for ch in line:
+        b = ch.encode("utf-8")
+        if len(cur) + len(b) > limit:
+            out.append(cur.decode("utf-8"))
+            cur, limit = b"", 74
+        cur += b
+    out.append(cur.decode("utf-8"))
+    return "\r\n ".join(out)
+
+
+feed_router = APIRouter(tags=["feed"])
+
+
+@feed_router.get("/cal/{name}.ics")
+def workout_feed(name: str):
+    """The subscribable workout calendar, without the site password (Google Calendar cannot log in): the secret
+    file name is the key. Anything else is a plain 404."""
+    import hmac
+
+    from fastapi.responses import Response
+
+    tok = feed_token()
+    if not tok or not hmac.compare_digest(name.encode(), tok.encode()):
+        raise HTTPException(404, "Not Found")
+    import os
+
+    with db.cursor() as cur:
+        body = workout_feed_ics(cur, _today(), os.getenv("SITE_URL") or None)
+    return Response(body, media_type="text/calendar; charset=utf-8",
+                    headers={"Cache-Control": "no-store", "Content-Disposition": "inline; filename=workouts.ics"})
+
+
+@router.get("/schedule/feed-url")
+def workout_feed_url(request: Request):
+    """The address to subscribe to in Google Calendar ("From URL"); behind the site password like every /api call."""
+    tok = feed_token()
+    if not tok:
+        return {"url": None}
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    if host and not host.startswith(("127.", "localhost")):
+        proto = "https"
+    return {"url": f"{proto}://{host}/cal/{tok}.ics" if host else None}
 
 
 # ---- schedule --------------------------------------------------------------------------------

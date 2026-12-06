@@ -54,6 +54,8 @@ class WorkoutIn(BaseModel):
     date: date
     session_key: str
     schedule_event_id: Optional[int] = None
+    start_time: Optional[_dt.time] = None  # local wall-clock time; with it the workout blocks the calendar
+    calendar_uid: Optional[str] = Field(default=None, max_length=300)  # the Google event it was planned from
     notes: Optional[str] = Field(default=None, max_length=2000)
 
 
@@ -61,6 +63,8 @@ class WorkoutUpdate(BaseModel):
     date: Optional[_dt.date] = None
     session_key: Optional[str] = None
     schedule_event_id: Optional[int] = None
+    start_time: Optional[_dt.time] = None
+    calendar_uid: Optional[str] = Field(default=None, max_length=300)
     status: Optional[str] = None
     notes: Optional[str] = Field(default=None, max_length=2000)
 
@@ -112,11 +116,15 @@ def create_workout(body: WorkoutIn):
             cur.execute("SELECT 1 FROM schedule_events WHERE id = %s", (body.schedule_event_id,))
             if not cur.fetchone():
                 raise HTTPException(422, "calendar entry not found")
-        cur.execute("INSERT INTO workouts (date, session_key, schedule_event_id, notes) VALUES (%s,%s,%s,%s) "
-                    "ON CONFLICT (date, session_key) DO UPDATE SET "
+        st = body.start_time.replace(second=0, microsecond=0) if body.start_time else None
+        cur.execute("INSERT INTO workouts (date, session_key, schedule_event_id, start_time, calendar_uid, notes) "
+                    "VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (date, session_key) DO UPDATE SET "
                     "schedule_event_id = COALESCE(EXCLUDED.schedule_event_id, workouts.schedule_event_id), "
+                    "start_time = COALESCE(EXCLUDED.start_time, workouts.start_time), "
+                    "calendar_uid = COALESCE(EXCLUDED.calendar_uid, workouts.calendar_uid), "
                     "updated_at = NOW() RETURNING *",
-                    (body.date, body.session_key, body.schedule_event_id, (body.notes or "").strip() or None))
+                    (body.date, body.session_key, body.schedule_event_id, st, (body.calendar_uid or "").strip() or None,
+                     (body.notes or "").strip() or None))
         return wk.workout_json(cur, cur.fetchone())
 
 
@@ -137,6 +145,10 @@ def update_workout(workout_id: int, body: WorkoutUpdate):
             for k in ("date", "session_key", "schedule_event_id", "status"):
                 if k in sent:
                     cols[k] = sent[k]
+            if "start_time" in sent:
+                cols["start_time"] = sent["start_time"].replace(second=0, microsecond=0) if sent["start_time"] else None
+            if "calendar_uid" in sent:
+                cols["calendar_uid"] = (sent["calendar_uid"] or "").strip() or None
             if "notes" in sent:
                 cols["notes"] = (sent["notes"] or "").strip() or None
             if cols.get("status") == "done" and w["status"] != "done":

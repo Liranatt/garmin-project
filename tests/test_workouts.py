@@ -38,7 +38,8 @@ def test_ski_routines_are_templates_not_tests():
         assert 7 * 60 <= tm["total_s"] + 60 <= 10 * 60  # with the one-minute warm-up: 7-10 minutes
         assert all(i["test_key"] is None and not i["optional"] and i["video"]["url"] for i in s["items"])
         assert "HIIT" in s["watch"] and f"{tm['rounds']} סבבים" in s["watch"]
-    assert all(s["kind"] == "test" for k, s in t.items() if not k.startswith("ski_"))
+    assert t["pilates"]["kind"] == "class" and [i["key"] for i in t["pilates"]["items"]] == ["pilates_class"]
+    assert all(s["kind"] == "test" for k, s in t.items() if not k.startswith("ski_") and k != "pilates")
 
 
 @pytest.mark.parametrize("title, want", [
@@ -46,7 +47,8 @@ def test_ski_routines_are_templates_not_tests():
     ("אימון גב", ["back"]), ("שחייה", ["swimming"]), ("לשחות בבריכה", ["swimming"]),
     ("אימון חזה וידיים", ["chest", "arms"]), ("Leg day", ["legs"]), ("גמישות", ["mobility"]),
     ("מכון", ["back", "legs", "chest", "arms"]), ("Gym", ["back", "legs", "chest", "arms"]),
-    ("סקי בוקר", ["ski_a", "ski_b", "ski_c"]),
+    ("סקי בוקר", ["ski_a", "ski_b", "ski_c"]), ("אימון סקי", ["ski_a", "ski_b", "ski_c"]),
+    ("OFFPISTE -  רעננה חנות סקי", []), ("פילאטיס", ["pilates"]), ("פילאטיס מכשירים", ["pilates"]),
     ("ארוחת ערב", []), ("מחזה בתיאטרון", []), ("back home", []), ("הגבה למייל", []), ("", []), (None, []),
 ])
 def test_sessions_for_title(title, want):
@@ -295,3 +297,14 @@ def test_ski_routine_links_to_the_watch_hiit_and_counts_no_test(client):
         assert cur.fetchone()["n"] == 0  # routine items are training, not tests
     got = client.get(f"/api/v1/workouts/{w['id']}").json()
     assert next(s for s in got["sets"] if s["item_key"] == "ski_b_skater")["reps"] == 24
+
+
+def test_start_time_is_stored_and_gives_an_end(client):
+    w = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "back", "start_time": "18:00"}).json()
+    assert w["start_time"] == "18:00" and w["end_time"] == "18:50"
+    w = client.patch(f"/api/v1/workouts/{w['id']}", json={"start_time": "07:30:45", "calendar_uid": "g1"}).json()
+    assert w["start_time"] == "07:30" and w["calendar_uid"] == "g1"
+    w = client.patch(f"/api/v1/workouts/{w['id']}", json={"start_time": None, "calendar_uid": None}).json()
+    assert w["start_time"] is None and w["end_time"] is None and w["calendar_uid"] is None
+    assert client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "legs",
+                                                 "start_time": "25:00"}).status_code == 422

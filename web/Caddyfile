@@ -19,32 +19,42 @@
 		-Server
 	}
 
-	# a glob, so a missing file is not an error (setup.sh writes no other file starting with site_auth)
-	import /secrets/site_auth*
-
 	# A day of meal photos in one request needs room. Applies to every proxied request body.
 	request_body {
 		max_size 250MB
 	}
 
-	handle /api/* {
-		reverse_proxy api:8000 {
-			# photo uploads + the LLM chat can take a while
-			transport http {
-				read_timeout 300s
-				write_timeout 300s
-			}
-		}
-	}
-	handle /health-check {
+	# /cal/<secret>.ics: the workout calendar for Google Calendar, without the password (Google cannot log in);
+	# the secret file name is the key (WORKOUT_FEED_TOKEN in .env), the api answers 404 to any other name.
+	# Same scheme as the study site's calendar feed.
+	@feed path_regexp ^/cal/[A-Za-z0-9_-]{20,}\.ics$
+	handle @feed {
 		reverse_proxy api:8000
 	}
-	handle /Caddyfile {
-		respond 404
-	}
+
 	handle {
-		root * /srv
-		encode gzip
-		file_server
+		# a glob, so a missing file is not an error (setup.sh writes no other file starting with site_auth)
+		import /secrets/site_auth*
+
+		handle /api/* {
+			reverse_proxy api:8000 {
+				# photo uploads + the LLM chat can take a while
+				transport http {
+					read_timeout 300s
+					write_timeout 300s
+				}
+			}
+		}
+		handle /health-check {
+			reverse_proxy api:8000
+		}
+		handle /Caddyfile {
+			respond 404
+		}
+		handle {
+			root * /srv
+			encode gzip
+			file_server
+		}
 	}
 }

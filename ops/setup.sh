@@ -9,6 +9,8 @@
 #   ops/setup.sh site-password   the site's login (hidden) -> secrets/web/site_auth (bcrypt hash only); restarts web
 #   ops/setup.sh tunnel          paste the Cloudflare Tunnel token (hidden) -> secrets/cloudflared.env, start the tunnel
 #                                (refuses without site-password: the tunnel makes the site public)
+#   ops/setup.sh feed-token      random WORKOUT_FEED_TOKEN -> .env (the workout calendar's secret name), restarts api;
+#                                the subscribe address shows on the site's calendar page, never in a terminal
 #   ops/setup.sh up              build and start db, api, web (127.0.0.1:8098)
 #   ops/setup.sh cron            install the schedule
 set -euo pipefail
@@ -115,6 +117,13 @@ case "${1:-}" in
     docker compose --profile tunnel logs --tail 5 tunnel 2>&1 | grep -iE "registered|error|failed" | sed 's/token=[^ ]*/token=<hidden>/' || true
     echo "Tunnel started. In Cloudflare: the tunnel's public hostname -> Service HTTP, URL web:80."
     ;;
+  feed-token)
+    ensure_dirs
+    # a new token makes the old address stop working: re-subscribe in Google Calendar with the new one
+    set_kv .env WORKOUT_FEED_TOKEN "$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+    docker compose up -d api >/dev/null
+    echo "Saved WORKOUT_FEED_TOKEN to .env and restarted api. The address is on the site: calendar page, 'אימונים ביומן גוגל'."
+    ;;
   up)
     ensure_dirs
     docker compose --profile jobs build
@@ -126,6 +135,6 @@ case "${1:-}" in
     "$(dirname "$(readlink -f "$0")")/install_cron.sh"
     ;;
   *)
-    sed -n '2,12p' "$0"
+    sed -n '2,15p' "$0"
     ;;
 esac

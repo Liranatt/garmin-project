@@ -86,6 +86,8 @@ services:
       DEBRIEF_START_DATE: ${DEBRIEF_START_DATE:-}
       DEBRIEF_SKIP_TYPES: ${DEBRIEF_SKIP_TYPES:-walking}
       DEBRIEF_MIN_MINUTES: ${DEBRIEF_MIN_MINUTES:-12}
+      WORKOUT_FEED_TOKEN: ${WORKOUT_FEED_TOKEN:-}   # secret name of /cal/<token>.ics (ops/setup.sh feed-token)
+      SITE_URL: ${SITE_URL:-}
     volumes:
       - ./data:/app/data               # CSV, raw FIT/JSON, photos (rw)
       - ${STUDY_CALENDAR_DIR:-${HOME}/study/cs/study-briefing/catalog/calendar}:/study-calendar:ro

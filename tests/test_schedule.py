@@ -457,13 +457,14 @@ def client(env):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from src.routes.schedule import router
+    from src.routes.schedule import feed_router, router
 
     try:
         app = FastAPI(telemetry={"tracing": False, "metrics": False, "logs": False})
     except TypeError:
         app = FastAPI()
     app.include_router(router)
+    app.include_router(feed_router)
     return TestClient(app)
 
 
@@ -571,6 +572,59 @@ def test_google_event_named_after_a_session_is_a_training_commitment(client, env
     day = client.get("/api/v1/schedule/week", params={"start": "2026-12-07"}).json()["days"][1]
     run = next(e for e in day["events"] if e["title"] == "ריצה")
     assert run["workout"]["session_key"] == "running"
+
+
+def _plan(day, session, start_time=None, calendar_uid=None):
+    from src.coach.workout_schema import ensure_workout_schema
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        ensure_workout_schema(cur)
+        cur.execute("INSERT INTO workouts (date, session_key, start_time, calendar_uid) VALUES (%s,%s,%s,%s) "
+                    "RETURNING id", (day, session, start_time, calendar_uid))
+        return cur.fetchone()["id"]
+
+
+def test_planned_workouts_show_in_the_calendar_unless_an_event_already_does(client, env):
+    write_cal(env, [jev("g1", "2026-12-09T07:00+02:00", "2026-12-09T08:00+02:00", "שחייה")])
+    client.post("/api/v1/schedule/refresh")
+    chest = _plan("2026-12-09", "chest", "18:00")        # timed: blocks 18:00-18:55 (template minutes)
+    legs = _plan("2026-12-10", "legs")                   # no time: an all-day chip
+    _plan("2026-12-09", "swimming")                      # the Google "שחייה" that day shows it
+    _plan("2026-12-11", "back", "12:00", calendar_uid="g-elsewhere")  # planned from a Google event
+    days = {d["date"]: d for d in client.get("/api/v1/schedule/week", params={"start": "2026-12-06"}).json()["days"]}
+    w9 = [e for e in days["2026-12-09"]["events"] if e.get("source") == "workout"]
+    assert [(e["title"], e["start"][11:16], e["end"][11:16]) for e in w9] == [("אימון חזה ראשון", "18:00", "18:50")]
+    assert w9[0]["id"] == f"w{chest}" and w9[0]["workout"]["session_key"] == "chest"
+    assert days["2026-12-09"]["totals"]["busy_min"] == 60 + 50
+    w10 = [e for e in days["2026-12-10"]["events"] if e.get("source") == "workout"]
+    assert len(w10) == 1 and w10[0]["all_day"] and w10[0]["id"] == f"w{legs}"
+    assert not [e for e in days["2026-12-11"]["events"] if e.get("source") == "workout"]
+    swim = next(e for e in days["2026-12-09"]["events"] if e.get("title") == "שחייה")
+    assert swim["workout"]["session_key"] == "swimming"
+
+
+def test_workout_feed_for_google_calendar(client, env, monkeypatch):
+    from datetime import date as _date
+
+    t = _date.today()
+    _plan(t.isoformat(), "chest", "18:00")
+    _plan((t + timedelta(days=1)).isoformat(), "legs")
+    assert client.get("/cal/abcdefghijklmnopqrstuvwxyz.ics").status_code == 404  # no token configured
+    assert client.get("/api/v1/schedule/feed-url").json() == {"url": None}
+    tok = "Tok_" + "x" * 30
+    monkeypatch.setenv("WORKOUT_FEED_TOKEN", tok)
+    monkeypatch.setenv("SITE_URL", "https://health.example.org")
+    assert client.get("/cal/" + "y" * 34 + ".ics").status_code == 404
+    r = client.get(f"/cal/{tok}.ics")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")
+    body = r.text
+    assert body.startswith("BEGIN:VCALENDAR\r\n") and body.count("BEGIN:VEVENT") == 2
+    assert "SUMMARY:אימון חזה ראשון" in body and "DTSTART;VALUE=DATE:" in body
+    assert "https://health.example.org/#plan?w=chest" in body.replace("\r\n ", "")
+    assert all(len(line.encode()) <= 75 for line in body.split("\r\n"))
+    u = client.get("/api/v1/schedule/feed-url", headers={"host": "health.example.org"}).json()["url"]
+    assert u == f"https://health.example.org/cal/{tok}.ics"
 
 
 def test_auto_refresh_picks_up_changed_file(client, env):

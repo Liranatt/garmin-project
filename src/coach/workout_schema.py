@@ -47,7 +47,11 @@ CREATE TABLE IF NOT EXISTS workout_sets (
     UNIQUE (workout_id, item_key, set_index)
 );
 
-ALTER TABLE fitness_tests ADD COLUMN IF NOT EXISTS workout_id INTEGER
+ALTER TABLE fitness_tests ADD COLUMN IF NOT EXISTS workout_id INTEGER;
+
+ALTER TABLE workouts ADD COLUMN IF NOT EXISTS start_time TIME;
+
+ALTER TABLE workouts ADD COLUMN IF NOT EXISTS calendar_uid TEXT
 """
 
 TRUTH_VIEW_SQL = """

@@ -20,7 +20,8 @@ from .routines import SKI_KEYS, routine_templates
 
 STRENGTH_SESSIONS = ("back", "legs", "chest", "arms")
 # Garmin activity types a session's watch recording can have (LIKE patterns, lower case)
-ACTIVITY_LIKE = {"running": ["%run%"], "swimming": ["%swim%"], **{k: ["%hiit%", "%cardio%"] for k in SKI_KEYS}}
+ACTIVITY_LIKE = {"running": ["%run%"], "swimming": ["%swim%"], "pilates": ["%pilates%", "%yoga%"],
+                 **{k: ["%hiit%", "%cardio%"] for k in SKI_KEYS}}
 
 
 def templates() -> Dict[str, Dict[str, Any]]:
@@ -56,7 +57,10 @@ _TITLE_WORDS = [
     ("chest", ["חזה", "chest"]),
     ("arms", ["ידיים", "ידים", "כתפיים", "כתפים", "arms", "arm day", "shoulders"]),
     ("mobility", ["גמישות", "mobility", "flexibility"]),
+    ("pilates", ["פילאטיס", "רפורמר", "pilates", "reformer"]),
 ]
+# "סקי" alone is not a workout ("חנות סקי" is a shop): only these phrases plan the morning ski routines
+_SKI_PHRASES = ["אימון סקי", "סקי בוקר", "ski workout", "ski training"]
 _GYM_WORDS = ["אימון", "מכון", "חדר כושר", "gym", "workout"]
 
 
@@ -72,7 +76,7 @@ def sessions_for_title(title: Optional[str]) -> List[str]:
     if not t:
         return []
     named = [key for key, words in _TITLE_WORDS if any(_has_word(t, w) for w in words)]
-    if any(_has_word(t, w) for w in ("סקי", "ski")):
+    if any(_has_word(t, w) for w in _SKI_PHRASES):
         named += list(SKI_KEYS)
     if named:
         return named
@@ -135,6 +139,15 @@ def _set_json(r: Dict[str, Any]) -> Dict[str, Any]:
             "note": r["note"], "logged_at": r["logged_at"].isoformat() if r.get("logged_at") else None}
 
 
+def session_minutes(session_key: str) -> int:
+    """How long a planned session blocks the calendar: the template's minutes, else an hour."""
+    t = templates().get(session_key) or {}
+    try:
+        return max(5, int(t.get("minutes") or 60))
+    except (TypeError, ValueError):
+        return 60
+
+
 def workout_json(cur, w: Dict[str, Any]) -> Dict[str, Any]:
     cur.execute("SELECT * FROM workout_sets WHERE workout_id = %s ORDER BY item_key, set_index", (w["id"],))
     sets = [_set_json(r) for r in cur.fetchall()]
@@ -142,8 +155,15 @@ def workout_json(cur, w: Dict[str, Any]) -> Dict[str, Any]:
     items = t["items"] if t else []
     done_items = {s["item_key"] for s in sets if s["done"]}
     required = [i["key"] for i in items if not i["optional"]]
+    st = w.get("start_time")
+    end = None
+    if st is not None:
+        e = _dt.datetime.combine(w["date"], st) + _dt.timedelta(minutes=session_minutes(w["session_key"]))
+        end = e.strftime("%H:%M")
     return {"id": w["id"], "date": w["date"].isoformat(), "session_key": w["session_key"],
             "label": t["label"] if t else w["session_key"], "status": w["status"], "notes": w["notes"],
+            "start_time": st.strftime("%H:%M") if st is not None else None, "end_time": end,
+            "calendar_uid": w.get("calendar_uid"),
             "schedule_event_id": w["schedule_event_id"], "activity_id": w["activity_id"],
             "completed_at": w["completed_at"].isoformat() if w.get("completed_at") else None,
             "sets": sets,

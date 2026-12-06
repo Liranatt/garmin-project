@@ -327,6 +327,7 @@ textarea.inp { resize: vertical; border-radius: 14px; }
 .cal-tools .chip[aria-pressed="false"] { opacity: 1; } .cal-tools .chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 .card.calc { padding: 12px; }
 .cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; font-size: 12.5px; color: var(--ink-3); align-items: center; }
+.cal-feed { margin-top: 14px; font-size: 13.5px; } .cal-feed > summary { cursor: pointer; }
 .cal-legend span { display: inline-flex; align-items: center; gap: 6px; } .cal-legend .sw { width: 12px; height: 12px; border-radius: 4px; background: var(--c); } .cal-legend .sw.out { background: transparent; border: 2px solid var(--c); } .cal-legend .sw.free { background: color-mix(in srgb, var(--accent) 14%, transparent); border-inline-start: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 2px; }
 .cal-note { padding: 8px 14px; border-radius: 14px; background: var(--warn-soft); color: var(--ink); font-size: 13px; margin-bottom: 8px; } .cal-note small { color: var(--ink-3); margin-inline-start: 6px; }
 .ctag { display: inline-block; border-radius: 99px; padding: 0 7px; font: 700 10.5px/1.6 var(--txt); background: rgba(255,255,255,.28); color: inherit; white-space: nowrap; }
@@ -488,6 +489,10 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
 .wkw-b:hover { border-color: var(--accent); }
 .wkw-d { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .wkw-d .inp { width: auto; min-width: 150px; flex: 1 1 150px; min-height: 46px; }
 .wkw-d .btn, .wkb-act .btn, .wkx .btn { min-height: 46px; justify-content: center; }
+.wkw-d .inp.wkw-tm { min-width: 110px; flex: 0 1 130px; } .wkw-hint { font-size: 13px; margin-top: 6px; }
+.wkweek .day { align-content: start; } .wkweek .wd-i { display: block; font-size: 13px; color: var(--ink); text-decoration: none; padding: 4px 0; border-top: 1px solid var(--line); }
+.wkweek .wd-i:first-of-type { border-top: 0; } .wkweek .wd-i small { display: block; color: var(--ink-3); font-size: 12px; }
+.wkweek .wd-i.done { color: var(--up); } .wkweek .day.today { border-color: var(--accent); }
 .btn.sure { background: var(--down-soft); color: var(--down); }
 .wkb-proto { background: var(--sunk); border-radius: 14px; padding: 10px 14px; font-size: 13.5px; color: var(--ink-2); } .wkb-proto summary { cursor: pointer; font-weight: 700; color: var(--ink); }
 .wkb-proto ol { margin: 8px 0 0; padding-inline-start: 20px; display: grid; gap: 3px; }
@@ -619,6 +624,10 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
   <div id="calNotes"></div>
   <div class="stackv"><div class="card calc" id="calBody"><div class="skeleton" style="height:260px"></div></div></div>
   <div class="cal-legend" id="calLegend" aria-label="מקרא"></div>
+  <details class="card cal-feed" id="calFeed">
+    <summary><b>אימונים ביומן גוגל</b> <span class="muted">· אימון ששיבצת כאן יופיע גם אצלך בגוגל</span></summary>
+    <div id="calFeedB" class="muted" style="margin-top:10px">טוען…</div>
+  </details>
 </section>
 
 <!-- TRENDS -->
@@ -739,17 +748,9 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
     <div class="meta"><span class="pill soft">אין תוכנית עדיין</span></div>
   </div>
   <div class="stackv">
-    <div class="card">
-      <div class="head"><h2>השבוע</h2><span class="muted">אין תכנון</span></div>
-      <div class="week">
-        <div class="day"><b>ראשון</b><span>אין אימון מתוכנן</span></div>
-        <div class="day"><b>שני</b><span>אין אימון מתוכנן</span></div>
-        <div class="day"><b>שלישי</b><span>אין אימון מתוכנן</span></div>
-        <div class="day"><b>רביעי</b><span>אין אימון מתוכנן</span></div>
-        <div class="day"><b>חמישי</b><span>אין אימון מתוכנן</span></div>
-        <div class="day"><b>שישי</b><span>אין אימון מתוכנן</span></div>
-        <div class="day"><b>שבת</b><span>אין אימון מתוכנן</span></div>
-      </div>
+    <div class="card" id="p-week">
+      <div class="head"><h2>השבוע</h2><span class="muted" id="pWeekMeta"></span></div>
+      <div class="week wkweek" id="pWeek"><div class="skeleton" style="height:130px;grid-column:1/-1"></div></div>
     </div>
     <div class="card" id="p-workouts"></div>
     <div class="card">
@@ -1364,7 +1365,7 @@ async function wkLoad(force) {
       const k = e.id + "@" + d.date;
       // own training entries fit every session; a Google event fits the sessions its title names ("ריצה", "אימון גב")
       const mine = e.source === "mine" && e.kind === "training", fits = e.training_for && e.training_for.length ? e.training_for : null;
-      if ((mine || fits) && !e.workout && d.date >= t && d.date <= lim && !seen.has(k)) { seen.add(k); WK.cands.push({ id: mine ? e.id : null, date: d.date, start: e.start, end: e.end, title: e.title, fits: mine ? null : fits, google: !mine }); }
+      if ((mine || fits) && !e.workout && d.date >= t && d.date <= lim && !seen.has(k)) { seen.add(k); WK.cands.push({ id: mine ? e.id : null, uid: mine ? null : e.uid || null, date: d.date, start: e.start, end: e.end, title: e.title, fits: mine ? null : fits, google: !mine }); }
     })));
     WK.cands.sort((x, y) => (x.start || "").localeCompare(y.start || ""));
   })().catch((e) => { WK.p = null; throw e; });
@@ -1407,7 +1408,7 @@ function wkChip(w) {
   if (!w) return { cls: "soft", text: "לא שובץ" };
   if (w.status === "done") return { cls: "up", text: "בוצע ✓ " + wkDM(w.date) };
   if (w.status === "skipped") return { cls: "warn", text: "דולג " + wkDM(w.date) };
-  return { cls: "acc", text: w.date === wkTodayISO() ? "מתוכנן להיום" : "מתוכנן ליום " + wkDow(w.date) + " " + wkDM(w.date) };
+  return { cls: "acc", text: (w.date === wkTodayISO() ? "מתוכנן להיום" : "מתוכנן ליום " + wkDow(w.date) + " " + wkDM(w.date)) + (w.start_time ? " · " + w.start_time : "") };
 }
 const wkProg = (s, w) => (w ? w.progress.done + "/" + w.progress.required : "0/" + s.items.filter((i) => !i.optional).length);
 function wkItemsOf(s, w) {
@@ -1442,11 +1443,14 @@ function wkItem(spec, w) {
 function wkWhen(s, w) {
   if (s.kind === "ski" && !w) return `<div class="muted">בבוקר, בבית, בלי שעה קבועה. מסמנים תרגיל והאימון של היום נפתח לבד.</div>`;
   const t = wkTodayISO(), mine = WK.cands.filter((c) => !c.fits || c.fits.includes(s.key));
-  const cands = mine.length ? `<div class="wkw-c">${mine.map((c) => `<button type="button" class="wkw-b" data-act="wk-pick" data-eid="${c.id == null ? "" : c.id}" data-d="${esc(c.date)}"><b>${wkDow(c.date)} ${wkDM(c.date)}</b> ${esc(hhmm(c.start))}–${esc(hhmm(c.end))} <span dir="auto">${esc(c.title || "אימון")}</span>${c.google ? ' <span class="muted">· יומן גוגל</span>' : ""}</button>`).join("")}</div>` : "";
-  if (!w) return `<div class="wkw-t">מתי?</div>${cands || '<div class="muted">אין ביומן אימון קרוב שמתאים. אפשר לכתוב ביומן גוגל אירוע עם שם האימון (למשל &quot;ריצה&quot; או &quot;אימון גב&quot;), להוסיף כאן בלוח השנה (סוג &quot;אימון&quot;), או לבחור תאריך.</div>'}
-    <div class="wkw-d"><input class="inp" type="date" data-f="wdate" value="${t}" aria-label="תאריך"><button type="button" class="btn ghost" data-act="wk-plan">שבץ</button></div>`;
-  return `<div class="wkw-d"><input class="inp" type="date" data-f="wdate" value="${esc(w.date)}" aria-label="תאריך האימון"><button type="button" class="btn ghost" data-act="wk-move">שנה תאריך</button>${w.schedule_event_id ? `<button type="button" class="btn ghost" data-act="wk-unlink">נתק מהיומן</button>` : ""}<button type="button" class="btn ghost" data-act="wk-del">מחיקה</button></div>
-    ${!w.schedule_event_id && cands ? `<div class="wkw-t">לקשר לרשומה ביומן?</div>${cands}` : ""}`;
+  const cands = mine.length ? `<div class="wkw-c">${mine.map((c) => `<button type="button" class="wkw-b" data-act="wk-pick" data-eid="${c.id == null ? "" : c.id}" data-d="${esc(c.date)}" data-t="${esc(hhmm(c.start))}" data-uid="${c.google ? esc(c.uid || "") : ""}"><b>${wkDow(c.date)} ${wkDM(c.date)}</b> ${esc(hhmm(c.start))}–${esc(hhmm(c.end))} <span dir="auto">${esc(c.title || "אימון")}</span>${c.google ? ' <span class="muted">· יומן גוגל</span>' : ""}</button>`).join("")}</div>` : "";
+  const time = (v) => `<input class="inp wkw-tm" type="time" step="300" data-f="wtime" value="${esc(v || "")}" aria-label="שעת התחלה">`;
+  if (!w) return `<div class="wkw-t">מתי?</div>${cands || '<div class="muted">אין ביומן אימון קרוב שמתאים. אפשר לכתוב ביומן גוגל אירוע עם שם האימון (למשל &quot;ריצה&quot; או &quot;אימון גב&quot;), להוסיף כאן בלוח השנה (סוג &quot;אימון&quot;), או לבחור יום ושעה.</div>'}
+    <div class="wkw-d"><input class="inp" type="date" data-f="wdate" value="${t}" aria-label="תאריך">${time("")}<button type="button" class="btn ghost" data-act="wk-plan">שבץ</button></div>`;
+  const linked = w.schedule_event_id || w.calendar_uid;
+  return `<div class="wkw-d"><input class="inp" type="date" data-f="wdate" value="${esc(w.date)}" aria-label="תאריך האימון">${time(w.start_time)}<button type="button" class="btn ghost" data-act="wk-move">שמירת מועד</button>${w.schedule_event_id ? `<button type="button" class="btn ghost" data-act="wk-unlink">נתק מהיומן</button>` : ""}<button type="button" class="btn ghost" data-act="wk-del">מחיקה</button></div>
+    ${!linked && !w.start_time ? '<div class="muted wkw-hint">בלי שעה האימון מופיע ביומן כאירוע של כל היום. עם שעה הוא חוסם את הזמן.</div>' : ""}
+    ${!linked && cands ? `<div class="wkw-t">לקשר לרשומה ביומן?</div>${cands}` : ""}`;
 }
 function wkBookmark(host, s, w) {
   const ski = s.kind === "ski", chip = ski && (!w || w.status !== "done") ? wkSkiChip(s.key) : wkChip(w), open = wkIsOpen(host, s.key, w);
@@ -1468,10 +1472,25 @@ function wkPaintPlan() {
   const box = $("p-workouts"); if (!box) return;
   const head = `<div class="head"><h2>אימונים</h2><span class="muted">פתחו אימון, סמנו תרגילים ורשמו משקל, חזרות וזמן</span></div><p class="muted wk-src">${esc(WK_SRC)}</p>`;
   if (!WK.tpl) { box.innerHTML = head + '<div class="skeleton" style="height:140px"></div>'; return; }
+  wkPaintWeek();
   const tests = WK.tpl.filter((s) => s.kind !== "ski"), ski = WK.tpl.filter((s) => s.kind === "ski");
   box.innerHTML = head + `<div class="wk-list">${tests.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>`
     + (ski.length ? `<h3 class="wk-sub">סקי בוקר</h3><p class="muted wk-src">7–10 דקות בבית מיד כשקמים, בלי שעה קבועה. כל בוקר האימון הבא בתור: A, B, C וחוזר חלילה. סימון של תרגיל פותח את האימון של היום.</p><div class="wk-list">${ski.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>` : "");
   wkGoto();
+}
+/* "השבוע": the workouts planned or done this week (Sunday to Saturday), from the workout log */
+function wkPaintWeek() {
+  const box = $("pWeek"); if (!box) return;
+  const t = wkTodayISO(), w0 = calWeekStart(t);
+  const days = Array.from({ length: 7 }, (_, i) => shiftDate(w0, i));
+  const by = {}; WK.list.filter((w) => w.date >= days[0] && w.date <= days[6] && w.status !== "skipped").forEach((w) => { (by[w.date] = by[w.date] || []).push(w); });
+  const n = Object.values(by).reduce((a, l) => a + l.length, 0), done = Object.values(by).flat().filter((w) => w.status === "done").length;
+  box.innerHTML = days.map((d, i) => {
+    const ws = (by[d] || []).sort((a, b) => (a.start_time || "99").localeCompare(b.start_time || "99"));
+    const items = ws.map((w) => `<a class="wd-i ${w.status === "done" ? "done" : ""}" href="#plan?w=${esc(w.session_key)}" dir="auto">${esc(w.label)}${w.status === "done" ? " ✓" : ""}<small>${w.start_time ? esc(w.start_time + (w.end_time ? "–" + w.end_time : "")) : "בלי שעה"}</small></a>`).join("");
+    return `<div class="day ${d === t ? "today" : ""}"><b>${CAL_DOWF[i]} ${wkDM(d)}</b>${items || "<span>אין אימון</span>"}</div>`;
+  }).join("");
+  $("pWeekMeta").textContent = n ? `${n} ${plr(n, "אימון", "אימונים")} השבוע${done ? `, ${done} בוצעו` : ""}` : "עוד לא שובצו אימונים השבוע";
 }
 function wkSkiLine() {
   const ski = (WK.tpl || []).filter((s) => s.kind === "ski"); if (!ski.length) return "";
@@ -1634,6 +1653,7 @@ const wkRoot = (b) => b.closest(".wkb");
 function wkAct(b) {
   const act = b.dataset.act, det = wkRoot(b), key = det && det.dataset.wk, wid = det && Number(det.dataset.wid || 0);
   const dateVal = () => { const i = det.querySelector('[data-f="wdate"]'); return i && i.value; };
+  const timeVal = () => { const i = det.querySelector('[data-f="wtime"]'); return (i && i.value) || ""; };
   if (act === "wk-tick") wkTick(b);
   else if (act === "wk-add") wkAddAttempt(b);
   else if (act === "wk-delset") wkDelSet(b);
@@ -1641,14 +1661,16 @@ function wkAct(b) {
   else if (act === "wk-xopen") { const f = det.querySelector(".wkx-f"); f.hidden = !f.hidden; if (!f.hidden) { wkFillDatalist(); f.querySelector("input").focus(); } }
   else if (act === "wk-xadd") wkAddExtra(b);
   else if (act === "wk-reload") { WK.p = null; wkPlanLoad(); }
-  else if (act === "wk-plan") { const d = dateVal(); if (!d) { toast("יש לבחור תאריך.", true); return; } wkStructural(async () => { wkPut(await send("POST", "/api/v1/workouts", { date: d, session_key: key })); }, "האימון שובץ"); }
+  else if (act === "wk-plan") { const d = dateVal(), tm = timeVal(); if (!d) { toast("יש לבחור תאריך.", true); return; } wkStructural(async () => { const body = { date: d, session_key: key }; if (tm) body.start_time = tm; wkPut(await send("POST", "/api/v1/workouts", body)); }, tm ? "האימון שובץ ונכנס ללוח השנה" : "האימון שובץ. אפשר להוסיף שעה כדי שיחסום זמן ביומן"); }
   else if (act === "wk-pick") wkStructural(async () => {
     // own entry: link by id; a Google event has no row here, so the workout just takes its date
     const eid = b.dataset.eid ? Number(b.dataset.eid) : null, body = { date: b.dataset.d, session_key: key };
     if (eid) body.schedule_event_id = eid;
-    wkPut(wid ? await send("PATCH", "/api/v1/workouts/" + wid, { date: body.date, schedule_event_id: eid }) : await send("POST", "/api/v1/workouts", body));
+    if (b.dataset.t) body.start_time = b.dataset.t;
+    if (b.dataset.uid) body.calendar_uid = b.dataset.uid;
+    wkPut(wid ? await send("PATCH", "/api/v1/workouts/" + wid, { date: body.date, schedule_event_id: eid, start_time: body.start_time || null, calendar_uid: body.calendar_uid || null }) : await send("POST", "/api/v1/workouts", body));
   }, "האימון שובץ");
-  else if (act === "wk-move") { const d = dateVal(); if (!d) { toast("יש לבחור תאריך.", true); return; } const w = WK.list.find((x) => x.id === wid); wkStructural(async () => { const body = { date: d }; if (w && w.schedule_event_id && w.date !== d) body.schedule_event_id = null; wkPut(await send("PATCH", "/api/v1/workouts/" + wid, body)); }, "התאריך עודכן"); }
+  else if (act === "wk-move") { const d = dateVal(), tm = timeVal(); if (!d) { toast("יש לבחור תאריך.", true); return; } const w = WK.list.find((x) => x.id === wid); wkStructural(async () => { const body = { date: d, start_time: tm || null }; if (w && w.schedule_event_id && w.date !== d) body.schedule_event_id = null; if (w && w.calendar_uid && (w.date !== d || (w.start_time || "") !== (tm || ""))) body.calendar_uid = null; wkPut(await send("PATCH", "/api/v1/workouts/" + wid, body)); }, "המועד עודכן"); }
   else if (act === "wk-unlink") wkStructural(async () => { wkPut(await send("PATCH", "/api/v1/workouts/" + wid, { schedule_event_id: null })); }, "נותק מהיומן");
   else if (act === "wk-del") {
     if (!b.classList.contains("sure")) { const t = b.textContent; b.classList.add("sure"); b.textContent = "למחוק עם כל הנתונים?"; setTimeout(() => { if (b.isConnected) { b.classList.remove("sure"); b.textContent = t; } }, 3500); return; }
@@ -2508,9 +2530,9 @@ const calWeekStart = (iso) => shiftDate(iso, -calDow(iso));
 const calMin = (iso, day) => (dayNum(String(iso).slice(0, 10)) - dayNum(day)) * 1440 + Number(String(iso).slice(11, 13)) * 60 + Number(String(iso).slice(14, 16));
 const calHM = (m) => String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 const isDeadline = (e) => !e.all_day && (e.category === "deadline" || e.blocks === false);
-const isTraining = (e) => (e.source === "mine" && e.kind === "training") || !!(e.training_for && e.training_for.length);
-const calCls = (e) => e.source === "mine" ? "cc-" + (CAL_KINDS.includes(e.kind) ? e.kind : "other") : e.source === "study" ? (["class", "exam", "deadline"].includes(e.category) ? "cc-" + e.category : e.category === "calendar" ? "cc-calendar" : "cc-feed") : "cc-google";
-const calLabel = (e) => e.source === "mine" ? KIND_HE[CAL_KINDS.includes(e.kind) ? e.kind : "other"] : e.source === "study" ? (CAT_HE[e.category] || "אירוע") : "יומן גוגל";
+const isTraining = (e) => (e.source === "mine" && e.kind === "training") || e.source === "workout" || !!(e.training_for && e.training_for.length);
+const calCls = (e) => e.source === "workout" ? "cc-training" : e.source === "mine" ? "cc-" + (CAL_KINDS.includes(e.kind) ? e.kind : "other") : e.source === "study" ? (["class", "exam", "deadline"].includes(e.category) ? "cc-" + e.category : e.category === "calendar" ? "cc-calendar" : "cc-feed") : "cc-google";
+const calLabel = (e) => e.source === "workout" ? "אימון מתוכנן" : e.source === "mine" ? KIND_HE[CAL_KINDS.includes(e.kind) ? e.kind : "other"] : e.source === "study" ? (CAT_HE[e.category] || "אירוע") : "יומן גוגל";
 const calPill = (e) => `<span class="pill soft cpill ${calCls(e)}"><i class="dot"></i>${esc(calLabel(e))}</span>`;
 const calTime = (e) => e.all_day ? "כל היום" : hhmm(e.start) + (e.end ? "–" + hhmm(e.end) : "");
 const calName = (e) => e.title || "ללא כותרת";
@@ -2625,7 +2647,16 @@ function renderCalendar() {
   if (!cal.start) { cal.start = calWeekStart(today); cal.sel = today; }
   calLegend();
   if (!state.apiOk) { $("calBody").innerHTML = emptyBlock("ה-API של הבריאות לא מחובר", "לוח השנה צריך את ה-API. נסו שוב כשהוא יחזור.", "cloud", false); return; }
-  calLoad();
+  calLoad(); calFeedLoad();
+}
+/* the subscribable workout calendar: Google reads it from the address (one-way; Google refreshes it every few hours) */
+async function calFeedLoad() {
+  const box = $("calFeedB"); if (!box) return;
+  let url = null; try { url = (await getJson("/api/v1/schedule/feed-url")).url; } catch (e) { box.textContent = "לא ניתן לקרוא את הכתובת כרגע."; return; }
+  if (!url) { box.innerHTML = "הכתובת עוד לא הוגדרה בשרת (ops/setup.sh feed-token)."; return; }
+  box.innerHTML = `<div class="daybar" style="gap:8px;flex-wrap:wrap"><input class="inp" id="calFeedU" dir="ltr" readonly value="${esc(url)}" style="flex:1 1 320px;font-size:12.5px"><button class="btn acc" type="button" data-act="cal-feed-copy">העתקה</button></div>
+    <ol style="margin:10px 0 0;padding-inline-start:20px;display:grid;gap:4px;color:var(--ink-2)"><li>ביומן גוגל במחשב: ליד &quot;יומנים אחרים&quot; לוחצים + ואז &quot;מכתובת URL&quot; (From URL).</li><li>מדביקים את הכתובת ולוחצים &quot;הוספת יומן&quot;. יופיע יומן בשם &quot;אימונים&quot;.</li><li>כל אימון ששובץ כאן עם יום (ועדיף גם שעה) נכנס אליו. גוגל מרענן יומנים כאלה בעצמו, בדרך כלל כל כמה שעות, כך שאימון חדש מופיע שם באיחור.</li></ol>
+    <p style="margin:8px 0 0">הכתובת היא המפתח: מי שמחזיק בה רואה את מועדי האימונים, ולכן לא משתפים אותה. אימון שתכננת מתוך אירוע בגוגל לא נכנס שוב, כדי שלא יופיע פעמיים.</p>`;
 }
 function calGo(start, sel) { cal.start = start; cal.sel = sel; calLoad(); }
 async function calRefresh(btn) {
@@ -2670,7 +2701,13 @@ function calForm(opts) {
     <div class="chat-actions" style="margin-top:18px"><button class="btn acc" type="button" data-act="cal-save">שמירה</button><button class="btn ghost" type="button" data-act="cal-cancel">ביטול</button>${o.id ? `<button class="btn ghost" type="button" data-act="cal-delete" style="margin-inline-start:auto">מחיקה</button>` : ""}</div>`, "cf-title");
   if (!WK.tpl) wkTpl().then(() => { const s = $("cf-wk"); if (s && s.options.length < 2) { s.innerHTML = '<option value="">ללא</option>' + WK.tpl.map((x) => `<option value="${esc(x.key)}" ${x.key === o.wk ? "selected" : ""}>${esc(x.label)}</option>`).join(""); } }).catch(() => {});
 }
+function calGoWorkout(key, d) {
+  calClose(); WK.want = key; WK.p = null; rendered.delete("plan"); rendered.delete("home");
+  const h = (d === localISO(new Date()) ? "#home" : "#plan") + "?w=" + encodeURIComponent(key);
+  if (location.hash === h) route(); else location.hash = h;
+}
 function calOpenEntry(e, day) {
+  if (e.source === "workout" && e.workout) { calGoWorkout(e.workout.session_key, day || String(e.start).slice(0, 10)); return; }
   if (e.source !== "mine") { calDetails(e); return; }
   const r = cal.mine[e.id] || { start: e.start, end: e.end, all_day: e.all_day, repeat_weekly_until: e.repeat_weekly_until };
   const sd = String(r.start).slice(0, 10), ed = String(r.end).slice(0, 10);
@@ -2732,6 +2769,7 @@ function initCalendar() {
     else if (act === "cal-reload") calLoad();
     else if (act === "cal-free") { cal.free = !cal.free; try { localStorage.setItem("health-cal-free", cal.free ? "1" : "0"); } catch (e) {} calPaint(true); }
     else if (act === "cal-refresh") calRefresh(b);
+    else if (act === "cal-feed-copy") { const i = $("calFeedU"); if (i) { i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(() => toast("הכתובת הועתקה"), () => { document.execCommand("copy"); toast("הכתובת הועתקה"); }); } }
     else if (act === "cal-add") calForm(Object.assign({ date: b.dataset.d || cal.sel }, b.dataset.t ? { start: b.dataset.t, end: calHM(Number(b.dataset.t.slice(0, 2)) * 60 + Number(b.dataset.t.slice(3)) + 60) } : {}));
     else if (act === "cal-open") { const e = calDayEvs(b.dataset.d)[Number(b.dataset.i)]; if (e) calOpenEntry(e, b.dataset.d); }
   });
@@ -2740,7 +2778,7 @@ function initCalendar() {
     if (ev.target === ov) { calClose(); return; }
     const k = ev.target.closest("[data-kind]"); if (k) { document.querySelectorAll("#cf-kinds .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === k))); const w = $("cf-wkw"); if (w) w.hidden = k.dataset.kind !== "training"; return; }
     const b = ev.target.closest("[data-act]"); if (!b) return;
-    if (b.dataset.act === "cal-wk") { const key = b.dataset.k, d = b.dataset.d; calClose(); WK.want = key; WK.p = null; rendered.delete("plan"); rendered.delete("home"); const h = (d === localISO(new Date()) ? "#home" : "#plan") + "?w=" + encodeURIComponent(key); if (location.hash === h) route(); else location.hash = h; }
+    if (b.dataset.act === "cal-wk") calGoWorkout(b.dataset.k, b.dataset.d);
     else if (b.dataset.act === "cal-cancel") calClose(); else if (b.dataset.act === "cal-save") calSave(b); else if (b.dataset.act === "cal-delete") calDelete(b);
   });
   ov.addEventListener("change", (ev) => { if (ev.target.id === "cf-all") $("cf-times").hidden = ev.target.checked; });
