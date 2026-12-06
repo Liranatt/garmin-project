@@ -475,6 +475,7 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
 
 /* workouts: bookmarks with checkboxes */
 .wk-list { display: grid; gap: 10px; margin-top: 12px; } .wk-src { margin: 4px 0 0; }
+.wk-sub { margin: 26px 0 0; font-size: 17px; }
 .wkb { border: 1px solid var(--line); border-radius: 18px; background: var(--card); overflow: hidden; }
 .wkb[open] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .wkb-h { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 14px 16px; min-height: 56px; cursor: pointer; }
@@ -1369,9 +1370,24 @@ async function wkLoad(force) {
   })().catch((e) => { WK.p = null; throw e; });
   return WK.p;
 }
+/* morning ski: three routines done one after another (A, B, C); each bookmark is today's run of it */
+const WK_SKI = ["ski_a", "ski_b", "ski_c"];
+function wkSkiState() {
+  const t = wkTodayISO(), done = WK.list.filter((w) => WK_SKI.includes(w.session_key) && w.status === "done").sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id);
+  const last = done[0] || null, today = last && last.date === t ? last : null;
+  return { today, next: last ? WK_SKI[(WK_SKI.indexOf(last.session_key) + 1) % WK_SKI.length] : WK_SKI[0], last };
+}
+function wkSkiChip(key) {
+  const st = wkSkiState();
+  if (st.today && st.today.session_key === key) return { cls: "up", text: "בוצע היום ✓" };
+  if (!st.today && st.next === key) return { cls: "acc", text: "הבא בתור" };
+  const prev = WK.list.filter((w) => w.session_key === key && w.status === "done").sort((x, y) => y.date.localeCompare(x.date))[0];
+  return prev ? { cls: "soft", text: "לאחרונה " + wkDM(prev.date) } : { cls: "soft", text: "עוד לא" };
+}
 function wkFor(key) {
   if (WK.fresh.has(key)) return null;
   const t = wkTodayISO(), l = WK.list.filter((w) => w.session_key === key);
+  if (WK_SKI.includes(key)) return l.filter((w) => w.date === t).sort((x, y) => y.id - x.id)[0] || null;
   const up = l.filter((w) => w.status === "planned" && w.date >= t).sort((x, y) => x.date.localeCompare(y.date))[0];
   return up || l.sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id)[0] || null;
 }
@@ -1424,6 +1440,7 @@ function wkItem(spec, w) {
     <div class="wki-foot"><button type="button" class="btn ghost wk-sm" data-act="wk-add">+ ניסיון</button></div></div>`;
 }
 function wkWhen(s, w) {
+  if (s.kind === "ski" && !w) return `<div class="muted">בבוקר, בבית, בלי שעה קבועה. מסמנים תרגיל והאימון של היום נפתח לבד.</div>`;
   const t = wkTodayISO(), mine = WK.cands.filter((c) => !c.fits || c.fits.includes(s.key));
   const cands = mine.length ? `<div class="wkw-c">${mine.map((c) => `<button type="button" class="wkw-b" data-act="wk-pick" data-eid="${c.id == null ? "" : c.id}" data-d="${esc(c.date)}"><b>${wkDow(c.date)} ${wkDM(c.date)}</b> ${esc(hhmm(c.start))}–${esc(hhmm(c.end))} <span dir="auto">${esc(c.title || "אימון")}</span>${c.google ? ' <span class="muted">· יומן גוגל</span>' : ""}</button>`).join("")}</div>` : "";
   if (!w) return `<div class="wkw-t">מתי?</div>${cands || '<div class="muted">אין ביומן אימון קרוב שמתאים. אפשר לכתוב ביומן גוגל אירוע עם שם האימון (למשל &quot;ריצה&quot; או &quot;אימון גב&quot;), להוסיף כאן בלוח השנה (סוג &quot;אימון&quot;), או לבחור תאריך.</div>'}
@@ -1432,8 +1449,8 @@ function wkWhen(s, w) {
     ${!w.schedule_event_id && cands ? `<div class="wkw-t">לקשר לרשומה ביומן?</div>${cands}` : ""}`;
 }
 function wkBookmark(host, s, w) {
-  const chip = wkChip(w), open = wkIsOpen(host, s.key, w);
-  const info = [s.minutes ? `<div><b>משך:</b> כ-${esc(s.minutes)} דק'</div>` : "", s.equipment ? `<div><b>ציוד:</b> <span dir="auto">${esc(s.equipment)}</span></div>` : "", s.warmup ? `<div><b>חימום:</b> <span dir="auto">${esc(s.warmup)}</span></div>` : ""].join("");
+  const ski = s.kind === "ski", chip = ski && (!w || w.status !== "done") ? wkSkiChip(s.key) : wkChip(w), open = wkIsOpen(host, s.key, w);
+  const info = [s.minutes ? `<div><b>משך:</b> כ-${esc(s.minutes)} דק'</div>` : "", s.equipment ? `<div><b>ציוד:</b> <span dir="auto">${esc(s.equipment)}</span></div>` : "", s.warmup ? `<div><b>חימום:</b> <span dir="auto">${esc(s.warmup)}</span></div>` : "", s.watch ? `<div><b>בשעון:</b> <span dir="auto">${esc(s.watch)}</span></div>` : ""].join("");
   const proto = WK.ft && (WK.ft.protocol || []).length && s.items.some((i) => i.unit === "kg") ? `<details class="wkb-proto"><summary>איך מבצעים כל בדיקת חזרות מקסימליות</summary><ol>${WK.ft.protocol.map((p) => `<li dir="auto">${esc(p)}</li>`).join("")}</ol></details>` : "";
   const acts = w && w.status !== "planned" ? `<button type="button" class="btn ghost" data-act="wk-reopen">פתיחה מחדש</button><button type="button" class="btn ghost" data-act="wk-new">תכנון אימון חדש</button>`
     : `<button type="button" class="btn acc" data-act="wk-done">סיימתי את האימון</button><button type="button" class="btn ghost" data-act="wk-skip">דילגתי</button>`;
@@ -1451,14 +1468,23 @@ function wkPaintPlan() {
   const box = $("p-workouts"); if (!box) return;
   const head = `<div class="head"><h2>אימונים</h2><span class="muted">פתחו אימון, סמנו תרגילים ורשמו משקל, חזרות וזמן</span></div><p class="muted wk-src">${esc(WK_SRC)}</p>`;
   if (!WK.tpl) { box.innerHTML = head + '<div class="skeleton" style="height:140px"></div>'; return; }
-  box.innerHTML = head + `<div class="wk-list">${WK.tpl.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>`;
+  const tests = WK.tpl.filter((s) => s.kind !== "ski"), ski = WK.tpl.filter((s) => s.kind === "ski");
+  box.innerHTML = head + `<div class="wk-list">${tests.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>`
+    + (ski.length ? `<h3 class="wk-sub">סקי בוקר</h3><p class="muted wk-src">7–10 דקות בבית מיד כשקמים, בלי שעה קבועה. כל בוקר האימון הבא בתור: A, B, C וחוזר חלילה. סימון של תרגיל פותח את האימון של היום.</p><div class="wk-list">${ski.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>` : "");
   wkGoto();
+}
+function wkSkiLine() {
+  const ski = (WK.tpl || []).filter((s) => s.kind === "ski"); if (!ski.length) return "";
+  const st = wkSkiState(), lbl = (k) => (wkSess(k) || {}).label || k;
+  return st.today ? `<div class="finding">סקי בוקר: ${esc(lbl(st.today.session_key))} בוצע היום ✓</div>`
+    : `<div class="finding">סקי בוקר: היום תורו של <a href="#plan?w=${esc(st.next)}">${esc(lbl(st.next))}</a> (7–10 דק').</div>`;
 }
 function wkPaintHome() {
   const box = $("hWorkouts"); if (!box) return;
   if (!WK.tpl) return;
-  box.innerHTML = WK.day.length ? `<div class="wk-list">${WK.day.map((w) => { const s = wkSess(w.session_key); return s ? wkBookmark("home", s, w) : ""; }).join("")}</div><p class="muted wk-src">${esc(WK_SRC)}</p>`
-    : `<div class="finding">אין אימון מתוכנן להיום. <a href="#plan?w=1">לתכנון אימון</a></div>`;
+  const main = WK.day.filter((w) => !WK_SKI.includes(w.session_key));
+  box.innerHTML = (main.length ? `<div class="wk-list">${main.map((w) => { const s = wkSess(w.session_key); return s ? wkBookmark("home", s, w) : ""; }).join("")}</div><p class="muted wk-src">${esc(WK_SRC)}</p>`
+    : `<div class="finding">אין אימון מתוכנן להיום. <a href="#plan?w=1">לתכנון אימון</a></div>`) + wkSkiLine();
   wkGoto();
 }
 async function wkPlanLoad() {

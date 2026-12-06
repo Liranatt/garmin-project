@@ -22,10 +22,23 @@ def test_templates_follow_the_session_order_and_put_extras_after_their_test():
 
 def test_templates_carry_a_demo_video_per_test():
     t = wk.templates()
-    items = [i for s in t.values() for i in s["items"] if i["parent"] is None]
+    items = [i for s in t.values() if s["kind"] == "test" for i in s["items"] if i["parent"] is None]
     assert items and all(i["video"] and i["video"]["url"].startswith("https://www.youtube.com/watch?v=") for i in items)
     dips = next(i for i in t["chest"]["items"] if i["key"] == "dips_max_reps")
     assert dips["video"]["url"] == next(i for i in t["chest"]["items"] if i["key"] == "weighted_dips_5rm")["video"]["url"]
+
+
+def test_ski_routines_are_templates_not_tests():
+    t = wk.templates()
+    ski = [t[k] for k in ("ski_a", "ski_b", "ski_c")]
+    assert list(t)[-3:] == ["ski_a", "ski_b", "ski_c"]
+    for s in ski:
+        tm = s["timer"]
+        assert s["kind"] == "ski" and tm["moves"] == len(s["items"])
+        assert 7 * 60 <= tm["total_s"] + 60 <= 10 * 60  # with the one-minute warm-up: 7-10 minutes
+        assert all(i["test_key"] is None and not i["optional"] and i["video"]["url"] for i in s["items"])
+        assert "HIIT" in s["watch"] and f"{tm['rounds']} סבבים" in s["watch"]
+    assert all(s["kind"] == "test" for k, s in t.items() if not k.startswith("ski_"))
 
 
 @pytest.mark.parametrize("title, want", [
@@ -33,6 +46,7 @@ def test_templates_carry_a_demo_video_per_test():
     ("אימון גב", ["back"]), ("שחייה", ["swimming"]), ("לשחות בבריכה", ["swimming"]),
     ("אימון חזה וידיים", ["chest", "arms"]), ("Leg day", ["legs"]), ("גמישות", ["mobility"]),
     ("מכון", ["back", "legs", "chest", "arms"]), ("Gym", ["back", "legs", "chest", "arms"]),
+    ("סקי בוקר", ["ski_a", "ski_b", "ski_c"]),
     ("ארוחת ערב", []), ("מחזה בתיאטרון", []), ("back home", []), ("הגבה למייל", []), ("", []), (None, []),
 ])
 def test_sessions_for_title(title, want):
@@ -259,3 +273,25 @@ def test_workout_routes_do_not_shadow_the_workouts_progress_endpoint():
              "query_string": b"", "headers": []}
     full = [r for r in app.routes if getattr(r, "matches", None) and r.matches(scope)[0] == Match.FULL]
     assert full and full[0].endpoint.__name__ == "workouts_progress"
+
+
+def test_ski_routine_links_to_the_watch_hiit_and_counts_no_test(client):
+    from src.coach import workouts as wkm
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO activities (activity_id, date, start_time_local, activity_type, duration_sec, "
+                    "average_hr) VALUES (31, %s, %s, 'hiit', 540, 128), (32, %s, %s, 'strength_training', 3000, 110)",
+                    (D, datetime(2030, 5, 6, 7, 5), D, datetime(2030, 5, 6, 18, 0)))
+    w = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "ski_b"}).json()
+    assert w["progress"] == {"done": 0, "required": 4}
+    _put(client, w["id"], "ski_b_skater", 1, value=24, done=True)
+    with db.cursor() as cur:
+        assert wkm.link_activities(cur) == 1
+        cur.execute("SELECT activity_id, status FROM workouts WHERE id = %s", (w["id"],))
+        r = cur.fetchone()
+        assert r["activity_id"] == 31 and r["status"] == "done"
+        cur.execute("SELECT COUNT(*) AS n FROM fitness_tests WHERE workout_id = %s", (w["id"],))
+        assert cur.fetchone()["n"] == 0  # routine items are training, not tests
+    got = client.get(f"/api/v1/workouts/{w['id']}").json()
+    assert next(s for s in got["sets"] if s["item_key"] == "ski_b_skater")["reps"] == 24

@@ -203,6 +203,21 @@ def test_create_pending_window_skip_types_idempotent(env, monkeypatch):
         assert create_pending(cur, since_days=3) == 3
 
 
+def test_create_pending_skips_short_activities(env, monkeypatch):
+    """A 9-minute morning ski routine (HIIT) gets no debrief; DEBRIEF_MIN_MINUTES moves the bar."""
+    from src.coach.debriefs import create_pending
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        add_activity(cur, 1, 1, "hiit", dur=540)
+        add_activity(cur, 2, 1, "running", dur=1500, dist=5000)
+        assert create_pending(cur, since_days=3) == 1
+        cur.execute("SELECT activity_id FROM workout_debriefs")
+        assert [r["activity_id"] for r in cur.fetchall()] == [2]
+        monkeypatch.setenv("DEBRIEF_MIN_MINUTES", "0")
+        assert create_pending(cur, since_days=3) == 1
+
+
 def test_create_pending_respects_start_date(env, monkeypatch):
     from src.coach.debriefs import create_pending
     from src.nutrition import db

@@ -1,0 +1,102 @@
+"""Short routines the owner repeats, as workout templates next to the first test sessions.
+
+Morning ski prep: three 7-10 minute routines done at home right after waking (no fixed time), rotated A -> B -> C
+for variety. Equipment: a balance disc (the flat inflatable cushion) and a wall. Each routine fits the Garmin HIIT
+"Custom" timer (one move time, one rest time, a number of moves and rounds), so the watch beeps every change and
+records heart rate and duration; the owner follows the item list in order. Items are training, not tests
+(no ``test_key``), so nothing goes to ``fitness_tests``.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List
+from urllib.parse import quote_plus
+
+
+def _yt(video_id: str, channel: str) -> Dict[str, str]:
+    """A demo video checked to exist via YouTube oEmbed (2026-12-06)."""
+    return {"url": f"https://www.youtube.com/watch?v={video_id}", "channel": channel}
+
+
+def _search(query: str) -> Dict[str, str]:
+    """No single checked video: a YouTube search for the exact movement."""
+    return {"url": "https://www.youtube.com/results?search_query=" + quote_plus(query), "channel": "חיפוש ביוטיוב"}
+
+
+def _item(key: str, label: str, unit: str, how: str, video: Dict[str, str]) -> Dict[str, Any]:
+    return {"key": key, "label": label, "unit": unit, "how": how, "exercise": None, "better": "higher",
+            "optional": False, "test_key": None, "parent": None, "video": video}
+
+
+def _timer(move: int, rest: int, moves: int, rounds: int) -> Dict[str, int]:
+    return {"move_s": move, "rest_s": rest, "moves": moves, "rounds": rounds,
+            "total_s": rounds * moves * (move + rest) - rest}
+
+
+def watch_text(t: Dict[str, int]) -> str:
+    m, s = divmod(t["total_s"], 60)
+    return (f"פעילות HIIT בשעון, טיימר מותאם אישית (Custom): תנועה {t['move_s']} שנ', מנוחה {t['rest_s']} שנ', "
+            f"{t['moves']} תנועות, {t['rounds']} סבבים (כ-{m}:{s:02d} דק'). השעון מצפצף בכל מעבר; "
+            "עושים את התרגילים לפי הסדר ברשימה.")
+
+
+EQUIPMENT = "פיתה (דיסק שיווי משקל), קיר פנוי"
+SKI_SESSIONS: List[Dict[str, Any]] = [
+    {"key": "ski_a", "label": "סקי A · כוח ויציבות", "kind": "ski", "timer": _timer(40, 15, 5, 2),
+     "equipment": EQUIPMENT, "warmup": "דקה של סקוואט אוויר איטי וסיבובי קרסול לפני שמתחילים את הטיימר",
+     "items": [
+         _item("ski_a_balance_r", "עמידה על רגל ימין על הפיתה", "s",
+               "ברך כפופה מעט כמו בעמידת סקי, אגן ישר, מבט קדימה. קשה מדי? אצבע על הקיר.",
+               _yt("zApChixB2MQ", "Rehab My Patient")),
+         _item("ski_a_balance_l", "עמידה על רגל שמאל על הפיתה", "s", "כמו הימנית.",
+               _yt("zApChixB2MQ", "Rehab My Patient")),
+         _item("ski_a_wall_sit", "ישיבה על הקיר בתנוחת סקי", "s",
+               "ירכיים מקבילות לרצפה, ברכיים מעל הקרסוליים, ידיים קדימה כמו עם מקלות.",
+               _yt("qvlf1pq9gXU", "JW Physio Rehabilitation and Fitness")),
+         _item("ski_a_tempo_squat", "סקוואט איטי, 3 שניות למטה", "reps",
+               "עקבים על הרצפה, ברכיים בכיוון הבהונות. רושמים כמה חזרות יצאו בסבב.",
+               _yt("GlXqERvdTaM", "FRESH! Wellness Group")),
+         _item("ski_a_reverse_lunge", "לאנג' לאחור לסירוגין", "reps",
+               "ברך קדמית מעל הקרסול, ירידה מבוקרת עד שהברך האחורית כמעט נוגעת.",
+               _search("reverse lunge proper form")),
+     ]},
+    {"key": "ski_b", "label": "סקי B · זריזות וקפיצות", "kind": "ski", "timer": _timer(30, 15, 4, 3),
+     "equipment": EQUIPMENT, "warmup": "דקה של ניתורים קלים במקום וברכיים גבוהות לפני שמתחילים את הטיימר",
+     "items": [
+         _item("ski_b_skater", "קפיצות סקייטר מרגל לרגל", "reps",
+               "נחיתה רכה על רגל אחת, ברך מעל הבוהן, עצירה של רגע בכל צד. רושמים כמה קפיצות יצאו ב-30 שניות.",
+               _yt("Hc9_FQgIeeg", "Nick Brattain")),
+         _item("ski_b_slalom", "קפיצות סלאלום מעל הפיתה", "reps",
+               "שתי רגליים צמודות, קפיצות מצד לצד מעל הפיתה, כתפיים פונות קדימה כמו בירידה.",
+               _yt("GKVovgiq0Mw", "BodySmartTV")),
+         _item("ski_b_squat_jump", "סקוואט קפיצה רך", "reps",
+               "נחיתה שקטה ומיד לסקוואט, בלי לנעול ברכיים.", _search("squat jump soft landing form")),
+         _item("ski_b_high_knees", "ריצה במקום עם ברכיים גבוהות", "s",
+               "קצב מהיר, על כריות כפות הרגליים, ידיים עובדות.", _search("high knees exercise form")),
+     ]},
+    {"key": "ski_c", "label": "סקי C · ברכיים, ירכיים וגמישות", "kind": "ski", "timer": _timer(45, 15, 4, 2),
+     "equipment": EQUIPMENT, "warmup": "דקה של מעגלי ירך ואגן לפני שמתחילים את הטיימר",
+     "items": [
+         _item("ski_c_cossack", "סקוואט קוזאק לסירוגין (לאנג' צידי עמוק)", "reps",
+               "עקב צמוד לרצפה, הרגל השנייה ישרה, איטי ובשליטה.", _search("cossack squat how to")),
+         _item("ski_c_split_squat", "ספליט סקוואט, רגל קדמית על הפיתה", "reps",
+               "סבב 1 ימין קדימה, סבב 2 שמאל. ירידה איטית, הברך הקדמית יציבה מעל הבוהן.",
+               _yt("hRYe24R0TAs", "SkiBro")),
+         _item("ski_c_glute_bridge", "גשר ישבן ברגל אחת", "reps",
+               "סבב 1 ימין, סבב 2 שמאל. אגן ישר, דוחפים דרך העקב.", _search("single leg glute bridge form")),
+         _item("ski_c_mobility", "ניידות קרסול וירך", "s",
+               "סבב 1: ברך לקיר, 20 שניות לכל קרסול. סבב 2: ישיבת 90/90, 20 שניות לכל ירך.",
+               _yt("Mc-kAjA383Y", "Yoga With Tim")),
+     ]},
+]
+SKI_KEYS = tuple(s["key"] for s in SKI_SESSIONS)
+
+
+def routine_templates() -> Dict[str, Dict[str, Any]]:
+    out = {}
+    for s in SKI_SESSIONS:
+        t = s["timer"]
+        out[s["key"]] = {"key": s["key"], "label": s["label"], "kind": s["kind"],
+                         "minutes": round((t["total_s"] + 60) / 60), "equipment": s["equipment"],
+                         "warmup": s["warmup"], "timer": t, "watch": watch_text(t),
+                         "items": [dict(i) for i in s["items"]]}
+    return out

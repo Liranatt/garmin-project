@@ -60,6 +60,15 @@ def _iso(v: Any) -> Optional[str]:
     return v.isoformat() if isinstance(v, (date, datetime)) else (None if v is None else str(v))
 
 
+def min_seconds() -> float:
+    """Activities shorter than DEBRIEF_MIN_MINUTES (default 12) get no debrief: the 7-10 minute morning ski routine
+    is not worth a questionnaire every day."""
+    try:
+        return max(0.0, float(os.getenv("DEBRIEF_MIN_MINUTES", "12"))) * 60
+    except ValueError:
+        return 720.0
+
+
 def skip_types() -> List[str]:
     raw = os.getenv("DEBRIEF_SKIP_TYPES", DEFAULT_SKIP_TYPES)
     return [t.strip().lower() for t in raw.split(",") if t.strip()]
@@ -306,8 +315,9 @@ def create_pending(cur, since_days: int = 3) -> int:
         "AND (%s::date IS NULL OR a.date >= %s::date) "
         "AND NOT EXISTS (SELECT 1 FROM workout_debriefs d WHERE d.activity_id = a.activity_id) "
         "AND LOWER(COALESCE(a.activity_type, '')) <> ALL(%s::text[]) "
+        "AND (a.duration_sec IS NULL OR a.duration_sec >= %s) "
         "ORDER BY a.date, a.activity_id",
-        (int(since_days), start_date(), start_date(), skip_types()))
+        (int(since_days), start_date(), start_date(), skip_types(), min_seconds()))
     todo = list(cur.fetchall())
     created = 0
     for row in todo:

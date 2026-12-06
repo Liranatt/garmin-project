@@ -16,15 +16,18 @@ import re
 from typing import Any, Dict, List, Optional
 
 from ..routes.onboarding import TEST_CATALOGUE, TEST_SESSIONS, epley_1rm
+from .routines import SKI_KEYS, routine_templates
 
-STRENGTH_SESSIONS = {"back", "legs", "chest", "arms"}
-ACTIVITY_LIKE = {"running": "%run%", "swimming": "%swim%"}
+STRENGTH_SESSIONS = ("back", "legs", "chest", "arms")
+# Garmin activity types a session's watch recording can have (LIKE patterns, lower case)
+ACTIVITY_LIKE = {"running": ["%run%"], "swimming": ["%swim%"], **{k: ["%hiit%", "%cardio%"] for k in SKI_KEYS}}
 
 
 def templates() -> Dict[str, Dict[str, Any]]:
     """session key -> {key, label, minutes, equipment, warmup, items:[{key, label, unit, how, exercise, better,
-    optional, test_key, parent}]} in catalogue order (extras right after their test)."""
-    out = {s["key"]: {**s, "items": []} for s in TEST_SESSIONS}
+    optional, test_key, parent, video}]}: the first test sessions in catalogue order (extras right after their
+    test), then the repeatable routines (morning ski A/B/C, which also carry ``kind``, ``timer`` and ``watch``)."""
+    out = {s["key"]: {**s, "kind": "test", "items": []} for s in TEST_SESSIONS}
     for c in TEST_CATALOGUE:
         sess = out.get(c["group"])
         if sess is None:
@@ -37,14 +40,14 @@ def templates() -> Dict[str, Dict[str, Any]]:
             sess["items"].append({"key": e["key"], "label": e["label"], "unit": e["unit"], "how": "",
                                   "exercise": e.get("exercise"), "better": "higher", "optional": True,
                                   "test_key": e["key"], "parent": c["key"], "video": e.get("video")})
+    out.update(routine_templates())
     return out
 
 
 # Calendar events from Google (or the study feed) whose title names a session count as a training commitment, so
 # the owner can plan in Google Calendar: "ריצה" -> running, "אימון גב" -> back. A generic gym title fits any strength
 # session. Hebrew words may carry up to two attached prefix letters (ו, ה, ל, ב); not מ/ש, so "מחזה" (a play) is
-# not chest.
-STRENGTH_SESSIONS = ("back", "legs", "chest", "arms")
+# not chest. "סקי" fits the three morning ski routines.
 _TITLE_WORDS = [
     ("running", ["ריצה", "ריצת", "לרוץ", "run", "running", "jog", "jogging"]),
     ("swimming", ["שחייה", "שחיה", "שחיית", "לשחות", "בריכה", "swim", "swimming"]),
@@ -69,6 +72,8 @@ def sessions_for_title(title: Optional[str]) -> List[str]:
     if not t:
         return []
     named = [key for key, words in _TITLE_WORDS if any(_has_word(t, w) for w in words)]
+    if any(_has_word(t, w) for w in ("סקי", "ski")):
+        named += list(SKI_KEYS)
     if named:
         return named
     return list(STRENGTH_SESSIONS) if any(_has_word(t, w) for w in _GYM_WORDS) else []
@@ -171,13 +176,13 @@ def link_activities(cur) -> int:
     linked = 0
     for w in list(cur.fetchall()):
         if w["session_key"] in STRENGTH_SESSIONS:
-            like = "%strength%"
+            like = ["%strength%"]
         elif w["session_key"] in ACTIVITY_LIKE:
             like = ACTIVITY_LIKE[w["session_key"]]
         else:
             continue
         cur.execute("SELECT activity_id, start_time_local, duration_sec FROM activities "
-                    "WHERE date = %s AND LOWER(COALESCE(activity_type, '')) LIKE %s "
+                    "WHERE date = %s AND LOWER(COALESCE(activity_type, '')) LIKE ANY(%s) "
                     "AND activity_id NOT IN (SELECT activity_id FROM workouts WHERE activity_id IS NOT NULL)",
                     (w["date"], like))
         acts = list(cur.fetchall())
