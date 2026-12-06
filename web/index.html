@@ -957,10 +957,17 @@ function strengthBody(b) {
   return `${warn}${lines || emptyBlock("לא נרשמו סטים", "באימון הזה אין סטים עובדים רשומים.", "dumbbell")}<div class="sumline"><span class="pill soft">${esc(t.working_sets != null ? t.working_sets : 0)} סטים עובדים</span>${t.volume_kg ? `<span class="pill soft">${esc(Math.round(t.volume_kg).toLocaleString("he-IL"))} ק"ג נפח</span>` : ""}${t.avg_hr ? `<span class="pill soft">${esc(fmt(t.avg_hr, 0))} פעימות לדקה בממוצע</span>` : ""}</div>${b.weights_note ? `<div class="hint">${esc(heText(b.weights_note))}</div>` : ""}`;
 }
 function runBody(b) {
-  const v = b.vs_previous;
-  const pd = v && v.pace_delta_sec_per_km != null ? ` (${Math.abs(v.pace_delta_sec_per_km)} שנ' לק"מ ${v.pace_delta_sec_per_km < 0 ? "מהר יותר" : v.pace_delta_sec_per_km > 0 ? "לאט יותר" : "זהה"})` : "";
-  const hd = v && v.avg_hr_delta != null ? ` (${signed(v.avg_hr_delta, 0)})` : "";
-  return `<div class="ar-grid">${ar("מרחק", b.distance_km != null ? fmt(b.distance_km, 2) + ' ק"מ' : "—", v && v.median_distance_km != null ? "חציון " + fmt(v.median_distance_km, 2) + ' ק"מ' : "")}${ar("קצב", b.pace_str ? b.pace_str + ' /ק"מ' : "—", v && v.median_pace_str ? "חציון " + v.median_pace_str + pd : "")}${ar("דופק ממוצע", b.avg_hr != null ? fmt(b.avg_hr, 0) + " פעימות לדקה" : "—", v && v.median_avg_hr != null ? "חציון " + fmt(v.median_avg_hr, 0) + hd : "")}</div>${v ? `<div class="hint">בהשוואה לחציון של ${v.runs_compared === 1 ? "הריצה הקודמת" : esc(v.runs_compared) + " הריצות הקודמות"}.</div>` : ""}`;
+  const lp = b.laps || [], sd = b.slowdowns || [];
+  const head = `<div class="ar-grid">${ar("מרחק", b.distance_km != null ? fmt(b.distance_km, 2) + ' ק"מ' : "—", "")}${ar("קצב", b.pace_str ? b.pace_str + ' /ק"מ' : "—", "")}${ar("דופק ממוצע", b.avg_hr != null ? fmt(b.avg_hr, 0) + " פעימות לדקה" : "—", "")}</div>`;
+  if (!lp.length) return head;
+  const dash = (v, suf) => v == null ? "—" : esc(v) + (suf || "");
+  const rows = lp.map((l, i) => {
+    const mark = i === b.fastest_lap ? ' <span class="pill up">מהירה</span>' : i === b.slowest_lap ? ' <span class="pill down">איטית</span>' : "";
+    return `<tr${l.tiny ? ' class="muted"' : ""}><td>${esc(l.n)}${mark}</td><td class="n">${esc(fmt(l.distance_km, 2))}</td><td class="n">${dash(l.time_str)}</td><td class="n">${dash(l.pace_str)}</td><td class="n">${dash(l.ascent_m)}</td><td class="n">${dash(l.descent_m)}</td><td class="n">${dash(l.power_w)}</td></tr>`;
+  }).join("");
+  const table = `<div class="scroll" style="margin-top:10px"><table class="pf-t"><thead><tr><th>הקפה</th><th class="n">מרחק</th><th class="n">זמן</th><th class="n">קצב</th><th class="n">עלייה</th><th class="n">ירידה</th><th class="n">הספק</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const slow = sd.length ? `<div class="hint" style="margin-top:8px">האטות: ${sd.map((x) => `בק"מ ${esc(fmt(x.at_km, 2))} כ-${esc(x.seconds)} שנ'${x.pace_str ? " בקצב " + esc(x.pace_str) : ""}`).join(" · ")}</div>` : "";
+  return head + table + slow;
 }
 function swimBody(b) {
   const v = b.vs_previous;
