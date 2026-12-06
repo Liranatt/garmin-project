@@ -86,7 +86,7 @@ BENCH = "BARBELL_BENCH_PRESS"
 
 
 def test_strength_breakdown_vs_previous_session_and_warmup_excluded(env):
-    from src.coach.debriefs import compute_breakdown
+    from src.coach.debriefs import BREAKDOWN_VERSION, compute_breakdown
     from src.nutrition import db
 
     with db.cursor() as cur:
@@ -100,7 +100,7 @@ def test_strength_breakdown_vs_previous_session_and_warmup_excluded(env):
                          (BENCH, "bench_press", 8, 62.5, 130, 90), (BENCH, "bench_press", 6, 65, 140, 120)], t0)
         bd = compute_breakdown(cur, 2)
     assert bd["kind"] == "strength" and bd["source"] == "exact" and bd["exact_sets_pending"] is False
-    assert bd["breakdown_version"] == 1 and "TOTAL of both" in bd["weights_note"]
+    assert bd["breakdown_version"] == BREAKDOWN_VERSION and "TOTAL of both" in bd["weights_note"]
     assert [e["exercise"] for e in bd["exercises"]] == ["barbell_bench_press"]  # warm-up excluded
     ex = bd["exercises"][0]
     assert (ex["sets"], ex["total_reps"], ex["volume_kg"]) == (3, 22, 1390.0)
@@ -142,7 +142,7 @@ def test_fit_flag_then_refresh_when_exact_arrives(env):
         assert svc.recompute(cur, 999) is None
 
 
-def test_running_vs_median_of_previous_five(env):
+def test_running_breakdown_without_comparison(env):
     from src.coach.debriefs import compute_breakdown
     from src.nutrition import db
 
@@ -157,10 +157,22 @@ def test_running_vs_median_of_previous_five(env):
     assert bd["pace_str"] == "5:00" and bd["pace_min_per_km"] == 5.0
     assert (bd["avg_hr"], bd["max_hr"], bd["cadence_spm"], bd["elevation_gain_m"]) == (160.0, 178.0, 172.0, 40.0)
     assert bd["hr_zone_min"]["z3"] == 10.0 and bd["aerobic_te"] == 3.4 and bd["training_load"] == 88.0
-    vs = bd["vs_previous"]
-    assert vs["runs_compared"] == 5 and vs["median_pace_str"] == "5:20"
-    assert vs["pace_delta_sec_per_km"] == -20.0 and vs["median_avg_hr"] == 152.0 and vs["avg_hr_delta"] == 8.0
-    assert vs["median_distance_km"] == 5.0 and vs["distance_delta_km"] == 0.0
+    assert bd["vs_previous"] is None  # a run is read by itself, not against older runs
+    assert "laps" not in bd  # no FIT file for this activity: breakdown stays without laps
+
+
+def test_running_with_fit_laps_in_breakdown(env, monkeypatch):
+    from src.coach import debriefs, run_laps
+    from src.coach.debriefs import compute_breakdown
+    from src.nutrition import db
+
+    fake = {"laps": [{"n": 1}], "slowdowns": [], "fastest_lap": None, "slowest_lap": None}
+    monkeypatch.setattr(run_laps, "run_laps_for_activity", lambda aid: fake)
+    with db.cursor() as cur:
+        add_activity(cur, 31, 1, "running", dur=1500, dist=5000, hr=160)
+        bd = compute_breakdown(cur, 31)
+    assert bd["laps"] == [{"n": 1}] and bd["vs_previous"] is None
+    assert debriefs.BREAKDOWN_VERSION >= 2
 
 
 def test_swim_pace_and_stroke_flag_and_other_types(env):
@@ -181,7 +193,7 @@ def test_swim_pace_and_stroke_flag_and_other_types(env):
 
 
 def test_create_pending_window_skip_types_idempotent(env, monkeypatch):
-    from src.coach.debriefs import create_pending
+    from src.coach.debriefs import BREAKDOWN_VERSION, create_pending
     from src.nutrition import db
 
     with db.cursor() as cur:
@@ -193,7 +205,7 @@ def test_create_pending_window_skip_types_idempotent(env, monkeypatch):
         assert create_pending(cur, since_days=3) == 0  # idempotent
         cur.execute("SELECT activity_id, status, breakdown_version FROM workout_debriefs ORDER BY activity_id")
         assert [(r["activity_id"], r["status"], r["breakdown_version"]) for r in cur.fetchall()] == [
-            (1, "pending", 1), (4, "pending", 1)]
+            (1, "pending", BREAKDOWN_VERSION), (4, "pending", BREAKDOWN_VERSION)]
         assert create_pending(cur, since_days=10) == 1  # the older run shows up with a wider window
         cur.execute("DELETE FROM workout_debriefs")
         monkeypatch.setenv("DEBRIEF_SKIP_TYPES", "walking, Pilates")
@@ -376,3 +388,18 @@ def test_schema_statements_split_cleanly():
 
     stmts = [s.strip() for s in DEBRIEF_SCHEMA_SQL.split(";") if s.strip()]
     assert len(stmts) == 2 and stmts[0].startswith("CREATE TABLE IF NOT EXISTS workout_debriefs")
+
+
+def test_refresh_stale_recomputes_old_versions_only(env):
+    from src.coach.debriefs import BREAKDOWN_VERSION, create_pending, refresh_stale
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        add_activity(cur, 41, 1, "running", dur=1500, dist=5000)
+        add_activity(cur, 42, 1, "running", dur=1500, dist=5000)
+        create_pending(cur, since_days=3)
+        cur.execute("UPDATE workout_debriefs SET breakdown_version = 1 WHERE activity_id = 41")
+        assert refresh_stale(cur) == 1
+        cur.execute("SELECT breakdown_version FROM workout_debriefs WHERE activity_id = 41")
+        assert cur.fetchone()["breakdown_version"] == BREAKDOWN_VERSION
+        assert refresh_stale(cur) == 0

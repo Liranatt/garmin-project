@@ -26,8 +26,10 @@ MAX_WORDS = 120
 SYSTEM_PROMPT = (
     "You are a blunt, specific strength and endurance coach writing a short post-workout note to your "
     "athlete. Write in Hebrew, at most 120 words, plain text (no markdown, no headings, no lists). "
-    "Be firm and concrete: use the real numbers you are given and compare to the previous session with "
-    "the actual figures (kg, reps, pace, heart rate). End with exactly one concrete focus for next time. "
+    "Be firm and concrete: use the real numbers you are given (kg, reps, pace, heart rate). For strength "
+    "and swims compare to the previous session when the data has a vs_previous block. A run has no "
+    "comparison with older runs: describe what it shows now, lap by lap (pace, cadence, power, climb), "
+    "which lap was fastest or slowest, and any slowdowns listed. End with exactly one concrete focus for next time. "
     "Rules: no medical or injury advice, never suggest dropping an exercise because of a complaint, "
     "just acknowledge any pain note neutrally. Dumbbell weights are logged as the total of both "
     "dumbbells, so quote them as logged. Never invent numbers that are not in the data. "
@@ -109,6 +111,10 @@ def build_prompt(row: Dict[str, Any]) -> str:
                   "Say briefly that they are provisional.", ""]
     if (bd.get("kind") == "swim") and not row.get("swim_strokes"):
         lines += ["No stroke split was reported, do not guess strokes.", ""]
+    if bd.get("kind") == "running":
+        lines += ["This is a run: use the laps and slowdowns in the breakdown (the laps the athlete pressed on "
+                  "the watch; tiny laps are button presses, ignore them). Do not compare with previous runs. "
+                  "If there are no laps, say only what the averages show.", ""]
     lines.append("Write the coach note now (Hebrew, max 120 words).")
     return "\n".join(lines)
 

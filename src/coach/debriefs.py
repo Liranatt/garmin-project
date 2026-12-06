@@ -18,10 +18,11 @@ from typing import Any, Dict, List, Optional
 from psycopg2.extras import Json
 
 from ..exact_sets import pretty_name
+from . import run_laps
 
 log = logging.getLogger("coach.debriefs")
 
-BREAKDOWN_VERSION = 1
+BREAKDOWN_VERSION = 2  # 2: running is split by FIT laps, no comparison with older runs
 DEFAULT_SKIP_TYPES = "walking"
 SWIM_STROKES = ("freestyle", "breaststroke", "backstroke", "butterfly")
 DUMBBELL_NOTE = "Dumbbell weights are logged as the TOTAL of both dumbbells."
@@ -232,18 +233,11 @@ def _running_breakdown(cur, a: Dict[str, Any]) -> Dict[str, Any]:
         "hr_zone_min": _zones_min(a),
         "vs_previous": None,
     }
-    prev = _previous_same_type(cur, a, 5, "%running%")
-    if prev:
-        p_pace = _median([_pace_sec_per_km(p) for p in prev], 0)
-        p_hr = _median([_f(p.get("average_hr")) for p in prev], 0)
-        p_dist = _median([_f(p.get("distance_m")) / 1000.0 if _f(p.get("distance_m")) else None for p in prev], 2)
-        out["vs_previous"] = {
-            "runs_compared": len(prev),
-            "median_pace_str": fmt_pace(p_pace),
-            "pace_delta_sec_per_km": _delta(pace, p_pace, 0),  # negative = faster
-            "median_avg_hr": p_hr, "avg_hr_delta": _delta(_f(a.get("average_hr")), p_hr, 0),
-            "median_distance_km": p_dist, "distance_delta_km": _delta(out["distance_km"], p_dist, 2),
-        }
+    # A run is read by what it shows now (owner's decision 2026-12-06): laps and slowdowns from the FIT,
+    # no comparison with older runs. Without a FIT file the plain averages above remain.
+    res = run_laps.run_laps_for_activity(a["activity_id"])
+    if res:
+        out.update(res)
     return out
 
 
@@ -368,6 +362,17 @@ def refresh_exact(cur) -> int:
     return len(ids)
 
 
+def refresh_stale(cur) -> int:
+    """Recompute open debriefs whose stored breakdown is from an older BREAKDOWN_VERSION (no note is cleared)."""
+    cur.execute(
+        "SELECT activity_id FROM workout_debriefs WHERE status IN ('pending', 'answered') "
+        "AND COALESCE(breakdown_version, 0) < %s ORDER BY id", (BREAKDOWN_VERSION,))
+    ids = [r["activity_id"] for r in cur.fetchall()]
+    for aid in ids:
+        recompute(cur, aid)
+    return len(ids)
+
+
 _DEBRIEF_SELECT = (
     "SELECT d.*, a.activity_name, a.start_time_local FROM workout_debriefs d "
     "LEFT JOIN activities a ON a.activity_id = d.activity_id")
@@ -396,7 +401,7 @@ def scan(cur, days: int = 3) -> Dict[str, int]:
         from .workouts import link_activities
 
         linked = link_activities(cur)
-    return {"linked": linked, "created": create_pending(cur, days), "refreshed": refresh_exact(cur)}
+    return {"linked": linked, "created": create_pending(cur, days), "refreshed": refresh_exact(cur) + refresh_stale(cur)}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
