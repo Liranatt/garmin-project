@@ -41,6 +41,8 @@ def watch_text(t: Dict[str, int]) -> str:
 
 
 EQUIPMENT = "פיתה (דיסק שיווי משקל), קיר פנוי"
+# resistance bands at home (about 5 kg each); tied to a closed door handle or a heavy table leg when anchored
+EQUIPMENT_BAND = EQUIPMENT + ", גומיית התנגדות"
 SKI_SESSIONS: List[Dict[str, Any]] = [
     {"key": "ski_a", "label": "סקי A · כוח ויציבות", "kind": "ski", "timer": _timer(40, 15, 5, 2),
      "equipment": EQUIPMENT, "warmup": "דקה של סקוואט אוויר איטי וסיבובי קרסול לפני שמתחילים את הטיימר",
@@ -51,10 +53,12 @@ SKI_SESSIONS: List[Dict[str, Any]] = [
          _item("ski_a_balance_l", "עמידה על רגל שמאל על הפיתה", "s", "כמו הימנית.",
                _yt("zApChixB2MQ", "Rehab My Patient")),
          _item("ski_a_wall_sit", "ישיבה על הקיר בתנוחת סקי", "s",
-               "ירכיים מקבילות לרצפה, ברכיים מעל הקרסוליים, ידיים קדימה כמו עם מקלות.",
+               "ירכיים מקבילות לרצפה, ברכיים מעל הקרסוליים, ידיים קדימה כמו עם מקלות. "
+               "להקשות: גומייה מעל הברכיים ודוחפים אותן החוצה כל הזמן.",
                _yt("qvlf1pq9gXU", "JW Physio Rehabilitation and Fitness")),
          _item("ski_a_tempo_squat", "סקוואט איטי, 3 שניות למטה", "reps",
-               "עקבים על הרצפה, ברכיים בכיוון הבהונות. רושמים כמה חזרות יצאו בסבב.",
+               "עקבים על הרצפה, ברכיים בכיוון הבהונות. רושמים כמה חזרות יצאו בסבב. "
+               "להקשות: גומייה מעל הברכיים, לא לתת להן ליפול פנימה.",
                _yt("GlXqERvdTaM", "FRESH! Wellness Group")),
          _item("ski_a_reverse_lunge", "לאנג' לאחור לסירוגין", "reps",
                "ברך קדמית מעל הקרסול, ירידה מבוקרת עד שהברך האחורית כמעט נוגעת.",
@@ -93,10 +97,11 @@ SKI_SESSIONS: List[Dict[str, Any]] = [
                _yt("Mc-kAjA383Y", "Yoga With Tim")),
      ]},
     # D and E (2026-12-06): core was nearly missing. Ski sources put plank first, then side plank (the lateral,
-    # anti-rotation demand of a turn), dead bug / hollow hold and rotation; hard leg or jump work is best not done
+    # anti-rotation demand of a turn), dead bug / hollow hold and rotation (with a band: Pallof press); hard leg or
+    # jump work is best not done
     # every day, so the five rotate: A strength + balance, B jumps, C knees + hips, D core, E single leg + core.
     {"key": "ski_d", "label": "סקי D · ליבה לסקי", "kind": "ski", "timer": _timer(40, 15, 5, 2),
-     "equipment": EQUIPMENT, "warmup": "דקה של חתול-פרה, סיבובי אגן וצעידה במקום לפני שמתחילים את הטיימר",
+     "equipment": EQUIPMENT_BAND, "warmup": "דקה של חתול-פרה, סיבובי אגן וצעידה במקום לפני שמתחילים את הטיימר",
      "items": [
          _item("ski_d_disc_plank", "פלאנק על המרפקים, אמות על הפיתה", "s",
                "בטן ועכוז מכווצים, גב ישר, הפיתה מתנדנדת ואתה לא. קשה מדי? אמות על הרצפה.",
@@ -107,24 +112,30 @@ SKI_SESSIONS: List[Dict[str, Any]] = [
          _item("ski_d_dead_bug", "דד באג", "reps",
                "גב תחתון צמוד לרצפה כל הזמן, יד ורגל נגדיות יורדות לאט. רושמים חזרות.",
                _search("dead bug exercise form")),
-         _item("ski_d_russian_twist", "סיבובים רוסיים, רגליים באוויר", "reps",
-               "גב ארוך, הסיבוב מהחזה ולא רק מהידיים. רגליים על הרצפה = קל יותר.",
-               _search("russian twist proper form")),
+         # Pallof press: the band (anchored) pulls sideways and the trunk refuses to turn, the core demand
+         # ski sources call ski-specific; it replaces the Russian twist now that there is a band
+         _item("ski_d_pallof", "פאלוף עם גומייה (נגד סיבוב)", "reps",
+               "הגומייה קשורה בגובה החזה לידית של דלת סגורה או לרגל של שולחן כבד, ואתה עומד בצד אליה. "
+               "דוחפים את הידיים ישר קדימה ומחזיקים שנייה, בלי לתת לגוף להסתובב. סבב 1 הגומייה מימין, "
+               "סבב 2 משמאל. להקשות: צעד רחוק יותר או שתי גומיות.", _search("pallof press resistance band door")),
      ]},
     {"key": "ski_e", "label": "סקי E · רגל אחת וליבה", "kind": "ski", "timer": _timer(40, 15, 5, 2),
-     "equipment": EQUIPMENT, "warmup": "דקה של סקוואט אוויר ולאנג' קל לפני שמתחילים את הטיימר",
+     "equipment": EQUIPMENT_BAND, "warmup": "דקה של סקוואט אוויר ולאנג' קל לפני שמתחילים את הטיימר",
      "items": [
          _item("ski_e_sl_rdl", "דדליפט רומני על רגל אחת", "reps",
                "מחליפים רגל באמצע הזמן. גב ישר, אגן ישר לרצפה, הברך של רגל העמידה רכה. להקשות: עמידה על הפיתה.",
                _search("single leg romanian deadlift bodyweight form")),
-         _item("ski_e_side_lunge", "לאנג' צידי לסירוגין", "reps",
-               "ישבן אחורה, ברך מעל הבוהן, הרגל השנייה ישרה. כמו העברת משקל בין קצוות.",
-               _search("lateral lunge proper form")),
+         # lateral band walk: glute medius keeps the knee from caving in on the outside ski (US Ski Team routine)
+         _item("ski_e_band_walk", "הליכה צידית עם גומייה", "reps",
+               "גומייה מעל הברכיים או סביב הקרסוליים (גומייה ארוכה: עומדים עליה ומחזיקים את הקצוות). "
+               "חצי סקוואט, צעדים קטנים לצד, 4 לכל כיוון וחזרה, הברכיים לא נופלות פנימה. רושמים צעדים.",
+               _search("lateral band walk form")),
          _item("ski_e_calf_raise", "הרמות עקבים על רגל אחת", "reps",
                "מחליפים רגל באמצע הזמן. יד על הקיר לשיווי משקל, עלייה מלאה וירידה איטית.",
                _search("single leg calf raise form")),
          _item("ski_e_bridge_march", "גשר ישבן עם צעידה", "reps",
-               "אגן גבוה ולא נופל לצדדים בזמן שרגל אחת עולה.", _search("glute bridge march form")),
+               "אגן גבוה ולא נופל לצדדים בזמן שרגל אחת עולה. להקשות: גומייה מעל הברכיים.",
+               _search("glute bridge march form")),
          _item("ski_e_hollow", "החזקת בננה (Hollow hold)", "s",
                "גב תחתון צמוד לרצפה, ידיים ורגליים מורמות. קשה מדי? ברכיים כפופות.",
                _search("hollow body hold beginner")),
