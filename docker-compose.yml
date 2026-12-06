@@ -85,6 +85,7 @@ services:
       WEEKLY_SESSION_TARGET: ${WEEKLY_SESSION_TARGET:-3}
       DEBRIEF_START_DATE: ${DEBRIEF_START_DATE:-}
       DEBRIEF_SKIP_TYPES: ${DEBRIEF_SKIP_TYPES:-walking}
+      DEBRIEF_MIN_MINUTES: ${DEBRIEF_MIN_MINUTES:-12}
     volumes:
       - ./data:/app/data               # CSV, raw FIT/JSON, photos (rw)
       - ${STUDY_CALENDAR_DIR:-${HOME}/study/cs/study-briefing/catalog/calendar}:/study-calendar:ro
