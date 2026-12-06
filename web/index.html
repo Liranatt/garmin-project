@@ -471,7 +471,7 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
 .tsb { padding: 0 14px 12px; border-top: 1px solid var(--line); }
 .tinfo { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); padding: 10px 0 4px; } .tinfo b { color: var(--ink); }
 .trow .how { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
-.trow .opt-tag { font-size: 11.5px; font-weight: 700; color: var(--ink-3); background: var(--sunk); border-radius: 99px; padding: 1px 8px; margin-inline-start: 6px; }
+.opt-tag { display: inline-block; vertical-align: 1px; font-size: 11.5px; font-weight: 700; color: var(--ink-3); background: var(--sunk); border-radius: 99px; padding: 1px 8px; margin-inline-start: 6px; }
 
 /* workouts: bookmarks with checkboxes */
 .wk-list { display: grid; gap: 10px; margin-top: 12px; } .wk-src { margin: 4px 0 0; }
@@ -490,6 +490,16 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
 .btn.sure { background: var(--down-soft); color: var(--down); }
 .wkb-proto { background: var(--sunk); border-radius: 14px; padding: 10px 14px; font-size: 13.5px; color: var(--ink-2); } .wkb-proto summary { cursor: pointer; font-weight: 700; color: var(--ink); }
 .wkb-proto ol { margin: 8px 0 0; padding-inline-start: 20px; display: grid; gap: 3px; }
+.fold > .head.fold-h { cursor: pointer; user-select: none; margin-bottom: 0; align-items: center; }
+.fold.open > .head.fold-h { margin-bottom: 14px; }
+.fold > .head .car { width: 16px; height: 16px; color: var(--ink-3); transition: transform .2s; transform: rotate(180deg); flex: none; margin-inline-start: auto; }
+.fold.open > .head .car { transform: rotate(90deg); }
+.fold:not(.open) > .fold-b { display: none; }
+.subfold { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.subfold > summary { cursor: pointer; font-weight: 700; font-size: 15px; color: var(--ink); list-style-position: inside; }
+.subfold[open] > summary { margin-bottom: 8px; }
+.wki-vid { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--accent-2); text-decoration: none; }
+.wki-vid:hover { text-decoration: underline; }
 .wki-list { display: grid; gap: 10px; }
 .wki { border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: grid; gap: 10px; background: var(--bg); }
 .wki.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
@@ -1351,7 +1361,9 @@ async function wkLoad(force) {
     const lim = shiftDate(t, 14), seen = new Set(); WK.cands = [];
     [a, b].forEach((wkk) => ((wkk && wkk.days) || []).forEach((d) => (d.events || []).forEach((e) => {
       const k = e.id + "@" + d.date;
-      if (e.source === "mine" && e.kind === "training" && !e.workout && d.date >= t && d.date <= lim && !seen.has(k)) { seen.add(k); WK.cands.push({ id: e.id, date: d.date, start: e.start, end: e.end, title: e.title }); }
+      // own training entries fit every session; a Google event fits the sessions its title names ("ריצה", "אימון גב")
+      const mine = e.source === "mine" && e.kind === "training", fits = e.training_for && e.training_for.length ? e.training_for : null;
+      if ((mine || fits) && !e.workout && d.date >= t && d.date <= lim && !seen.has(k)) { seen.add(k); WK.cands.push({ id: mine ? e.id : null, date: d.date, start: e.start, end: e.end, title: e.title, fits: mine ? null : fits, google: !mine }); }
     })));
     WK.cands.sort((x, y) => (x.start || "").localeCompare(y.start || ""));
   })().catch((e) => { WK.p = null; throw e; });
@@ -1406,15 +1418,15 @@ function wkItem(spec, w) {
   const done = sets.some((x) => x.done), rows = sets.length ? sets : [{ set_index: 1 }];
   return `<div class="wki ${done ? "on" : ""}" data-item="${esc(spec.key)}">
     <div class="wki-top"><button type="button" class="wki-chk" role="checkbox" aria-checked="${done}" data-act="wk-tick" aria-label="סימון: ${esc(spec.label)}">${SI.check}</button>
-    <div class="wki-t"><div class="wki-n" dir="auto">${esc(spec.label)}${spec.optional && !spec.extra ? '<span class="opt-tag">רשות</span>' : ""}</div>${spec.how ? `<div class="how" dir="auto">${esc(spec.how)}</div>` : ""}</div>
+    <div class="wki-t"><div class="wki-n" dir="auto">${esc(spec.label)}${spec.optional && !spec.extra ? '<span class="opt-tag">רשות</span>' : ""}</div>${spec.how ? `<div class="how" dir="auto">${esc(spec.how)}</div>` : ""}${spec.video && spec.video.url ? `<a class="wki-vid" href="${esc(spec.video.url)}" target="_blank" rel="noopener noreferrer">▶ סרטון הדגמה<span class="muted"> · ${esc(spec.video.channel || "YouTube")}</span></a>` : ""}</div>
     ${spec.extra ? `<button type="button" class="wks-x on" data-act="wk-delitem" aria-label="הסרת התרגיל">&times;</button>` : ""}</div>
     <div class="wki-sets ${rows.length > 1 ? "multi" : ""}">${rows.map((r) => wkSetRow(spec, r.set_index, r)).join("")}</div>
     <div class="wki-foot"><button type="button" class="btn ghost wk-sm" data-act="wk-add">+ ניסיון</button></div></div>`;
 }
 function wkWhen(s, w) {
-  const t = wkTodayISO();
-  const cands = WK.cands.length ? `<div class="wkw-c">${WK.cands.map((c) => `<button type="button" class="wkw-b" data-act="wk-pick" data-eid="${c.id}" data-d="${esc(c.date)}"><b>${wkDow(c.date)} ${wkDM(c.date)}</b> ${esc(String(c.start || "").slice(11, 16))}–${esc(String(c.end || "").slice(11, 16))} <span dir="auto">${esc(c.title || "אימון")}</span></button>`).join("")}</div>` : "";
-  if (!w) return `<div class="wkw-t">מתי?</div>${cands || '<div class="muted">אין רשומות אימון קרובות ביומן. אפשר להוסיף בלוח השנה (סוג &quot;אימון&quot;) או לבחור תאריך.</div>'}
+  const t = wkTodayISO(), mine = WK.cands.filter((c) => !c.fits || c.fits.includes(s.key));
+  const cands = mine.length ? `<div class="wkw-c">${mine.map((c) => `<button type="button" class="wkw-b" data-act="wk-pick" data-eid="${c.id == null ? "" : c.id}" data-d="${esc(c.date)}"><b>${wkDow(c.date)} ${wkDM(c.date)}</b> ${esc(hhmm(c.start))}–${esc(hhmm(c.end))} <span dir="auto">${esc(c.title || "אימון")}</span>${c.google ? ' <span class="muted">· יומן גוגל</span>' : ""}</button>`).join("")}</div>` : "";
+  if (!w) return `<div class="wkw-t">מתי?</div>${cands || '<div class="muted">אין ביומן אימון קרוב שמתאים. אפשר לכתוב ביומן גוגל אירוע עם שם האימון (למשל &quot;ריצה&quot; או &quot;אימון גב&quot;), להוסיף כאן בלוח השנה (סוג &quot;אימון&quot;), או לבחור תאריך.</div>'}
     <div class="wkw-d"><input class="inp" type="date" data-f="wdate" value="${t}" aria-label="תאריך"><button type="button" class="btn ghost" data-act="wk-plan">שבץ</button></div>`;
   return `<div class="wkw-d"><input class="inp" type="date" data-f="wdate" value="${esc(w.date)}" aria-label="תאריך האימון"><button type="button" class="btn ghost" data-act="wk-move">שנה תאריך</button>${w.schedule_event_id ? `<button type="button" class="btn ghost" data-act="wk-unlink">נתק מהיומן</button>` : ""}<button type="button" class="btn ghost" data-act="wk-del">מחיקה</button></div>
     ${!w.schedule_event_id && cands ? `<div class="wkw-t">לקשר לרשומה ביומן?</div>${cands}` : ""}`;
@@ -1604,7 +1616,12 @@ function wkAct(b) {
   else if (act === "wk-xadd") wkAddExtra(b);
   else if (act === "wk-reload") { WK.p = null; wkPlanLoad(); }
   else if (act === "wk-plan") { const d = dateVal(); if (!d) { toast("יש לבחור תאריך.", true); return; } wkStructural(async () => { wkPut(await send("POST", "/api/v1/workouts", { date: d, session_key: key })); }, "האימון שובץ"); }
-  else if (act === "wk-pick") wkStructural(async () => { const body = { date: b.dataset.d, session_key: key, schedule_event_id: Number(b.dataset.eid) }; wkPut(wid ? await send("PATCH", "/api/v1/workouts/" + wid, { date: body.date, schedule_event_id: body.schedule_event_id }) : await send("POST", "/api/v1/workouts", body)); }, "האימון שובץ");
+  else if (act === "wk-pick") wkStructural(async () => {
+    // own entry: link by id; a Google event has no row here, so the workout just takes its date
+    const eid = b.dataset.eid ? Number(b.dataset.eid) : null, body = { date: b.dataset.d, session_key: key };
+    if (eid) body.schedule_event_id = eid;
+    wkPut(wid ? await send("PATCH", "/api/v1/workouts/" + wid, { date: body.date, schedule_event_id: eid }) : await send("POST", "/api/v1/workouts", body));
+  }, "האימון שובץ");
   else if (act === "wk-move") { const d = dateVal(); if (!d) { toast("יש לבחור תאריך.", true); return; } const w = WK.list.find((x) => x.id === wid); wkStructural(async () => { const body = { date: d }; if (w && w.schedule_event_id && w.date !== d) body.schedule_event_id = null; wkPut(await send("PATCH", "/api/v1/workouts/" + wid, body)); }, "התאריך עודכן"); }
   else if (act === "wk-unlink") wkStructural(async () => { wkPut(await send("PATCH", "/api/v1/workouts/" + wid, { schedule_event_id: null })); }, "נותק מהיומן");
   else if (act === "wk-del") {
@@ -2292,8 +2309,25 @@ function paintPhotos() {
     <div class="daybar" style="margin-bottom:12px"><label class="lbl" for="pDate">תאריך המפגש</label><input class="inp dt" type="date" id="pDate" value="${esc(SS.pdate)}"></div>
     <div class="pgrid">${POSE_REQ.map((p) => slotHtml(p, true, by[p])).join("")}</div>
     <h3>אופציונלי</h3><div class="pgrid">${POSE_OPT.map((p) => slotHtml(p, false, by[p])).join("")}</div>
-    <h3>השוואה בין שני תאריכים</h3>${cmp}
-    ${SS.sessions.length ? `<h3>מפגשים קודמים</h3>${past}` : ""}`;
+    <details class="subfold"><summary>השוואה בין שני תאריכים</summary>${cmp}</details>
+    ${SS.sessions.length ? `<details class="subfold"><summary>מפגשים קודמים (${SS.sessions.length})</summary>${past}</details>` : ""}`;
+  foldCard("s-photos");
+}
+/* Start-here cards fold like folders (closed by default; the head toggles); the state lasts while the page is open */
+const SFOLD = {};
+function foldCard(id) {
+  const box = $(id); if (!box) return;
+  const head = box.querySelector(":scope > .head"); if (!head || head.dataset.fold) return;
+  const body = document.createElement("div"); body.className = "fold-b";
+  while (head.nextSibling) body.appendChild(head.nextSibling);
+  box.appendChild(body); box.classList.add("fold");
+  head.classList.add("fold-h"); head.dataset.fold = id; head.setAttribute("role", "button"); head.tabIndex = 0;
+  head.insertAdjacentHTML("beforeend", CAR);
+  foldSet(id, !!SFOLD[id]);
+}
+function foldSet(id, open) {
+  SFOLD[id] = open; const box = $(id); if (!box) return;
+  box.classList.toggle("open", open); const h = box.querySelector(":scope > .head"); if (h) h.setAttribute("aria-expanded", String(open));
 }
 async function reloadSessions() {
   const j = await getJson("/api/v1/body/sessions"); SS.sessions = j.sessions || [];
@@ -2328,6 +2362,7 @@ function paintMeas() {
     <div class="daybar" style="margin-bottom:12px"><label class="lbl" for="mDate">תאריך</label><input class="inp dt" type="date" id="mDate" value="${esc(SS.mdate)}"></div>
     <div class="ci">${f}<div class="f wide"><label class="lbl" for="m_notes">הערות</label><input class="inp" id="m_notes" dir="auto" type="text" maxlength="500" value="${esc(cur.notes || "")}"></div></div>
     <div class="chat-actions" style="margin-top:14px"><button class="btn acc" type="button" data-act="m-save">שמירת מדידות</button></div>${hist}`;
+  foldCard("s-meas");
 }
 async function saveMeas() {
   const body = { date: SS.mdate };
@@ -2347,6 +2382,7 @@ function paintIntake() {
     <p class="muted" style="margin:0 0 6px">אפשר לענות בחופשיות ובקצרה. התשובות נשמרות אוטומטית תוך כדי כתיבה.</p>
     <div id="iqPct" class="lbl"></div><div class="prog" aria-hidden="true" style="margin-top:6px"><i id="iqBar"></i></div>` +
     INTAKE.map(([sec, qs]) => `<h3>${esc(sec)}</h3>` + qs.map(([k, q]) => `<div class="iq"><label for="iq_${k}">${esc(q)}</label><textarea class="inp" id="iq_${k}" data-iq="${k}" dir="auto" rows="2" maxlength="5000">${esc(a[k] || "")}</textarea></div>`).join("")).join("");
+  foldCard("s-intake");
   paintIntakeMeta();
 }
 function queueSave(k, v) { SS.dirty[k] = v; setISave("שומר…"); clearTimeout(SS.saveT); SS.saveT = setTimeout(flushIntake, 900); }
@@ -2375,8 +2411,9 @@ function testsHtml() {
 }
 function paintTests() {
   const box = $("s-tests"); if (!box) return;
-  if (!SS.ft) { box.innerHTML = `<div class="head"><h2>שבוע בדיקות כושר</h2></div>` + (SS.ftErr ? retryBlock("לא ניתן לטעון את הבדיקות", errTxt(SS.ftErr), "t-reload") : '<div class="skeleton" style="height:120px"></div>'); return; }
+  if (!SS.ft) { box.innerHTML = `<div class="head"><h2>שבוע בדיקות כושר</h2></div>` + (SS.ftErr ? retryBlock("לא ניתן לטעון את הבדיקות", errTxt(SS.ftErr), "t-reload") : '<div class="skeleton" style="height:120px"></div>'); foldCard("s-tests"); return; }
   box.innerHTML = testsHtml();
+  foldCard("s-tests");
 }
 async function loadFt() {
   if (SS.ft) { paintTests(); return; }
@@ -2388,7 +2425,7 @@ function parseTime(s) { s = String(s).trim().replace(",", "."); const m = s.matc
 function testAct(b) { if (b.dataset.act === "t-reload") { SS.ft = null; loadFt(); } }
 
 /* view */
-function scrollWant() { if (!SS.want) return; const el = $("s-" + SS.want); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+function scrollWant() { if (!SS.want) return; const el = $("s-" + SS.want); if (el) { if (el.classList.contains("fold")) foldSet(el.id, true); el.scrollIntoView({ behavior: "smooth", block: "start" }); } }
 async function renderStart() {
   if (SS.loading) return; SS.loading = true; SS.loaded = false; $("sOffline").hidden = true; $("sMain").hidden = false;
   try {
@@ -2406,6 +2443,7 @@ function initStart() {
   const v = $("v-start");
   wkBind($("v-home")); wkBind($("p-workouts"));
   v.addEventListener("click", (e) => {
+    const fh = e.target.closest("[data-fold]"); if (fh) { foldSet(fh.dataset.fold, !SFOLD[fh.dataset.fold]); return; }
     const b = e.target.closest("[data-act]"); if (!b) return; const act = b.dataset.act;
     if (act === "s-retry") { rendered.add("start"); renderStart(); }
     else if (act === "p-view") openPhoto(pimg(b.dataset.id, "full"));
@@ -2421,6 +2459,7 @@ function initStart() {
     else if (t.id === "mDate") { if (t.value) { SS.mdate = t.value; paintMeas(); } }
     else if (t.dataset.cmp) { SS["cmp" + t.dataset.cmp] = t.value; paintPhotos(); }
   });
+  v.addEventListener("keydown", (e) => { const fh = e.target.closest && e.target.closest("[data-fold]"); if (fh && e.target === fh && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); foldSet(fh.dataset.fold, !SFOLD[fh.dataset.fold]); } });
   v.addEventListener("input", (e) => { const t = e.target; if (t.matches("textarea[data-iq]")) { queueSave(t.dataset.iq, t.value); paintIntakeMeta(); } });
   v.addEventListener("focusout", (e) => { if (e.target.matches("textarea[data-iq]")) flushIntake(); });
   window.addEventListener("pagehide", () => {
@@ -2443,7 +2482,7 @@ const calWeekStart = (iso) => shiftDate(iso, -calDow(iso));
 const calMin = (iso, day) => (dayNum(String(iso).slice(0, 10)) - dayNum(day)) * 1440 + Number(String(iso).slice(11, 13)) * 60 + Number(String(iso).slice(14, 16));
 const calHM = (m) => String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 const isDeadline = (e) => !e.all_day && (e.category === "deadline" || e.blocks === false);
-const isTraining = (e) => e.source === "mine" && e.kind === "training";
+const isTraining = (e) => (e.source === "mine" && e.kind === "training") || !!(e.training_for && e.training_for.length);
 const calCls = (e) => e.source === "mine" ? "cc-" + (CAL_KINDS.includes(e.kind) ? e.kind : "other") : e.source === "study" ? (["class", "exam", "deadline"].includes(e.category) ? "cc-" + e.category : e.category === "calendar" ? "cc-calendar" : "cc-feed") : "cc-google";
 const calLabel = (e) => e.source === "mine" ? KIND_HE[CAL_KINDS.includes(e.kind) ? e.kind : "other"] : e.source === "study" ? (CAT_HE[e.category] || "אירוע") : "יומן גוגל";
 const calPill = (e) => `<span class="pill soft cpill ${calCls(e)}"><i class="dot"></i>${esc(calLabel(e))}</span>`;

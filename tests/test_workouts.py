@@ -20,6 +20,25 @@ def test_templates_follow_the_session_order_and_put_extras_after_their_test():
     assert next(i for i in t["back"]["items"] if i["key"] == "pullups_max")["exercise"] == "pull_up"
 
 
+def test_templates_carry_a_demo_video_per_test():
+    t = wk.templates()
+    items = [i for s in t.values() for i in s["items"] if i["parent"] is None]
+    assert items and all(i["video"] and i["video"]["url"].startswith("https://www.youtube.com/watch?v=") for i in items)
+    dips = next(i for i in t["chest"]["items"] if i["key"] == "dips_max_reps")
+    assert dips["video"]["url"] == next(i for i in t["chest"]["items"] if i["key"] == "weighted_dips_5rm")["video"]["url"]
+
+
+@pytest.mark.parametrize("title, want", [
+    ("ריצה", ["running"]), ("ריצה קלה", ["running"]), ("לריצה", ["running"]), ("Run", ["running"]),
+    ("אימון גב", ["back"]), ("שחייה", ["swimming"]), ("לשחות בבריכה", ["swimming"]),
+    ("אימון חזה וידיים", ["chest", "arms"]), ("Leg day", ["legs"]), ("גמישות", ["mobility"]),
+    ("מכון", ["back", "legs", "chest", "arms"]), ("Gym", ["back", "legs", "chest", "arms"]),
+    ("ארוחת ערב", []), ("מחזה בתיאטרון", []), ("back home", []), ("הגבה למייל", []), ("", []), (None, []),
+])
+def test_sessions_for_title(title, want):
+    assert wk.sessions_for_title(title) == want
+
+
 def test_normalize_set_per_unit():
     kg = {"unit": "kg"}
     assert wk.normalize_set(kg, 60.0, 5, None) == {"weight_kg": 60.0, "reps": 5, "value": 60.0}

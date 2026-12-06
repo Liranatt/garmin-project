@@ -31,12 +31,47 @@ def templates() -> Dict[str, Dict[str, Any]]:
             continue
         sess["items"].append({"key": c["key"], "label": c["label"], "unit": c["unit"], "how": c.get("how") or "",
                               "exercise": c.get("exercise"), "better": c.get("better", "higher"),
-                              "optional": c["optional"], "test_key": c["key"], "parent": None})
+                              "optional": c["optional"], "test_key": c["key"], "parent": None,
+                              "video": c.get("video")})
         for e in c["extras"]:
             sess["items"].append({"key": e["key"], "label": e["label"], "unit": e["unit"], "how": "",
                                   "exercise": e.get("exercise"), "better": "higher", "optional": True,
-                                  "test_key": e["key"], "parent": c["key"]})
+                                  "test_key": e["key"], "parent": c["key"], "video": e.get("video")})
     return out
+
+
+# Calendar events from Google (or the study feed) whose title names a session count as a training commitment, so
+# the owner can plan in Google Calendar: "ריצה" -> running, "אימון גב" -> back. A generic gym title fits any strength
+# session. Hebrew words may carry up to two attached prefix letters (ו, ה, ל, ב); not מ/ש, so "מחזה" (a play) is
+# not chest.
+STRENGTH_SESSIONS = ("back", "legs", "chest", "arms")
+_TITLE_WORDS = [
+    ("running", ["ריצה", "ריצת", "לרוץ", "run", "running", "jog", "jogging"]),
+    ("swimming", ["שחייה", "שחיה", "שחיית", "לשחות", "בריכה", "swim", "swimming"]),
+    ("back", ["גב", "back day"]),
+    ("legs", ["רגליים", "רגלים", "legs", "leg day"]),
+    ("chest", ["חזה", "chest"]),
+    ("arms", ["ידיים", "ידים", "כתפיים", "כתפים", "arms", "arm day", "shoulders"]),
+    ("mobility", ["גמישות", "mobility", "flexibility"]),
+]
+_GYM_WORDS = ["אימון", "מכון", "חדר כושר", "gym", "workout"]
+
+
+def _has_word(title: str, word: str) -> bool:
+    pre = "[והלב]{0,2}" if re.match(r"[֐-׿]", word) else ""
+    return re.search(rf"(?:^|[^֐-׿a-z0-9]){pre}{re.escape(word)}(?=$|[^֐-׿a-z0-9])", title) is not None
+
+
+def sessions_for_title(title: Optional[str]) -> List[str]:
+    """Session keys a calendar title commits to: the named ones, else every strength session for a generic gym title,
+    else none (not a training)."""
+    t = (title or "").strip().lower()
+    if not t:
+        return []
+    named = [key for key, words in _TITLE_WORDS if any(_has_word(t, w) for w in words)]
+    if named:
+        return named
+    return list(STRENGTH_SESSIONS) if any(_has_word(t, w) for w in _GYM_WORDS) else []
 
 
 EXTRA_PREFIX = "x:"  # an exercise the owner added to the workout: "x:<exercise key>", weight + reps

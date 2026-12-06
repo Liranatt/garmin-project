@@ -152,8 +152,52 @@ TEST_CATALOGUE: List[Dict[str, Any]] = [
     # mobility
     _t("sit_and_reach", "mobility", "ישיבה והושטה (גמישות)", "cm", how="מהבוהן: לפני = פלוס, לא מגיע = מינוס."),
 ]
+
+
+# One demonstration video per test (YouTube; each checked to exist via YouTube oEmbed, 2026-12-06), so the owner
+# sees the movement and the equipment before the session. Shown as a link under the item.
+TEST_VIDEOS: Dict[str, Dict[str, str]] = {
+    "pullups_max": {"url": "https://www.youtube.com/watch?v=eGo4IYlbE5g", "channel": "Calisthenicmovement"},
+    "weighted_pullup_5rm": {"url": "https://www.youtube.com/watch?v=qiw24w-MQPw", "channel": "TylerPath"},
+    "row_8rm": {"url": "https://www.youtube.com/watch?v=8c23NBbwLBc", "channel": "Gerardi Performance"},
+    "ring_row_max": {"url": "https://www.youtube.com/watch?v=VQn3aGSUorc", "channel": "Leon Thorley"},
+    "dead_hang_max": {"url": "https://www.youtube.com/watch?v=Nc-JGSZZMAQ", "channel": "Pike Fitness"},
+    "balance_eyes_closed_left": {"url": "https://www.youtube.com/watch?v=zApChixB2MQ", "channel": "Rehab My Patient"},
+    "balance_eyes_closed_right": {"url": "https://www.youtube.com/watch?v=zApChixB2MQ", "channel": "Rehab My Patient"},
+    "ankle_knee_wall_left": {"url": "https://www.youtube.com/watch?v=kbzYML05Vac", "channel": "The Physio Channel"},
+    "ankle_knee_wall_right": {"url": "https://www.youtube.com/watch?v=kbzYML05Vac", "channel": "The Physio Channel"},
+    "deep_squat_hold": {"url": "https://www.youtube.com/watch?v=IHApHfNA2Ag", "channel": "Hinge Health"},
+    "lateral_bounds_30s": {"url": "https://www.youtube.com/watch?v=Hc9_FQgIeeg", "channel": "Nick Brattain"},
+    "squat_5rm": {"url": "https://www.youtube.com/watch?v=iZTxa8NJH2g", "channel": "Jeremy Ethier"},
+    "rdl_5rm": {"url": "https://www.youtube.com/watch?v=3VXmecChYYM", "channel": "Max Euceda"},
+    "bulgarian_max_left": {"url": "https://www.youtube.com/watch?v=Fmjj7wFJWRE", "channel": "The Active Life"},
+    "bulgarian_max_right": {"url": "https://www.youtube.com/watch?v=Fmjj7wFJWRE", "channel": "The Active Life"},
+    "wall_sit_max": {"url": "https://www.youtube.com/watch?v=cWTZ8Am1Ee0", "channel": "Medbridge"},
+    "bench_3_5rm": {"url": "https://www.youtube.com/watch?v=hWbUlkb5Ms4", "channel": "Jeff Nippard"},
+    "incline_db_8rm": {"url": "https://www.youtube.com/watch?v=IP4oeKh1Sd4", "channel": "Max Euceda"},
+    "weighted_dips_5rm": {"url": "https://www.youtube.com/watch?v=bD8z4Jyax90", "channel": "Jacob Juul Hansen"},
+    "dips_max_reps": {"url": "https://www.youtube.com/watch?v=bD8z4Jyax90", "channel": "Jacob Juul Hansen"},
+    "pushups_max": {"url": "https://www.youtube.com/watch?v=IODxDxX7oi4", "channel": "Calisthenicmovement"},
+    "plank_max": {"url": "https://www.youtube.com/watch?v=A2b2EmIg0dA", "channel": "E3 Rehab"},
+    "ohp_5rm": {"url": "https://www.youtube.com/watch?v=KP1sYz2VICk", "channel": "Max Euceda"},
+    "lateral_raise_max": {"url": "https://www.youtube.com/watch?v=pgrWjBfaFe8", "channel": "Colossus Fitness"},
+    "hammer_curl_8rm": {"url": "https://www.youtube.com/watch?v=BRVDS6HVR9Q", "channel": "Buff Dudes Workouts"},
+    "pressdown_10rm": {"url": "https://www.youtube.com/watch?v=_w-HpW70nSQ", "channel": "ScottHermanFitness"},
+    "run_5k_time": {"url": "https://www.youtube.com/watch?v=bSzGtyqP-Qw", "channel": "Fleet Feet"},
+    "hill_sprints_peak_hr": {"url": "https://www.youtube.com/watch?v=6OwwCVSeN8o", "channel": "Ben Parkes"},
+    "swim_400_free": {"url": "https://www.youtube.com/watch?v=AQy_c30lNjI", "channel": "Global Triathlon Network"},
+    "swim_50_free": {"url": "https://www.youtube.com/watch?v=AQy_c30lNjI", "channel": "Global Triathlon Network"},
+    "swim_50_back": {"url": "https://www.youtube.com/watch?v=MrFt6JHii8w", "channel": "Global Triathlon Network"},
+    "swim_50_breast": {"url": "https://www.youtube.com/watch?v=EElzlIMjk_c", "channel": "Global Triathlon Network"},
+    "swim_50_fly": {"url": "https://www.youtube.com/watch?v=x-CB6aD4S2s", "channel": "Global Triathlon Network"},
+    "sit_and_reach": {"url": "https://www.youtube.com/watch?v=Br6be7YEmKM", "channel": "PolyFit CP"},
+}
+
 _TEST_BY_KEY: Dict[str, Dict[str, Any]] = {}
 for _c in TEST_CATALOGUE:
+    _c["video"] = TEST_VIDEOS.get(_c["key"])
+    for _e in _c["extras"]:
+        _e["video"] = TEST_VIDEOS.get(_e["key"])
     _TEST_BY_KEY[_c["key"]] = _c
     for _e in _c["extras"]:
         _TEST_BY_KEY[_e["key"]] = {"key": _e["key"], "unit": _e["unit"], "parent": _c["key"]}

@@ -554,6 +554,25 @@ def test_refresh_endpoint_and_week_and_today(client, env):
     assert client.get("/api/v1/schedule/day", params={"date": "garbage"}).status_code == 400
 
 
+def test_google_event_named_after_a_session_is_a_training_commitment(client, env):
+    write_cal(env, [jev("r1", "2026-12-08T20:15+02:00", "2026-12-08T21:00+02:00", "ריצה"),
+                    jev("x1", "2026-12-08T12:00+02:00", "2026-12-08T13:00+02:00", "Lunch")])
+    client.post("/api/v1/schedule/refresh")
+    day = client.get("/api/v1/schedule/week", params={"start": "2026-12-07"}).json()["days"][1]
+    ev = {e["title"]: e for e in day["events"]}
+    assert ev["ריצה"]["training_for"] == ["running"] and ev["ריצה"]["workout"] is None
+    assert "training_for" not in ev["Lunch"]
+    from src.coach.workout_schema import ensure_workout_schema
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        ensure_workout_schema(cur)
+        cur.execute("INSERT INTO workouts (date, session_key) VALUES ('2026-12-08', 'running')")
+    day = client.get("/api/v1/schedule/week", params={"start": "2026-12-07"}).json()["days"][1]
+    run = next(e for e in day["events"] if e["title"] == "ריצה")
+    assert run["workout"]["session_key"] == "running"
+
+
 def test_auto_refresh_picks_up_changed_file(client, env):
     write_cal(env, [jev("a", "2026-12-07T10:00+02:00", "2026-12-07T11:00+02:00")])
     assert client.get("/api/v1/schedule/day", params={"date": "2026-12-07"}).json()["totals"]["busy_min"] == 60

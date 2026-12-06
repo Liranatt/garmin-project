@@ -120,12 +120,20 @@ def _days(first: date, n: int) -> Dict[str, Any]:
         wmap = _workouts_by_day(cur, first, last)
     events = merge_sources(google, sf.events_between(first, last, tz), mine, tz)
     days = [av.compute_day(first + timedelta(days=i), events, places) for i in range(n)]
+    from ..coach.workouts import sessions_for_title
+
     for d in days:
         ws = wmap.get(d["date"], [])
         d["workouts"] = ws
         for e in d["events"]:  # a training entry carries the workout planned in it that day
             if e.get("source") == "mine":
                 e["workout"] = next((w for w in ws if w["schedule_event_id"] == e.get("id")), None)
+            elif not e.get("all_day"):  # Google/study event named after a session ("ריצה", "אימון גב")
+                fits = sessions_for_title(e.get("title"))
+                if fits:
+                    e["training_for"] = fits
+                    e["workout"] = next((w for w in ws if w["session_key"] in fits and not w["schedule_event_id"]),
+                                        None)
     return {"days": days, "calendar": cal}
 
 
