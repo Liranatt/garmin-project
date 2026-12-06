@@ -87,10 +87,10 @@ def add_photos(cur, photos: List[images.Ingested]) -> Dict[str, Any]:
             meal_id = cur.fetchone()["id"]
         for p in group:
             rel = images.store(p)
-            cur.execute(
-                """INSERT INTO meal_photos (meal_id, path, sha256, taken_at, width, height)
-                   VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (sha256) DO NOTHING""",
-                (meal_id, rel, p.sha256, p.taken_at, p.width, p.height),
+            cur.execute(  # the photo keeps its own caption: the analyzer needs to know which text is which photo
+                """INSERT INTO meal_photos (meal_id, path, sha256, taken_at, width, height, caption)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (sha256) DO NOTHING""",
+                (meal_id, rel, p.sha256, p.taken_at, p.width, p.height, (p.caption or "").strip() or None),
             )
             if cur.rowcount:
                 added += 1

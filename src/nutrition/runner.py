@@ -49,8 +49,10 @@ def analyze_one(backend: VisionBackend, meal_id: int) -> str:
     with db.cursor() as cur:
         cur.execute("SELECT * FROM meals WHERE id = %s", (meal_id,))
         meal = cur.fetchone()
-        cur.execute("SELECT path FROM meal_photos WHERE meal_id = %s ORDER BY taken_at, id", (meal_id,))
-        rels = [r["path"] for r in cur.fetchall()]
+        cur.execute("SELECT path, caption FROM meal_photos WHERE meal_id = %s ORDER BY taken_at, id", (meal_id,))
+        photo_rows = cur.fetchall()
+        rels = [r["path"] for r in photo_rows]
+        photo_captions = [r.get("caption") for r in photo_rows]
         locked = _locked_items(cur, meal_id)
         known = _known_foods(cur, meal_id)
     model = getattr(backend, "model", None)
@@ -61,7 +63,7 @@ def analyze_one(backend: VisionBackend, meal_id: int) -> str:
             backend, paths, caption=meal["caption"], answer=meal["answer"],
             prior_question=meal["clarifying_question"], locked_items=locked,
             eaten_at=meal["eaten_at"].astimezone(images.local_tz()).strftime("%Y-%m-%d %H:%M"),
-            known_foods=known,
+            known_foods=known, photo_captions=photo_captions,
         )
     except Exception as e:  # per-meal isolation
         log.warning("meal %s failed: %s", meal_id, e)

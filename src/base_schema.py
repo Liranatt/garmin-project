@@ -211,8 +211,11 @@ CREATE TABLE IF NOT EXISTS meal_photos (
     sha256 TEXT NOT NULL UNIQUE,
     taken_at TIMESTAMPTZ,
     width INTEGER,
-    height INTEGER
+    height INTEGER,
+    caption TEXT
 );
+
+ALTER TABLE meal_photos ADD COLUMN IF NOT EXISTS caption TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_meal_photos_meal ON meal_photos(meal_id);
 

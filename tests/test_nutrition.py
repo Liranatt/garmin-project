@@ -253,10 +253,33 @@ def test_per_meal_failure_marks_failed_and_continues(client):
     assert runner.analyze_pending(FakeBackend([GOOD]))["estimated"] == 1
 
 
+def test_each_photo_keeps_its_caption_and_the_analyzer_gets_them_in_order(client):
+    from src.nutrition import db
+
+    mid = upload(client, [(0, 31, "2 eggs, a can of tuna"), (1, 32, ""), (2, 33, "the juice's values")]).json()["meals"][0]["id"]
+    with db.cursor() as cur:
+        cur.execute("SELECT caption FROM meal_photos WHERE meal_id = %s ORDER BY taken_at, id", (mid,))
+        assert [r["caption"] for r in cur.fetchall()] == ["2 eggs, a can of tuna", None, "the juice's values"]
+    be = FakeBackend([GOOD])
+    runner.analyze_pending(be)
+    p = be.prompts[0]
+    i1, i2, i3 = p.index("Photo 1: "), p.index("Photo 2: "), p.index("Photo 3: ")
+    assert i1 < p.index('Caption: "2 eggs, a can of tuna"') < i2 < p.index("Caption: (none)") < i3 < p.index('Caption: "the juice\'s values"')
+    assert "caption for the whole meal" not in p  # the meal caption is only the photo captions joined
+
+
 def test_caption_is_source_of_truth_in_prompt():
     p = analyzer.build_prompt(["/x/a.jpg"], caption="2 slices cottage-cheese bread")
-    assert '"2 slices cottage-cheese bread"' in p and "SOURCE OF TRUTH" in p and "Never replace a captioned food" in p
+    assert '"2 slices cottage-cheese bread"' in p and "SOURCE OF TRUTH" in p and "never replace a captioned food" in p
+    assert "Add nothing the owner did not write" in p and "in Hebrew" in p
+    assert "hidden calories" not in p.lower()
     assert "SOURCE OF TRUTH" not in analyzer.build_prompt(["/x/a.jpg"])
+    # a meal caption the owner wrote on top of the photo captions is kept as its own line
+    p = analyzer.build_prompt(["/x/a.jpg", "/x/b.jpg"], caption="a; b; and a coffee", photo_captions=["a", "b"])
+    assert 'caption for the whole meal: "a; b; and a coffee"' in p
+    # labels: row/column reading, mg rows, the owner's number wins after a re-read
+    for q in (p, analyzer.build_prompt(["/x/a.jpg"])):
+        assert "row by row" in q and "mg" in q and "use the owner's number" in q
     known = [{"name": "house bread", "kcal": 240.0, "protein_g": 12.0}]
     p = analyzer.build_prompt(["/x/a.jpg"], known_foods=known)
     assert "per 100 g" in p and '"house bread"' in p and "240.0" in p
