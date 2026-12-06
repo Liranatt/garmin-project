@@ -292,7 +292,8 @@ the right Israel hour continue:
 | --- | --- | --- |
 | `ops/nightly.sh morning` | daily 06:30 | `sync` (last 3 days), calendar refresh, debriefs for new workouts, then `analyze` without the email |
 | `ops/nightly.sh pulse` | hourly 08:15-21:15 | `sync` (today), calendar refresh, debriefs for new workouts, coach notes for answered debriefs (Claude runs only when there is one) |
-| `ops/nightly.sh meals` | daily 22:30 | meal-photo analysis, coach notes |
+| `ops/nightly.sh meal-check` | every 5 min, 06:00-23:59 | meal-photo analysis minutes after upload (the api container has no Claude CLI, so "analyze now" on the site queues the meal for this job); silent and no Claude call when nothing waits |
+| `ops/nightly.sh meals` | daily 22:30 | leftover meal-photo analysis, coach notes |
 | `ops/nightly.sh weekly` | Sunday 07:00 | `sync` for 7 days, then `analyze` with the weekly email |
 | `ops/calendar_pull.sh` | every 15 min, 06:00-23:59 | the study pipeline's Google Calendar pull (one copy of the calendar; the api re-reads it when it changes) |
 

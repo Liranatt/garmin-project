@@ -93,7 +93,7 @@ ski trip end of February (dates in the intake answers).
 `ops/setup.sh init|garmin|claude|up|cron`, then `ops/migrate_from_local.md`
 (pg_dump local `garmin` db → compose db; copy `data/raw/fit`, `data/photos`).
 Done when: `http://127.0.0.1:8098/` on the server shows live data, cron runs morning
-sync (06:30), pulse (hourly 08:15–21:15), meals (22:30) and weekly (Sun 07:00) jobs, logs
+sync (06:30), pulse (hourly 08:15–21:15), meal-check (every 5 min), meals (22:30) and weekly (Sun 07:00) jobs, logs
 under `logs/`. Check that `~/study/cs/study-briefing/catalog/calendar/upcoming.json` exists
 (study `setup.sh calendar`) so `api` sees it at `/study-calendar`; set `DEBRIEF_START_DATE`
 to the go-live date in `.env`.
@@ -197,8 +197,13 @@ range; report ranges, not false precision), the test-week results, and set re-te
   (`src/fit_activity.py` `_EXTRA_EXERCISES`).
 - `run_sql_query` should run as a read-only DB role.
 - Weight only reaches the DB when the sync job runs (now hourly during the day via `pulse`).
-- The api container has no Claude CLI, so on the server "analyze now" for meals and coach
-  notes only run from the `meals` / `coach` jobs, not on demand from the site.
+- The api container has no Claude CLI. Meals: "analyze now" answers `deferred` and the
+  `meal-check` cron (every 5 min) analyzes them, so nothing waits for the night. Coach notes
+  run from `pulse` / `meals`. Claude use on the server: Sonnet (`MEAL_MODEL`,
+  `DEBRIEF_MODEL`), one call per meal and per answered debrief; the morning/weekly
+  `analyze` is statistics only (Gemini agents off without `GOOGLE_API_KEY`).
+- Deploys: `ops/*.sh` are mode 100755 in git; a pull that rewrote nightly.sh once left it
+  non-executable for cron.
 - The meal analyzer's advisory lock is database-wide: two test runs against the same DB at
   the same time make meal tests flaky. Run one pytest at a time.
 - Portfolio repo `garmin/index.html` (public page) has an unpushed redesign; the private
