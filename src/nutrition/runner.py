@@ -19,6 +19,31 @@ def _locked_items(cur, meal_id: int) -> List[dict]:
     return [dict(r) for r in cur.fetchall()]
 
 
+KNOWN_FOODS_DAYS = 180
+KNOWN_FOODS_MAX = 40
+
+
+def _known_foods(cur, meal_id: int) -> List[dict]:
+    """The owner's corrected items from other meals (latest per name), as values per 100 g, so a correction made
+    once (a home recipe, a product) carries into later analyses."""
+    cur.execute(
+        """SELECT name, grams, kcal, protein_g, carbs_g, fat_g, fiber_g FROM (
+             SELECT DISTINCT ON (lower(i.name)) i.name, i.grams, i.kcal, i.protein_g, i.carbs_g, i.fat_g,
+                    i.fiber_g, m.eaten_at
+             FROM meal_items i JOIN meals m ON m.id = i.meal_id
+             WHERE i.source = 'user_edit' AND i.grams > 0 AND i.kcal IS NOT NULL AND m.id <> %s
+               AND m.eaten_at > NOW() - make_interval(days => %s)
+             ORDER BY lower(i.name), m.eaten_at DESC, i.id DESC) k
+           ORDER BY eaten_at DESC LIMIT %s""",
+        (meal_id, KNOWN_FOODS_DAYS, KNOWN_FOODS_MAX))
+    out = []
+    for r in cur.fetchall():
+        f = 100.0 / float(r["grams"])
+        out.append({"name": r["name"], **{k: round(float(r[k]) * f, 1) for k in
+                                         ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g") if r[k] is not None}})
+    return out
+
+
 def analyze_one(backend: VisionBackend, meal_id: int) -> str:
     """Analyze one pending meal. Returns the final status ('estimated' or 'failed')."""
     with db.cursor() as cur:
@@ -27,6 +52,7 @@ def analyze_one(backend: VisionBackend, meal_id: int) -> str:
         cur.execute("SELECT path FROM meal_photos WHERE meal_id = %s ORDER BY taken_at, id", (meal_id,))
         rels = [r["path"] for r in cur.fetchall()]
         locked = _locked_items(cur, meal_id)
+        known = _known_foods(cur, meal_id)
     model = getattr(backend, "model", None)
     try:
         paths = [images.analysis_path(r) for r in rels]
@@ -35,6 +61,7 @@ def analyze_one(backend: VisionBackend, meal_id: int) -> str:
             backend, paths, caption=meal["caption"], answer=meal["answer"],
             prior_question=meal["clarifying_question"], locked_items=locked,
             eaten_at=meal["eaten_at"].astimezone(images.local_tz()).strftime("%Y-%m-%d %H:%M"),
+            known_foods=known,
         )
     except Exception as e:  # per-meal isolation
         log.warning("meal %s failed: %s", meal_id, e)

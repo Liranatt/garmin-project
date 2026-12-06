@@ -253,6 +253,37 @@ def test_per_meal_failure_marks_failed_and_continues(client):
     assert runner.analyze_pending(FakeBackend([GOOD]))["estimated"] == 1
 
 
+def test_caption_is_source_of_truth_in_prompt():
+    p = analyzer.build_prompt(["/x/a.jpg"], caption="2 slices cottage-cheese bread")
+    assert '"2 slices cottage-cheese bread"' in p and "SOURCE OF TRUTH" in p and "Never replace a captioned food" in p
+    assert "SOURCE OF TRUTH" not in analyzer.build_prompt(["/x/a.jpg"])
+    known = [{"name": "house bread", "kcal": 240.0, "protein_g": 12.0}]
+    p = analyzer.build_prompt(["/x/a.jpg"], known_foods=known)
+    assert "per 100 g" in p and '"house bread"' in p and "240.0" in p
+    assert "corrected in earlier meals" not in analyzer.build_prompt(["/x/a.jpg"])
+
+
+def test_owner_corrections_carry_into_later_analyses(client):
+    """A food the owner corrected once (e.g. a home recipe) reaches the prompt of later meals, per 100 g."""
+    upload(client, [(0, 41, "house bread"), (180, 42, "house bread again")])
+    runner.analyze_pending(FakeBackend([GOOD, GOOD]))
+    day = client.get("/api/v1/nutrition/day", params={"date": "2030-05-17"}).json()["meals"]
+    first, second = sorted(day, key=lambda m: m["eaten_at"])
+    a = next(i for i in first["items"] if i["name"] == "item a")
+    client.patch(f"/api/v1/meals/{first['id']}/items/{a['id']}",
+                 json={"name": "לחם קוטג' של אמא", "grams": 80, "kcal": 200, "protein_g": 10})
+    client.post(f"/api/v1/meals/{second['id']}/reanalyze")
+    be = FakeBackend([GOOD])
+    assert runner.analyze_pending(be)["estimated"] == 1
+    prompt = be.prompts[0]
+    assert "corrected in earlier meals" in prompt
+    known = json.loads(prompt.split("keep the owner's name for it:\n", 1)[1].split("\n", 1)[0])
+    bread = next(k for k in known if k["name"] == "לחם קוטג' של אמא")
+    assert bread["kcal"] == 250.0 and bread["protein_g"] == 12.5
+    # the meal's own items never count as "known": only other meals' corrections
+    assert all(k["name"] != "item b" for k in known)
+
+
 def test_item_edit_locks_rescales_and_audits(client, env):
     mid = seed_estimated(client)
     a = client.get(f"/api/v1/meals/{mid}").json()["items"][0]

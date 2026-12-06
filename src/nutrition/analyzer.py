@@ -117,7 +117,8 @@ SCHEMA_HELP = """{
 
 def build_prompt(photo_paths: List[str], caption: Optional[str] = None, answer: Optional[str] = None,
                  prior_question: Optional[str] = None, locked_items: Optional[List[dict]] = None,
-                 eaten_at: Optional[str] = None, correction: Optional[str] = None) -> str:
+                 eaten_at: Optional[str] = None, correction: Optional[str] = None,
+                 known_foods: Optional[List[dict]] = None) -> str:
     lines = [
         "Analyze this meal/snack/drink from the photos below (one eating occasion).",
         "Photos (Read each one):",
@@ -126,7 +127,16 @@ def build_prompt(photo_paths: List[str], caption: Optional[str] = None, answer: 
     if eaten_at:
         lines.append(f"Local time eaten: {eaten_at}")
     if caption:
-        lines.append(f'User caption: "{caption}"')
+        lines += [
+            f'User caption: "{caption}"',
+            "The caption is the owner's own description and it is the SOURCE OF TRUTH for what was eaten: "
+            "the foods, their kind (e.g. a home-made bread named in the caption), counts, products and cooking "
+            "fat. Never replace a captioned food with what it looks like in the photo, and name the item the "
+            "way the caption does (same language). Use the photos only to size portions the caption does not "
+            "state, to read labels, and to add items the caption does not mention. For a home-made dish named "
+            "in the caption, estimate it from a typical recipe for that dish (source \"recipe\") and say which "
+            "recipe assumptions you used in notes.",
+        ]
     if prior_question and answer:
         lines.append(f'You previously asked: "{prior_question}"')
     if answer:
@@ -157,6 +167,14 @@ def build_prompt(photo_paths: List[str], caption: Optional[str] = None, answer: 
             "These items are already fixed by the user. Do NOT include them in your output "
             "and do not double count them:",
             json.dumps(locked_items, ensure_ascii=False),
+        ]
+    if known_foods:
+        lines += [
+            "",
+            "Foods the owner corrected in earlier meals, values per 100 g (their own recipes and products). "
+            "When this meal has one of them, use these values scaled to the grams eaten, source \"recipe\", "
+            "and keep the owner's name for it:",
+            json.dumps(known_foods, ensure_ascii=False),
         ]
     lines += ["", "Output schema:", SCHEMA_HELP]
     if correction:
@@ -234,8 +252,8 @@ def default_backend() -> VisionBackend:
 
 def analyze_meal(backend: VisionBackend, photo_paths: List[Path], *, caption: Optional[str] = None,
                  answer: Optional[str] = None, prior_question: Optional[str] = None,
-                 locked_items: Optional[List[dict]] = None, eaten_at: Optional[str] = None
-                 ) -> MealAnalysis:
+                 locked_items: Optional[List[dict]] = None, eaten_at: Optional[str] = None,
+                 known_foods: Optional[List[dict]] = None) -> MealAnalysis:
     """Run the backend; one retry when the output is not valid JSON for the schema."""
     if not photo_paths:
         raise AnalysisError("meal has no photos")
@@ -244,7 +262,8 @@ def analyze_meal(backend: VisionBackend, photo_paths: List[Path], *, caption: Op
     correction = None
     last_err = ""
     for attempt in range(2):
-        prompt = build_prompt(paths, caption, answer, prior_question, locked_items, eaten_at, correction)
+        prompt = build_prompt(paths, caption, answer, prior_question, locked_items, eaten_at, correction,
+                              known_foods)
         text = backend.complete(prompt, SYSTEM_PROMPT, photo_dir)
         try:
             result = parse_analysis(text)
