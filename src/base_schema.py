@@ -27,6 +27,7 @@ _INT = {
     "awake_sleep_sec", "sleep_score", "awake_count", "body_battery_change", "total_steps",
     "step_goal", "bb_charged", "bb_drained", "bb_peak", "bb_low", "moderate_intensity_min",
     "vigorous_intensity_min", "intensity_goal", "training_readiness", "weight_grams",
+    "kcal_total", "kcal_resting", "kcal_active",
 }
 
 # Columns added later by garmin_merge.py (kept here so a fresh DB has them too).
@@ -378,12 +379,24 @@ CREATE INDEX IF NOT EXISTS idx_bb_events_date ON body_battery_events(date DESC);
 )
 
 
+# Columns added after the first release: CREATE TABLE IF NOT EXISTS does not add them to an
+# existing table, so each one also gets an idempotent ALTER.
+DAILY_ADDED_INT_COLS = ["kcal_total", "kcal_resting", "kcal_active"]
+
+
+def ensure_daily_metrics_columns(cur) -> None:
+    """Add later daily_metrics columns to an existing table (idempotent)."""
+    for c in DAILY_ADDED_INT_COLS:
+        cur.execute(f"ALTER TABLE daily_metrics ADD COLUMN IF NOT EXISTS {c} INTEGER")
+
+
 def bootstrap_base_schema(cur) -> None:
     """Create daily_metrics / activities / body_battery_events (idempotent)."""
     for stmt in BASE_SCHEMA_SQL.split(";"):
         stmt = stmt.strip()
         if stmt:
             cur.execute(stmt)
+    ensure_daily_metrics_columns(cur)
 
 
 def ensure_nutrition_schema(cur) -> None:

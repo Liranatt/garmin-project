@@ -66,7 +66,15 @@ DAILY_COLS = [
     "tr_recovery_pct", "tr_hrv_weekly_avg", "tr_hrv_pct", "tr_stress_history_pct",
     "tr_acwr_pct", "tr_sleep_history_pct", "tr_acute_load", "tr_level",
     "weight_grams", "weight_kg", "hydration_goal_ml", "hydration_value_ml", "sweat_loss_ml",
+    "kcal_total", "kcal_resting", "kcal_active",
 ]
+
+def _int_or_none(v: Any) -> Optional[int]:
+    try:
+        return None if v is None else int(round(float(v)))
+    except (TypeError, ValueError):
+        return None
+
 
 ACTIVITY_COLS = [
     "activity_id", "date", "start_time_local", "name", "type_key", "duration", "elapsed_duration",
@@ -268,10 +276,15 @@ class EnhancedGarminDataFetcher:
             return res
 
         import psycopg2  # lazy: not needed in local mode
+        try:
+            from .base_schema import ensure_daily_metrics_columns
+        except ImportError:
+            from base_schema import ensure_daily_metrics_columns
         log.info("Writing results to database...")
         with psycopg2.connect(self.conn_str) as conn:
             conn.autocommit = True
             with conn.cursor() as cur:
+                ensure_daily_metrics_columns(cur)  # idempotent: live DBs gain new columns on the next sync
                 return {
                     "daily_metrics": self._upsert_daily_metrics(cur, daily),
                     "activities": self._upsert_activities(cur, self._last_data.get("activities")),
@@ -578,7 +591,10 @@ class EnhancedGarminDataFetcher:
                 body_battery_change=sleep_evt.get("bodyBatteryImpact") if sleep_evt else None,
                 hydration_goal_ml=_get(s, "hydration", "goalInMl"),
                 hydration_value_ml=_get(s, "hydration", "consumedInMl"),
-                sweat_loss_ml=_get(s, "hydration", "sweatLossInMl"))
+                sweat_loss_ml=_get(s, "hydration", "sweatLossInMl"),
+                kcal_total=_int_or_none(_get(s, "calories", "burnedTotal")),
+                kcal_resting=_int_or_none(_get(s, "calories", "burnedResting")),
+                kcal_active=_int_or_none(_get(s, "calories", "burnedActive")))
             for key, src in (("rest_stress_sec", "restDurationInMillis"), ("low_stress_sec", "lowStressDurationInMillis"),
                              ("medium_stress_sec", "mediumStressDurationInMillis"),
                              ("high_stress_sec", "highStressDurationInMillis")):

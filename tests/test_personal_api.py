@@ -102,6 +102,7 @@ RAW = {
         "bodyBattery": {"minValue": 17, "maxValue": 74, "chargedValue": 47, "drainedValue": 61,
                         "activityEvents": [{"eventType": "SLEEP", "bodyBatteryImpact": 44}]},
         "hydration": {"goalInMl": 3550, "consumedInMl": 500},
+        "calories": {"burnedResting": 1700, "burnedActive": 450, "burnedTotal": 2150},
     }],
     "steps": [{"calendarDate": "2026-11-28", "totalSteps": 6207, "totalDistance": 5239, "stepGoal": 5080}],
     "stress": [{"calendarDate": "2026-11-28", "values": {"overallStressLevel": 24, "restStressDuration": 100}}],
@@ -135,6 +136,7 @@ class TestBuildRows:
         assert r["stress_level"] == 24
         assert r["bb_charged"] == 47 and r["bb_peak"] == 80 and r["bb_low"] == 30
         assert r["body_battery_change"] == 44
+        assert (r["kcal_total"], r["kcal_resting"], r["kcal_active"]) == (2150, 1700, 450)
         assert r["sleep_score"] == 71 and r["sleep_score_qualifier"] == "FAIR"
         assert r["deep_sleep_pct"] == 38.6
         assert r["sleep_start_local"].startswith("2026-")
@@ -160,3 +162,17 @@ class TestBuildRows:
             {"activityId": 1, "startTimeLocal": "2026-12-04 15:17:23", "activityName": "Strength",
              "activityType": {"typeKey": "strength_training"}, "duration": 600.0, "averageHR": 118.0}])
         assert df.loc[0, "type_key"] == "strength_training" and df.loc[0, "date"] == "2026-12-04"
+
+
+def test_calorie_columns_in_schema():
+    from src import base_schema
+    sql = base_schema.BASE_SCHEMA_SQL
+    for c in ("kcal_total", "kcal_resting", "kcal_active"):
+        assert f"{c} INTEGER" in sql
+        assert c in base_schema.DAILY_ADDED_INT_COLS
+
+
+def test_calorie_parse_missing_block():
+    f = EnhancedGarminDataFetcher.__new__(EnhancedGarminDataFetcher)
+    daily = f._build_daily_rows({"daily_summaries": [{"calendarDate": "2026-11-30", "calories": {}, "movement": {"steps": {"value": 10}}}]})
+    assert "kcal_total" not in daily["2026-11-30"]
