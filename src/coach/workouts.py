@@ -228,6 +228,13 @@ def link_activities(cur) -> int:
                     "WHERE s.workout_id = workouts.id AND s.done) THEN NOW() END) WHERE id = %s",
                     (act["activity_id"], w["id"]))
         linked += 1
+    # The watch recording is the record of a run, swim, pilates class or ski routine: once linked, the session is
+    # done even if nothing was ticked on the site (e.g. a run that was not the planned test). Strength sessions keep
+    # waiting for the owner's logged sets, which decide what was done.
+    cardio = [k for k in ACTIVITY_LIKE if k not in STRENGTH_SESSIONS]
+    cur.execute("UPDATE workouts SET status = 'done', completed_at = COALESCE(completed_at, NOW()), "
+                "updated_at = NOW() WHERE status = 'planned' AND activity_id IS NOT NULL AND session_key = ANY(%s)",
+                (cardio,))
     return linked
 
 

@@ -300,6 +300,33 @@ def test_ski_routine_links_to_the_watch_hiit_and_counts_no_test(client):
     assert next(s for s in got["sets"] if s["item_key"] == "ski_b_skater")["reps"] == 24
 
 
+def test_a_recorded_run_counts_as_done_but_strength_waits_for_logged_sets(client):
+    from src.coach import workouts as wkm
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO activities (activity_id, date, start_time_local, activity_type, duration_sec, "
+                    "average_hr) VALUES (41, %s, %s, 'running', 1800, 140), (42, %s, %s, 'strength_training', 3000, 110)",
+                    (D, datetime(2030, 5, 6, 20, 40), D, datetime(2030, 5, 6, 12, 0)))
+    run = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "running"}).json()
+    back = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "back"}).json()
+    with db.cursor() as cur:
+        assert wkm.link_activities(cur) == 2
+        cur.execute("SELECT id, activity_id, status, completed_at FROM workouts WHERE id = ANY(%s)", ([run["id"], back["id"]],))
+        rows = {r["id"]: r for r in cur.fetchall()}
+    assert rows[run["id"]]["activity_id"] == 41 and rows[run["id"]]["status"] == "done"
+    assert rows[run["id"]]["completed_at"] is not None
+    assert rows[back["id"]]["activity_id"] == 42 and rows[back["id"]]["status"] == "planned"  # no sets logged yet
+    got = client.get(f"/api/v1/workouts/{run['id']}").json()
+    assert got["status"] == "done" and got["progress"] == {"done": 0, "required": 1}  # the 5 km test itself was not run
+    # an already linked run that is still planned (linked before this rule) is completed on the next pass too
+    with db.cursor() as cur:
+        cur.execute("UPDATE workouts SET status = 'planned', completed_at = NULL WHERE id = %s", (run["id"],))
+        assert wkm.link_activities(cur) == 0
+        cur.execute("SELECT status FROM workouts WHERE id = %s", (run["id"],))
+        assert cur.fetchone()["status"] == "done"
+
+
 def test_start_time_is_stored_and_gives_an_end(client):
     w = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "back", "start_time": "18:00"}).json()
     assert w["start_time"] == "18:00" and w["end_time"] == "18:50"
