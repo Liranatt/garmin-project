@@ -28,6 +28,7 @@ log = logging.getLogger("garmin_personal_api")
 BASE_URL = "https://personal.connectapi.garmin.com"
 TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token"
 MAX_RANGE_DAYS = 28
+AUTH_RETRY_WAITS = (5, 20, 60)  # seconds between token-exchange attempts on 429 / 5xx / network errors
 
 
 class GarminAPIError(Exception):
@@ -84,15 +85,27 @@ class GarminPersonalAPI:
 
     # ── auth ──────────────────────────────────────────────────
     def authenticate(self) -> None:
-        """Exchange the API key for a JWT (cached in memory)."""
-        try:
-            resp = self.session.post(
-                self.base_url + TOKEN_PATH,
-                headers={"Authorization": f"ApiKey {self.api_key}"},
-                timeout=self.timeout,
-            )
-        except requests.RequestException as e:
-            raise GarminAPIError(f"Token exchange failed: {type(e).__name__}") from e
+        """Exchange the API key for a JWT (cached in memory). A network error, 429 or 5xx is retried after
+        AUTH_RETRY_WAITS seconds (Garmin answered 504 for the 06:30 sync once; the next hour was fine)."""
+        resp = None
+        for attempt, wait in enumerate((0, *AUTH_RETRY_WAITS)):
+            if wait:
+                log.warning("Garmin token exchange failed (%s); retrying in %ss",
+                            resp.status_code if resp is not None else "network error", wait)
+                time.sleep(wait)
+            try:
+                resp = self.session.post(
+                    self.base_url + TOKEN_PATH,
+                    headers={"Authorization": f"ApiKey {self.api_key}"},
+                    timeout=self.timeout,
+                )
+            except requests.RequestException as e:
+                if attempt == len(AUTH_RETRY_WAITS):
+                    raise GarminAPIError(f"Token exchange failed: {type(e).__name__}") from e
+                resp = None
+                continue
+            if resp.status_code != 429 and resp.status_code < 500:
+                break
         if resp.status_code in (401, 403):
             raise GarminAuthError(
                 f"Garmin rejected the API key (HTTP {resp.status_code}). The key may be expired - "

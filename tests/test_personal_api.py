@@ -45,6 +45,28 @@ class TestClient:
         with pytest.raises(GarminAuthError, match="expired"):
             _client(s).authenticate()
 
+    def test_token_exchange_retries_transient_errors(self, monkeypatch):
+        import requests
+
+        import garmin_personal_api as gpa
+
+        monkeypatch.setattr(gpa, "AUTH_RETRY_WAITS", (0, 0, 0))
+        s = MagicMock()
+        s.post.side_effect = [_resp(504), requests.ConnectionError("down"), _resp(200, text="jwt")]
+        c = _client(s)
+        c.authenticate()
+        assert c._jwt == "jwt" and s.post.call_count == 3
+        s = MagicMock()
+        s.post.return_value = _resp(503)
+        with pytest.raises(GarminAPIError, match="HTTP 503"):
+            _client(s).authenticate()
+        assert s.post.call_count == 4  # first try + 3 retries
+        s = MagicMock()
+        s.post.return_value = _resp(401)
+        with pytest.raises(GarminAuthError):
+            _client(s).authenticate()
+        assert s.post.call_count == 1  # a rejected key is not retried
+
     def test_reauth_once_on_401(self):
         s = MagicMock()
         s.post.side_effect = [_resp(200, text="jwt1"), _resp(200, text="jwt2")]
