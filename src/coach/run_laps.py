@@ -18,9 +18,11 @@ log = logging.getLogger("coach.run_laps")
 TINY_LAP_M = 150.0
 TINY_LAP_S = 40.0
 ROLLING_S = 10.0           # window for the rolling speed
-SLOW_FRACTION = 0.75       # slowdown = rolling speed below this share of the lap's average speed
+SLOW_FRACTION = 0.8        # slowdown = rolling speed below this share of the lap's average speed
 SLOW_MIN_S = 5.0           # ... for at least this long
-EDGE_M = 100.0             # ignore the first and last stretch of the run
+START_EDGE_M = 300.0       # ignore the start (getting up to speed) ...
+END_EDGE_M = 100.0         # ... and the last stretch of the run
+AFTER_MANUAL_S = 30.0      # a lap the athlete pressed starts a planned pace change: skip its first seconds
 MAX_SLOWDOWNS = 3
 STOPPED_MS = 0.3           # below this speed there is no meaningful pace
 
@@ -117,32 +119,36 @@ def _slowdowns(laps: Sequence[Dict[str, Any]], built: List[Dict[str, Any]], spee
         return len(bounds) - 1
 
     events: List[Dict[str, Any]] = []
-    cur: List[int] = []
+    cur: List[Tuple[int, float]] = []  # (point index, rolling speed)
 
     def close() -> None:
         if not cur:
             return
-        t0, t1 = pts[cur[0]][0], pts[cur[-1]][0]
+        t0, t1 = pts[cur[0][0]][0], pts[cur[-1][0]][0]
         secs = t1 - t0 + step
         if secs >= SLOW_MIN_S:
-            vals = [pts[k][2] for k in cur]
-            mean_v = sum(vals) / len(vals)
-            events.append({"at_km": round(pts[cur[0]][1] / 1000.0, 2), "seconds": int(round(secs)),
-                           "pace_str": pace_str(1000.0 / mean_v) if mean_v >= STOPPED_MS else None})
+            slowest = min(v for _, v in cur)  # the slowest 10-second pace inside the stretch
+            stopped = slowest < STOPPED_MS
+            events.append({"at_km": round(pts[cur[0][0]][1] / 1000.0, 2), "seconds": int(round(secs)),
+                           "pace_str": None if stopped else pace_str(1000.0 / slowest), "stopped": stopped})
         cur.clear()
 
     lo = 0
+    lap_start_t: Dict[int, float] = {}
     for k, (t, d, _) in enumerate(pts):
         while pts[lo][0] <= t - ROLLING_S:
             lo += 1
         window = pts[lo:k + 1]
         rolling = sum(p[2] for p in window) / len(window)
         li = lap_index(d)
+        lap_start_t.setdefault(li, t)
+        after_manual = (li > 0 and str(laps[li - 1].get("lap_trigger")) == "manual"
+                        and t - lap_start_t[li] < AFTER_MANUAL_S)
         avg = speeds[li] if li < len(speeds) else None
-        slow = (avg is not None and not built[li]["tiny"] and EDGE_M <= d <= total - EDGE_M
-                and rolling < SLOW_FRACTION * avg)
+        slow = (avg is not None and not built[li]["tiny"] and not after_manual
+                and START_EDGE_M <= d <= total - END_EDGE_M and rolling < SLOW_FRACTION * avg)
         if slow:
-            cur.append(k)
+            cur.append((k, rolling))
         else:
             close()
     close()

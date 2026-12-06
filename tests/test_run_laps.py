@@ -57,18 +57,32 @@ def test_slowdown_found_with_position_and_length():
     s = res["slowdowns"][0]
     assert 1.45 <= s["at_km"] <= 1.55
     assert 5 <= s["seconds"] <= 25
-    assert s["pace_str"] is not None and s["pace_str"] > "5:00"  # slower than the lap's 4:19
+    assert s["stopped"] is False and _sec(s["pace_str"]) > _sec("5:00")  # slower than the lap's 4:19
 
 
-def test_stop_shows_slow_pace_and_edges_are_ignored():
-    # a stop in the first 100 m and one in the last 100 m are ignored; a mid-run stop shows a slow pace
+def _sec(p):
+    m, s = p.split(":")
+    return int(m) * 60 + int(s)
+
+
+def test_stop_is_marked_and_edges_are_ignored():
+    # a stop at the start and one in the last 100 m are ignored; a mid-run stop is reported as stopped
     recs = _records([(3, 0.0), (25, 4.0), (200, 4.0), (10, 0.0), (200, 4.0), (22, 4.0), (6, 0.0)])
     total = recs[-1]["distance"]
     laps = [_lap(total, len(recs))]
     res = run_laps.analyse_run(laps, recs)
     assert len(res["slowdowns"]) == 1
-    assert res["slowdowns"][0]["pace_str"] > "7:00"  # far slower than the 4:10 pace of the lap
-    assert 0.9 <= res["slowdowns"][0]["at_km"] < 1.0
+    s = res["slowdowns"][0]
+    assert s["stopped"] is True and s["pace_str"] is None
+    assert 0.9 <= s["at_km"] < 1.0
+
+
+def test_start_and_planned_pace_change_are_not_slowdowns():
+    # slow first 200 m (getting going), then a pressed lap into an easy cool-down: neither is a slowdown
+    recs = _records([(80, 2.5), (300, 4.0), (20, 2.0), (300, 3.0)])
+    d1 = 80 * 2.5 + 300 * 4.0
+    laps = [_lap(d1, 380), _lap(20 * 2.0 + 300 * 3.0, 320)]
+    assert run_laps.analyse_run(laps, recs)["slowdowns"] == []
 
 
 def test_at_most_three_longest_slowdowns_in_run_order():

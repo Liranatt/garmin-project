@@ -966,7 +966,7 @@ function runBody(b) {
     return `<tr${l.tiny ? ' class="muted"' : ""}><td>${esc(l.n)}${mark}</td><td class="n">${esc(fmt(l.distance_km, 2))}</td><td class="n">${dash(l.time_str)}</td><td class="n">${dash(l.pace_str)}</td><td class="n">${dash(l.ascent_m)}</td><td class="n">${dash(l.descent_m)}</td><td class="n">${dash(l.power_w)}</td></tr>`;
   }).join("");
   const table = `<div class="scroll" style="margin-top:10px"><table class="pf-t"><thead><tr><th>הקפה</th><th class="n">מרחק</th><th class="n">זמן</th><th class="n">קצב</th><th class="n">עלייה</th><th class="n">ירידה</th><th class="n">הספק</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  const slow = sd.length ? `<div class="hint" style="margin-top:8px">האטות: ${sd.map((x) => `בק"מ ${esc(fmt(x.at_km, 2))} כ-${esc(x.seconds)} שנ'${x.pace_str ? " בקצב " + esc(x.pace_str) : ""}`).join(" · ")}</div>` : "";
+  const slow = sd.length ? `<div class="hint" style="margin-top:8px">האטות: ${sd.map((x) => `בק"מ ${esc(fmt(x.at_km, 2))} כ-${esc(x.seconds)} שנ'${x.stopped ? " (עצירה)" : x.pace_str ? ", הקצב ירד עד " + esc(x.pace_str) : ""}`).join(" · ")}</div>` : "";
   return head + table + slow;
 }
 function swimBody(b) {
