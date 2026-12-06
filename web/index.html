@@ -1083,14 +1083,14 @@ function paintDayStats() {
   const left = tg.protein_target_g && pr != null ? tg.protein_target_g - pr : null;
   const kcal = `<div class="ds"><span class="lbl" style="color:${MEAL_C}">${HI.meal}<span>אכלתי היום</span></span><span class="v">${kc == null ? "—" : n0(kc)}<small>${tg.kcal_target ? "מתוך " + n0(tg.kcal_target) + ' קק"ל' : 'קק"ל'}</small></span>${bar(kc, tg.kcal_target, MEAL_C)}<span class="cap">${nutCap}</span></div>`;
   const prot = `<div class="ds"><span class="lbl" style="color:var(--accent)">${HI.egg}<span>חלבון</span></span><span class="v">${pr == null ? "—" : n0(pr)}<small>${tg.protein_target_g ? "מתוך " + n0(tg.protein_target_g) + " גרם" : "גרם"}</small></span>${bar(pr, tg.protein_target_g, "var(--accent)")}<span class="cap">${left == null ? (tg.protein_target_g ? "" : "לא הוגדר יעד") : left > 0 ? "נשארו " + n0(left) + " גרם" : "היעד הושג"}</span></div>`;
-  const w = sl.watch, ci = sl.checkin || {}, q = ci.quality;
+  const w = sl.watch && sl.watch.measured !== false ? sl.watch : null, ci = sl.checkin || {}, q = ci.quality;
   let big = null, cap = [];
-  if (w && w.hours) {
+  if (ci.hours != null && !w) { big = hrsTxt(Number(ci.hours)); cap.push(sl.watch ? "לפי מה שהזנת (השעון לא מדד)" : "לפי מה שהזנת"); }
+  else if (w && w.hours) {
     big = hrsTxt(w.hours);
     if (w.score != null) cap.push(`<span class="pill soft">ציון ${esc(w.score)}${SLEEP_Q[w.qualifier] ? " · " + SLEEP_Q[w.qualifier] : ""}</span>`);
     if (w.start && w.end) cap.push(`<span class="num">${esc(String(w.start).slice(11, 16))}–${esc(String(w.end).slice(11, 16))}</span>`);
-  } else if (ci.hours != null) { big = hrsTxt(Number(ci.hours)); cap.push("לפי מה שהזנת"); }
-  else cap.push(hd.sleep ? "השעון עוד לא סנכרן את הלילה" : "אין נתוני שינה");
+  } else cap.push(sl.watch ? "השעון לא מדד את הלילה" : hd.sleep ? "השעון עוד לא סנכרן את הלילה" : "אין נתוני שינה");
   if (q) cap.push(`<span>הרגשה ${esc(q)}/5</span>`);
   cap.push(`<button type="button" class="linkbtn" data-act="h-sleep">${big == null ? "הזנה ידנית" : q ? "עריכה" : "איך הרגשת?"}</button>`);
   const sleep = `<div class="ds ds-sleep"><span class="lbl" style="color:#6b6bd6">${HI.moon}<span>שינה בלילה</span></span><span class="v">${big == null ? "—" : esc(big)}<small>שעות</small></span><span class="cap">${cap.join(" ")}</span></div>`;
@@ -1107,7 +1107,7 @@ function paintDayPanel() {
       <div class="chat-actions"><button class="btn acc" type="button" data-act="h-add-save">שמירה</button><button class="btn ghost" type="button" data-act="h-panel-close">ביטול</button></div></div>`;
     $("hAddCap").focus();
   } else if (hm.panel === "sleep") {
-    const sl = (hm.hday && hm.hday.sleep) || {}, ci = sl.checkin || {}, w = sl.watch; hm.sq = ci.quality || null;
+    const sl = (hm.hday && hm.hday.sleep) || {}, ci = sl.checkin || {}, w = sl.watch && sl.watch.measured !== false ? sl.watch : null; hm.sq = ci.quality || null;
     box.innerHTML = `<div class="dpanel"><div class="dprow"><label class="dpf"><span>כמה ישנת?</span><input class="inp" id="hSlH" type="text" inputmode="decimal" placeholder="${w && w.hours ? "השעון: " + hrsTxt(w.hours) : "למשל 7:30"}" value="${ci.hours != null ? hrsTxt(Number(ci.hours)) : ""}" aria-label="שעות שינה" /></label></div>
       <div class="q" style="margin-top:10px"><span class="lbl">איך ישנת? <span class="hint">1 גרוע, 5 מצוין</span></span><div class="scale wrapx" id="hSlQ">${[1, 2, 3, 4, 5].map((v) => `<button type="button" data-sq="${v}" aria-pressed="${v === hm.sq}">${v}</button>`).join("")}</div></div>
       ${w && w.hours ? `<p class="hint">השעון כבר מדד ${hrsTxt(w.hours)} שעות, אז אפשר להשאיר את השעות ריקות ולדרג רק איך הרגשת.</p>` : ""}

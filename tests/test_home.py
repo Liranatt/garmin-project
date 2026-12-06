@@ -185,6 +185,7 @@ def test_day_route_sleep_and_targets(client, monkeypatch):
     j = client.get(f"/api/v1/home/day?date={day}").json()
     assert j["date"] == "2030-03-04"
     w = j["sleep"]["watch"]
+    assert w["measured"] is True
     assert w["hours"] == 7.2 and w["score"] == 78 and w["qualifier"] == "FAIR"
     assert w["start"] == "2030-03-03T23:10" and w["end"] == "2030-03-04T06:20"
     assert w["deep_pct"] == 20.8 and w["rem_pct"] == 17.4 and w["light_pct"] == 55.6
@@ -197,6 +198,16 @@ def test_day_route_sleep_and_targets(client, monkeypatch):
     # default date is today_local()
     monkeypatch.setattr(home, "today_local", lambda: day)
     assert client.get("/api/v1/home/day").json()["sleep"]["watch"]["hours"] == 7.2
+
+
+def test_watch_sleep_without_stages_or_score_is_not_measured():
+    # Garmin's fill-in night from the sleep settings: hours and a round window, nothing recorded
+    w = home.watch_sleep({"sleep_seconds": 28860, "sleep_score": None, "deep_sleep_sec": None,
+                          "light_sleep_sec": None, "rem_sleep_sec": None,
+                          "sleep_start_local": "2030-03-03 23:59:00", "sleep_end_local": "2030-03-04 08:00:00"})
+    assert w["measured"] is False and w["hours"] == 8.02
+    assert home.watch_sleep({"sleep_seconds": 25000, "sleep_score": None, "deep_sleep_sec": 3000})["measured"] is True
+    assert home.watch_sleep({"sleep_seconds": 0}) is None
 
 
 def test_day_route_targets_null_without_profile(client):

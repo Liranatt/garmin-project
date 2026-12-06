@@ -277,7 +277,12 @@ def watch_sleep(row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     if not row or not row.get("sleep_seconds"):
         return None
     total = float(row["sleep_seconds"])
+    # With no stages and no score Garmin filled the night from the bedtime/wake time settings (the watch did not
+    # record it), so the hours are not a measurement.
+    measured = row.get("sleep_score") is not None or any(
+        row.get(c) for c in ("deep_sleep_sec", "light_sleep_sec", "rem_sleep_sec"))
     return {
+        "measured": bool(measured),
         "hours": round(total / 3600, 2),
         "score": int(row["sleep_score"]) if row.get("sleep_score") is not None else None,
         "qualifier": row.get("sleep_score_qualifier"),
