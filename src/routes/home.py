@@ -22,6 +22,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from fastapi import APIRouter, Query
 
 from ..nutrition import db
+from ..nutrition.store import day_view
 from .onboarding import today_local
 
 router = APIRouter(prefix="/api/v1", tags=["home"])
@@ -294,6 +295,30 @@ def watch_sleep(row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     }
 
 
+def burn_block(dm: Optional[Dict[str, Any]], day: date, today: date) -> Dict[str, Any]:
+    """Calories burned for ``day`` from the watch. ``complete`` only for a finished day on which the
+    watch was worn (project rule: ``data_hygiene.classify_non_wear``, i.e. very low steps = not worn)."""
+    import pandas as pd
+
+    from ..analytics.data_hygiene import classify_non_wear
+
+    dm = dm or {}
+    total, resting, active = dm.get("kcal_total"), dm.get("kcal_resting"), dm.get("kcal_active")
+    full, daytime = classify_non_wear(pd.DataFrame([{k: dm.get(k) for k in
+                                                     ("sleep_seconds", "sleep_score", "total_steps")}]))
+    not_worn = bool(full.iloc[0] or daytime.iloc[0]) or total is None
+    finished = day < today
+    return {"total": total, "resting": resting, "active": active,
+            "complete": bool(finished and not not_worn),
+            "reason": None if finished and not not_worn else ("today" if not finished else "not_worn")}
+
+
+def balance_kcal(intake_kcal: Optional[float], burn: Dict[str, Any]) -> Optional[int]:
+    if not burn.get("complete") or intake_kcal is None or burn.get("total") is None:
+        return None
+    return int(round(float(intake_kcal) - float(burn["total"])))
+
+
 @router.get("/home/day")
 def home_day(date: Optional[date] = None):  # the query parameter is named "date"
     day = date or today_local()
@@ -303,13 +328,19 @@ def home_day(date: Optional[date] = None):  # the query parameter is named "date
               or [None])[0]
         prof = (_safe_rows(cur, "SELECT kcal_target, protein_target_g FROM user_profile WHERE id = 1")
                 or [{}])[0]
+        nd = day_view(cur, day)
     checkin = None
     if ci and (ci["sleep_hours"] is not None or ci["sleep_quality"] is not None):
         checkin = {"hours": None if ci["sleep_hours"] is None else float(ci["sleep_hours"]),
                    "quality": ci["sleep_quality"]}
+    burn = burn_block(dm, day, today_local())
+    intake_kcal = _r(nd["totals"].get("kcal"), 0) if nd["meals"] else None
     return {
         "date": day.isoformat(),
         "sleep": {"watch": watch_sleep(dm), "checkin": checkin},
+        "intake": {"kcal": intake_kcal, "protein_g": _r(nd["totals"].get("protein_g"), 0) if nd["meals"] else None},
+        "burn": burn,
+        "balance_kcal": balance_kcal(intake_kcal, burn),
         "targets": {"kcal_target": _r(prof.get("kcal_target")),
                     "protein_target_g": _r(prof.get("protein_target_g"))},
     }

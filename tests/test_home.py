@@ -217,3 +217,40 @@ def test_day_route_targets_null_without_profile(client):
         cur.execute("DELETE FROM user_profile")
     j = client.get("/api/v1/home/day?date=2030-03-04").json()
     assert j["targets"] == {"kcal_target": None, "protein_target_g": None}
+
+
+def test_burn_block_rules():
+    today, yday = date(2030, 5, 10), date(2030, 5, 9)
+    worn = {"kcal_total": 2300, "kcal_resting": 1750, "kcal_active": 550, "total_steps": 8000, "sleep_seconds": 25000}
+    b = home.burn_block(worn, yday, today)
+    assert b["complete"] is True and b["total"] == 2300 and b["resting"] == 1750 and b["active"] == 550
+    assert home.balance_kcal(2000, b) == -300 and home.balance_kcal(2600, b) == 300
+    assert home.balance_kcal(None, b) is None
+    # today is still running
+    t = home.burn_block(worn, today, today)
+    assert t["complete"] is False and t["reason"] == "today" and home.balance_kcal(2000, t) is None
+    # watch not worn: very low steps (daytime) or no night and no steps
+    off = dict(worn, total_steps=300)
+    assert home.burn_block(off, yday, today)["reason"] == "not_worn"
+    assert home.burn_block({"kcal_total": 1700, "total_steps": None}, yday, today)["complete"] is False
+    assert home.burn_block(None, yday, today)["complete"] is False
+
+
+def test_day_route_burn_and_balance(client, monkeypatch):
+    from src.nutrition import db
+
+    day = date(2030, 6, 4)
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO daily_metrics (date, total_steps, sleep_seconds, kcal_total, kcal_resting, kcal_active) "
+                    "VALUES (%s, 9000, 25000, 2400, 1800, 600)", (day,))
+        cur.execute("INSERT INTO meals (eaten_at, status) VALUES (%s, 'estimated') RETURNING id", (f"{day} 12:00:00",))
+        mid = cur.fetchone()["id"]
+        cur.execute("INSERT INTO meal_items (meal_id, name, kcal, protein_g) VALUES (%s, 'x', 2000, 120)", (mid,))
+    monkeypatch.setattr(home, "today_local", lambda: day + timedelta(days=1))
+    j = client.get(f"/api/v1/home/day?date={day}").json()
+    assert j["burn"]["total"] == 2400 and j["burn"]["complete"] is True
+    assert j["intake"] == {"kcal": 2000.0, "protein_g": 120.0}
+    assert j["balance_kcal"] == -400
+    monkeypatch.setattr(home, "today_local", lambda: day)
+    j = client.get(f"/api/v1/home/day?date={day}").json()
+    assert j["burn"]["complete"] is False and j["balance_kcal"] is None
