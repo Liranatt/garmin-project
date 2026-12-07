@@ -423,3 +423,27 @@ def test_watch_sets_fill_an_unlogged_strength_workout_under_the_plan_exercises(c
     with db.cursor() as cur:
         assert debriefs.scan(cur, days=100000)["filled"] == 0
     assert len(client.get(f"/api/v1/workouts/{w['id']}").json()["sets"]) == 6
+
+
+def test_a_ski_routine_recorded_only_on_the_watch_counts_as_the_next_one_in_line(client):
+    from datetime import timedelta
+
+    from src.coach import workouts as wkm
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO activities (activity_id, date, start_time_local, activity_type, duration_sec) VALUES "
+                    "(61, %s, %s, 'hiit', 540), (62, %s, %s, 'hiit', 600), (63, %s, %s, 'hiit', 300), "
+                    "(64, %s, %s, 'hiit', 500)",
+                    (D - timedelta(days=5), datetime(2030, 5, 1, 7, 0),   # before the routines existed: left alone
+                     D - timedelta(days=1), datetime(2030, 5, 5, 7, 0),   # the day ski A was ticked on the site
+                     D, datetime(2030, 5, 6, 7, 0), D, datetime(2030, 5, 6, 19, 0)))
+    a = client.post("/api/v1/workouts", json={"date": (D - timedelta(days=1)).isoformat(), "session_key": "ski_a"}).json()
+    _put(client, a["id"], "ski_a_wall_sit", 1, value=40, done=True)
+    with db.cursor() as cur:
+        assert wkm.link_activities(cur) == 2  # ski A gets its HIIT, and today's watch-only HIIT makes ski B
+        cur.execute("SELECT date, session_key, status, activity_id FROM workouts ORDER BY date")
+        rows = [(r["date"], r["session_key"], r["status"], r["activity_id"]) for r in cur.fetchall()]
+    assert rows == [(D - timedelta(days=1), "ski_a", "done", 62), (D, "ski_b", "done", 63)]
+    with db.cursor() as cur:
+        assert wkm.link_activities(cur) == 0  # one routine a day: the evening HIIT is something else

@@ -242,7 +242,46 @@ def link_activities(cur) -> int:
     cur.execute("UPDATE workouts SET status = 'done', completed_at = COALESCE(completed_at, NOW()), "
                 "updated_at = NOW() WHERE status = 'planned' AND activity_id IS NOT NULL AND session_key = ANY(%s)",
                 (cardio,))
-    return linked
+    return linked + ski_from_watch(cur)
+
+
+SKI_WATCH_LIKE = ["%hiit%"]  # what the ski routines tell the owner to record on the watch
+SKI_LOOKBACK_DAYS = 7
+
+
+def next_ski(cur, day: _dt.date) -> str:
+    """The ski routine next in line on a day: the one after the last one done before it (A again after E)."""
+    cur.execute("SELECT session_key FROM workouts WHERE session_key = ANY(%s) AND status = 'done' AND date < %s "
+                "ORDER BY date DESC, id DESC LIMIT 1", (list(SKI_KEYS), day))
+    r = cur.fetchone()
+    return SKI_KEYS[(SKI_KEYS.index(r["session_key"]) + 1) % len(SKI_KEYS)] if r else SKI_KEYS[0]
+
+
+def ski_from_watch(cur) -> int:
+    """A HIIT the watch recorded on a day with no ski routine on the site (nothing was ticked): that day's routine,
+    the one next in line, is done and linked to it. Only from the first ski routine on the site (or
+    DEBRIEF_START_DATE) and for the last week, so older HIIT sessions stay as they were."""
+    from .debriefs import start_date
+
+    cur.execute("SELECT MIN(date) AS d FROM workouts WHERE session_key = ANY(%s)", (list(SKI_KEYS),))
+    first = cur.fetchone()["d"] or start_date()
+    if first is None:
+        return 0
+    since = max(first, today() - _dt.timedelta(days=SKI_LOOKBACK_DAYS))
+    cur.execute("SELECT activity_id, date FROM activities WHERE date >= %s "
+                "AND LOWER(COALESCE(activity_type, '')) LIKE ANY(%s) "
+                "AND activity_id NOT IN (SELECT activity_id FROM workouts WHERE activity_id IS NOT NULL) "
+                "ORDER BY date, start_time_local", (since, SKI_WATCH_LIKE))
+    made = 0
+    for a in list(cur.fetchall()):
+        cur.execute("SELECT 1 FROM workouts WHERE date = %s AND session_key = ANY(%s)", (a["date"], list(SKI_KEYS)))
+        if cur.fetchone():
+            continue  # one routine a day; a second HIIT that day is something else
+        cur.execute("INSERT INTO workouts (date, session_key, activity_id, status, completed_at) "
+                    "VALUES (%s, %s, %s, 'done', NOW()) ON CONFLICT (date, session_key) DO NOTHING",
+                    (a["date"], next_ski(cur, a["date"]), a["activity_id"]))
+        made += cur.rowcount
+    return made
 
 
 def today(tz=None) -> _dt.date:
