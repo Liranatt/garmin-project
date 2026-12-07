@@ -18,8 +18,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY requirements.txt .
 RUN set -eu; \
-    EXCLUDE='^(streamlit|pytest)'; 
-    grep -viE "$EXCLUDE" requirements.txt > /tmp/requirements.server.txt; \
+    EXCLUDE='^(streamlit|pytest)'; \n    grep -viE "$EXCLUDE" requirements.txt > /tmp/requirements.server.txt; \
     pip install -r /tmp/requirements.server.txt
 COPY src ./src
 COPY scripts ./scripts
