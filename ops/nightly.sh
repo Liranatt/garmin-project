@@ -65,7 +65,7 @@ coach_notes() {  # Claude writes notes only for debriefs the owner answered; not
 }
 
 # the database has to be up for every mode (the jobs also wait for it to be healthy)
-step "db up" docker compose up -d db api web
+step "db up" docker compose up -d db api
 
 case "$MODE" in
   morning)
