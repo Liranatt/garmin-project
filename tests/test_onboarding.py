@@ -193,7 +193,8 @@ def test_onboarding_status_logic(client, env):
     from src.routes.onboarding import today_local
 
     s = client.get("/api/v1/onboarding/status").json()
-    assert s["photos"] == {"done": False, "count": 0, "required": 6, "session_date": None, "today_count": 0}
+    assert s["photos"] == {"done": False, "count": 0, "required": 6, "session_date": None, "today_count": 0,
+                           "next_date": None, "every_days": 7}
     assert s["measurements"]["done"] is False and s["weight"]["done"] is False
     from src.routes.onboarding import PLANNED_KEYS
 
@@ -219,7 +220,8 @@ def test_onboarding_status_logic(client, env):
         cur.execute("INSERT INTO daily_metrics (date, weight_kg) VALUES (%s, 80.0), (%s, 81.0)",
                     (today - timedelta(days=5), today - timedelta(days=3)))
     s = client.get("/api/v1/onboarding/status").json()
-    assert s["measurements"] == {"done": True, "latest_date": today.isoformat()}
+    assert s["measurements"] == {"done": True, "latest_date": today.isoformat(),
+                                "next_date": (today + timedelta(days=14)).isoformat(), "every_days": 14}
     assert s["weight"]["done"] is False and s["weight"]["latest_date"] == (today - timedelta(days=3)).isoformat()
     with db.cursor() as cur:
         cur.execute("INSERT INTO daily_metrics (date, weight_kg) VALUES (%s, 79.9)", (today,))
@@ -233,3 +235,20 @@ def test_onboarding_status_logic(client, env):
 
     s = client.get("/api/v1/onboarding/status").json()
     assert "tests" in s["pending"] and "tests" not in s["banner_pending"]
+
+
+def test_body_check_ins_repeat_weekly_and_every_two_weeks():
+    """The owner's rule: body photos once a week, tape measurements once every two weeks; the banner asks the
+    evening before ("tomorrow morning"), never every day."""
+    from src.routes.onboarding import MEASURE_EVERY_DAYS, PHOTOS_EVERY_DAYS, due_by_tomorrow, next_due
+
+    assert (PHOTOS_EVERY_DAYS, MEASURE_EVERY_DAYS) == (7, 14)
+    today = date(2026, 12, 7)
+    assert next_due(None, 7) is None and due_by_tomorrow(None, today)
+    photos = next_due(date(2026, 12, 6), PHOTOS_EVERY_DAYS)
+    assert photos == date(2026, 12, 13)
+    assert not due_by_tomorrow(photos, today) and not due_by_tomorrow(photos, date(2026, 12, 11))
+    assert due_by_tomorrow(photos, date(2026, 12, 12)) and due_by_tomorrow(photos, date(2026, 12, 15))
+    meas = next_due(date(2026, 12, 6), MEASURE_EVERY_DAYS)
+    assert meas == date(2026, 12, 20) and not due_by_tomorrow(meas, date(2026, 12, 13))
+    assert due_by_tomorrow(meas, date(2026, 12, 19))

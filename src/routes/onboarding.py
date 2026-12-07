@@ -42,6 +42,19 @@ INTAKE_KEYS = [
 INTAKE_MAX_LEN = 5000
 INTAKE_DONE_PCT = 80          # intake counts as "done" from this share of answered questions
 WEIGHT_FRESH_DAYS = 1         # a Garmin weight dated today or yesterday counts as the morning weight
+# The owner's rule (2026-12-07): body photos once a week, tape measurements once every two weeks, never daily.
+PHOTOS_EVERY_DAYS = 7
+MEASURE_EVERY_DAYS = 14
+
+
+def next_due(last: Optional[date], every: int) -> Optional[date]:
+    """When a repeating check-in is due next (None = never done, so due now)."""
+    return last + _dt.timedelta(days=every) if last else None
+
+
+def due_by_tomorrow(nxt: Optional[date], today: date) -> bool:
+    """Pending from the evening before: the banner asks for it "tomorrow morning"."""
+    return nxt is None or nxt <= today + _dt.timedelta(days=1)
 
 
 def _t(key, group, label, unit, extras=None, optional=False, how="", exercise=None, better="higher"):
@@ -570,10 +583,18 @@ def onboarding_status():
         tests = _tests_summary(cur)
     wdate = w["date"] if w else None
     w_done = bool(wdate and (today - wdate).days <= WEIGHT_FRESH_DAYS)
+    photos_next = next_due(s["session_date"] if s and count >= len(REQUIRED_POSES) else None, PHOTOS_EVERY_DAYS)
+    if s and count < len(REQUIRED_POSES):
+        photos_next = s["session_date"]  # an unfinished session is still due
+    meas_next = next_due(meas, MEASURE_EVERY_DAYS)
     items = {
-        "photos": {"done": count >= len(REQUIRED_POSES), "count": count, "required": len(REQUIRED_POSES),
-                   "session_date": s["session_date"].isoformat() if s else None, "today_count": today_count},
-        "measurements": {"done": meas is not None, "latest_date": meas.isoformat() if meas else None},
+        "photos": {"done": not due_by_tomorrow(photos_next, today), "count": count, "required": len(REQUIRED_POSES),
+                   "session_date": s["session_date"].isoformat() if s else None, "today_count": today_count,
+                   "next_date": photos_next.isoformat() if photos_next else None, "every_days": PHOTOS_EVERY_DAYS},
+        "measurements": {"done": not due_by_tomorrow(meas_next, today),
+                         "latest_date": meas.isoformat() if meas else None,
+                         "next_date": meas_next.isoformat() if meas_next else None,
+                         "every_days": MEASURE_EVERY_DAYS},
         "weight": {"done": w_done, "latest_date": wdate.isoformat() if wdate else None,
                    "weight_kg": w["weight_kg"] if w else None},
         "intake": {"done": intake["percent"] >= INTAKE_DONE_PCT, "percent": intake["percent"],

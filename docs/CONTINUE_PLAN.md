@@ -64,7 +64,8 @@ Coaching rules (the owner was explicit — see memory `coach-intake-first`):
 | Tests | `python -m pytest -q` — 375 passing (synthetic data only). On Windows with this long folder path run from a `subst` drive (see README → Tests). |
 
 Timeline (owner's decision 2026-12-05): **everything starts 2026-12-06** — profile
-`start_date`, `DEBRIEF_START_DATE`, daily weight + body photos + evening meal photos. First
+`start_date`, `DEBRIEF_START_DATE`, daily weight + evening meal photos; body photos once a week and
+tape measurements (incl. waist and neck) once every two weeks (owner, 2026-12-07; never in the daily check-in). First
 the owner fills the calendar for the week (work hours themselves; classes/exams/Google come
 in automatically); once the week is visible, workouts are placed and made routine. The ski
 routine (when/how, which video) is decided with the owner — the daily video rotation was

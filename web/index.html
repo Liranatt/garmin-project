@@ -758,8 +758,6 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
         <label class="f"><span class="lbl">שינה בלילה האחרון (שעות)</span><input class="inp" id="ciSleep" type="number" step="0.25" min="0" max="24" inputmode="decimal" placeholder="7.5" /></label>
         <div class="f"><span class="lbl" id="ciQLbl">איכות שינה</span><div class="scale" id="ciQ" role="group" aria-labelledby="ciQLbl"></div></div>
         <div class="f"><label class="lbl" for="ciWater">מים (מ"ל)</label><div class="inline"><input class="inp" id="ciWater" type="number" step="50" min="0" inputmode="numeric" placeholder="0" /><button class="btn ghost" type="button" data-water="250">+250</button><button class="btn ghost" type="button" data-water="500">+500</button></div></div>
-        <label class="f"><span class="lbl">היקף מותניים (ס"מ) <small class="muted">שבועי</small></span><input class="inp" id="ciWaist" type="number" step="0.1" min="0" inputmode="decimal" /></label>
-        <label class="f"><span class="lbl">היקף צוואר (ס"מ) <small class="muted">שבועי</small></span><input class="inp" id="ciNeck" type="number" step="0.1" min="0" inputmode="decimal" /></label>
         <label class="f wide"><span class="lbl">הערות</span><textarea class="inp" id="ciNotes" dir="auto" rows="2" placeholder="כל מה שכדאי לזכור על היום"></textarea></label>
       </div>
       <div class="chat-actions" style="margin-top:14px"><button class="btn acc" type="button" id="ciSave">שמירת צ'ק-אין</button></div>
@@ -2407,12 +2405,12 @@ function paintQ() { $("ciQ").innerHTML = [1, 2, 3, 4, 5].map((n) => `<button typ
 async function loadCheckin(tok) {
   let c = null; try { c = await getJson("/api/v1/checkin?date=" + nut.date); } catch (e) { toastErr("לא ניתן לטעון את הצ'ק-אין", e); }
   if (tok !== undefined && tok !== nut.tok) return; c = c || {};
-  $("ciSleep").value = inVal(c.sleep_hours); $("ciWater").value = inVal(c.water_ml); $("ciWaist").value = inVal(c.waist_cm); $("ciNeck").value = inVal(c.neck_cm); $("ciNotes").value = c.notes || "";
+  $("ciSleep").value = inVal(c.sleep_hours); $("ciWater").value = inVal(c.water_ml); $("ciNotes").value = c.notes || "";
   nut.ciQ = c.sleep_quality != null ? Number(c.sleep_quality) : null; paintQ();
 }
 async function saveCheckin() {
   const nv = (id) => { const s = $(id).value.trim(); return s === "" ? null : Number(s); };
-  const body = { date: nut.date, sleep_hours: nv("ciSleep"), sleep_quality: nut.ciQ, water_ml: nv("ciWater"), waist_cm: nv("ciWaist"), neck_cm: nv("ciNeck"), notes: $("ciNotes").value.trim() || null };
+  const body = { date: nut.date, sleep_hours: nv("ciSleep"), sleep_quality: nut.ciQ, water_ml: nv("ciWater"), notes: $("ciNotes").value.trim() || null };
   if (body.sleep_hours != null && (body.sleep_hours < 0 || body.sleep_hours > 24)) { toast("שעות השינה חייבות להיות בין 0 ל-24.", true); return; }
   const b = $("ciSave"); b.disabled = true;
   try { await send("POST", "/api/v1/checkin", body); toast("הצ'ק-אין נשמר"); softDay(); } catch (e) { toastErr("לא ניתן לשמור את הצ'ק-אין", e); } finally { b.disabled = false; }
@@ -2528,7 +2526,7 @@ async function apiForm(path, fd) {
 }
 
 /* banner + nav badge (Today view) */
-const BANNER_ITEMS = { photos: (o) => `תמונות גוף (${o.photos.count}/${o.photos.required})`, measurements: () => "מדידות", weight: () => "משקל ב-Garmin Connect", intake: () => "שאלון היכרות" };
+const BANNER_ITEMS = { photos: (o) => o.photos.today_count ? `תמונות גוף (${o.photos.today_count}/${o.photos.required})` : "תמונות גוף שבועיות", measurements: () => "מדידות (פעם בשבועיים)", weight: () => "משקל ב-Garmin Connect", intake: () => "שאלון היכרות" };
 const BANNER_TO = { photos: "photos", measurements: "meas", weight: "weight", intake: "intake" };
 function paintBanner() {
   const b = $("startBanner"), o = SS.onb, left = o ? (o.banner_pending || []).filter((k) => BANNER_ITEMS[k]) : [];
@@ -2545,13 +2543,18 @@ async function loadOnb() {
 }
 
 /* status checklist */
+function photosSub(p) {  // body photos repeat once a week (the owner's rule), never daily
+  if (!p.session_date) return "שש תנוחות חובה, פעם בשבוע בבוקר";
+  if (p.count < p.required) return `מפגש ${longDate(p.session_date)} לא הושלם (${p.count}/${p.required})`;
+  return `אחרון ${longDate(p.session_date)} · הבא ${longDate(p.next_date)} (פעם בשבוע)`;
+}
 function paintStatus() {
   const o = SS.onb, box = $("sStatus"); if (!box) return;
   if (!o) { box.innerHTML = emptyBlock("המצב לא זמין", "לא ניתן לקרוא את מצב ההתחלה.", "cloud"); return; }
   const row = (done, to, name, sub, pill) => `<a class="srow" href="#start?s=${to}"><span class="tick ${done ? "on" : ""}">${SI.check}</span><span><b>${esc(name)}</b><div class="s">${esc(sub)}</div></span><span class="pill ${done ? "up" : "soft"}">${esc(pill)}</span></a>`;
   box.innerHTML =
-    row(o.photos.done, "photos", "תמונות גוף", o.photos.session_date ? "מפגש אחרון " + longDate(o.photos.session_date) : "שש תנוחות חובה, מצולמות מחר בבוקר", `${o.photos.count}/${o.photos.required}`) +
-    row(o.measurements.done, "meas", "מדידות", o.measurements.latest_date ? "אחרונה " + longDate(o.measurements.latest_date) : "מדידות סרט, בבוקר", o.measurements.done ? "בוצע" : "ממתין") +
+    row(o.photos.done, "photos", "תמונות גוף", photosSub(o.photos), o.photos.done ? "בוצע" : o.photos.today_count ? `${o.photos.today_count}/${o.photos.required}` : "ממתין") +
+    row(o.measurements.done, "meas", "מדידות", o.measurements.latest_date ? `אחרונה ${longDate(o.measurements.latest_date)} · הבאה ${longDate(o.measurements.next_date)} (פעם בשבועיים)` : "מדידות סרט, פעם בשבועיים בבוקר", o.measurements.done ? "בוצע" : "ממתין") +
     row(o.weight.done, "weight", "משקל בוקר", o.weight.latest_date ? `אחרון ${longDate(o.weight.latest_date)}${o.weight.weight_kg != null ? " · " + fmt(Number(o.weight.weight_kg), 1) + ' ק"ג' : ""} (מ-Garmin Connect)` : "רושמים ב-Garmin Connect; הוא מגיע לבד", o.weight.done ? "בוצע" : "ממתין") +
     row(o.intake.done, "intake", "שאלון המאמן", `${o.intake.answered} מתוך ${o.intake.total} נענו`, o.intake.percent + "%") +
     row(o.tests.done, "tests", "שבוע בדיקות כושר", `${o.tests.recorded} מתוך ${o.tests.planned} בדיקות נרשמו`, `${o.tests.recorded}/${o.tests.planned}`);
