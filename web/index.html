@@ -547,6 +547,17 @@ input[type="number"], input[type="time"], input[type="date"] { text-align: start
 .wks-s { font-size: 12px; color: var(--ink-3); min-width: 54px; } .wks-s.ok { color: var(--up); } .wks-s.bad { color: var(--down); }
 .wks-x { display: none; border: 0; background: var(--sunk); color: var(--ink-2); border-radius: 12px; width: 40px; height: 40px; font-size: 22px; line-height: 1; cursor: pointer; flex: none; }
 .wki-sets.multi .wks-x, .wki-top .wks-x { display: inline-grid; place-items: center; }
+.wkn { flex: 1 1 100%; } .wkn .inp { min-height: 42px; font-size: 15px; font-weight: 400; text-align: start; }
+.wkp-s { background: var(--sunk); border-radius: 14px; padding: 10px 14px; font-size: 14px; color: var(--ink-2); }
+.wkp-h { font-weight: 800; font-size: 14.5px; color: var(--ink); margin: 6px 0 4px; } .wkp-h:first-child { margin-top: 0; }
+.wkp-ol { margin: 0 0 6px; padding-inline-start: 22px; display: grid; gap: 3px; }
+.wkp { margin-top: 8px; display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.wkp-sum { font-weight: 800; font-size: 15px; color: var(--ink); }
+.wkp-steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 4px; }
+.wkp-warmup { color: var(--ink-3); } .wkp-tag { display: inline-block; font-size: 11px; font-weight: 700; background: var(--sunk); color: var(--ink-3); border-radius: 99px; padding: 0 7px; margin-inline-end: 6px; }
+.wkp-attempt { color: var(--ink); font-weight: 700; }
+.wkp-rule { color: var(--ink-3); margin-inline-start: 14px; } .wkp-info { color: var(--ink-2); }
+.wkp-m { font-size: 12.5px; color: var(--ink-3); } .wkp-log { font-size: 13.5px; color: var(--ink-2); } .wkp-log b { color: var(--ink); }
 .wk-sm { padding: 8px 14px; font-size: 13px; min-height: 40px; }
 .wkx { display: grid; gap: 8px; } .wkx-f { display: flex; flex-wrap: wrap; gap: 8px; } .wkx-f .inp { flex: 1 1 200px; min-height: 46px; }
 .wkb-act { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1537,11 +1548,17 @@ function wkTpl() {
   if (WK.tpl) return Promise.resolve(WK.tpl);
   return getJson("/api/v1/workouts/templates").then((r) => { WK.tpl = r.sessions || []; return WK.tpl; });
 }
+/* exact plans: optional, never breaks the page (null until the backend has them) */
+function wkTestPlans() {
+  if (WK.tpP) return WK.tpP;
+  WK.tpP = getJson("/api/v1/workouts/test-plans").then((r) => { WK.tp = r && r.sessions ? r : null; }, () => { WK.tp = null; });
+  return WK.tpP;
+}
 async function wkLoad(force) {
   if (WK.p && !force) return WK.p;
   WK.p = (async () => {
     const t = wkTodayISO(), w0 = calWeekStart(t);
-    const [tp, ls, ft, a, b] = await Promise.all([wkTpl(), getJson(`/api/v1/workouts?start=${shiftDate(t, -14)}&end=${shiftDate(t, 30)}`),
+    const [tp, ls, ft, a, b] = await Promise.all([wkTpl().then((x) => wkTestPlans().then(() => x)), getJson(`/api/v1/workouts?start=${shiftDate(t, -14)}&end=${shiftDate(t, 30)}`),
       WK.ft ? WK.ft : getJson("/api/v1/fitness-tests").catch(() => null),
       getJson("/api/v1/schedule/week?start=" + w0).catch(() => null), getJson("/api/v1/schedule/week?start=" + shiftDate(w0, 7)).catch(() => null)]);
     WK.list = ls.items || []; if (ft) WK.ft = ft;
@@ -1598,7 +1615,7 @@ function wkChip(w) {
 }
 const wkProg = (s, w) => (w ? w.progress.done + "/" + w.progress.required : "0/" + s.items.filter((i) => !i.optional).length);
 function wkItemsOf(s, w) {
-  const known = new Set(s.items.map((i) => i.key)), out = s.items.slice();
+  const known = new Set(s.items.map((i) => i.key)), out = s.items.map((i) => ({ ...i, sk: s.key }));
   const add = (k) => { if (k.startsWith("x:") && !known.has(k)) { known.add(k); out.push(wkSpecX(k)); } };
   if (w) { w.sets.forEach((x) => add(x.item_key)); (WK.px[w.id] || []).forEach(add); }
   return out;
@@ -1609,19 +1626,38 @@ function wkSetRow(spec, n, v) {
   const num = 'type="number" step="any" min="0" inputmode="decimal"';
   let f = "";
   if (spec.unit === "kg") f = fi("weight_kg", 'משקל (ק"ג)', inVal(v.weight_kg), 'type="number" step="0.5" min="0" inputmode="decimal"') + fi("reps", "חזרות", v.reps == null ? "" : v.reps, 'type="number" step="1" min="0" inputmode="numeric"');
-  else if (spec.unit === "reps") f = fi("reps", "חזרות", v.reps == null ? "" : v.reps, 'type="number" step="1" min="0" inputmode="numeric"');
+  else if (spec.unit === "reps") f = (wkPlanItem(spec) && wkPlanItem(spec).load ? fi("weight_kg", 'משקל (ק"ג)', inVal(v.weight_kg), 'type="number" step="0.5" min="0" inputmode="decimal"') : "") + fi("reps", "חזרות", v.reps == null ? "" : v.reps, 'type="number" step="1" min="0" inputmode="numeric"');
   else if (spec.unit === "s") f = spec.better === "lower" ? fi("value", "זמן (דק':שנ')", v.value == null ? "" : mmss(v.value), 'type="text" dir="ltr" inputmode="numeric" placeholder="0:00"') : fi("value", "שניות", inVal(v.value), num);
-  else if (spec.unit === "cm") f = fi("value", 'ס"מ', inVal(v.value), num);
+  else if (spec.unit === "cm") f = fi("value", 'ס"מ', inVal(v.value), 'type="number" step="any" inputmode="decimal"');
   else if (spec.unit === "bpm") f = fi("value", "דופק", inVal(v.value), num);
   else f = fi("value", unitHe(spec.unit), inVal(v.value), num);
-  return `<div class="wks" data-n="${n}" data-sd="${v.done ? 1 : 0}" ${v.id ? 'data-ex="1"' : ""}><span class="wks-n">ניסיון ${n}</span>${f}<span class="wks-s" role="status"></span><button type="button" class="wks-x" data-act="wk-delset" aria-label="הסרת הניסיון">&times;</button></div>`;
+  return `<div class="wks" data-n="${n}" data-sd="${v.done ? 1 : 0}" ${v.id ? 'data-ex="1"' : ""}><span class="wks-n">ניסיון ${n}</span>${f}<span class="wks-s" role="status"></span><button type="button" class="wks-x" data-act="wk-delset" aria-label="הסרת הניסיון">&times;</button><label class="wkf wkn"><input class="inp" type="text" dir="auto" data-f="note" placeholder="הערה, למשל: נשארה חזרה 1" aria-label="הערה" value="${esc(v.note || "")}"></label></div>`;
+}
+/* exact test plan (WK.tp, from /workouts/test-plans) */
+const wkPlanItem = (spec) => { const s = spec && spec.sk && WK.tp && WK.tp.sessions && WK.tp.sessions[spec.sk]; return (s && s.items && s.items[spec.key]) || null; };
+function wkPlanHtml(spec) {
+  const p = wkPlanItem(spec); if (!p) return "";
+  const steps = Array.isArray(p.steps) ? p.steps.filter((x) => x && x.text) : [];
+  const lis = steps.map((x) => { const k = ["warmup", "attempt", "rule", "info"].includes(x.kind) ? x.kind : "info"; return `<li class="wkp-${k}" dir="auto">${k === "warmup" ? '<span class="wkp-tag">חימום</span>' : ""}${esc(x.text)}</li>`; }).join("");
+  const body = (p.summary ? `<div class="wkp-sum" dir="auto">${esc(p.summary)}</div>` : "") + (lis ? `<ol class="wkp-steps">${lis}</ol>` : "")
+    + (p.expect ? `<div class="wkp-m" dir="auto">${esc(p.expect)}</div>` : "") + (p.basis ? `<div class="wkp-m" dir="auto">${esc(p.basis)}</div>` : "")
+    + (p.log ? `<div class="wkp-log" dir="auto"><b>מה רושמים: </b>${esc(p.log)}</div>` : "");
+  // always open: typing the first attempt ticks the item, and attempts 2-3 still need the plan
+  return body ? `<div class="wkp wkp-open">${body}</div>` : "";
+}
+function wkPlanSession(key) {
+  const p = WK.tp && WK.tp.sessions && WK.tp.sessions[key]; if (!p) return "";
+  const ls = (a) => (Array.isArray(a) ? a.filter(Boolean) : []);
+  const i = ls(p.intro), l = ls(p.logging);
+  return (i.length ? `<div class="wkp-h">איך האימון הולך</div><ol class="wkp-ol">${i.map((x) => `<li dir="auto">${esc(x)}</li>`).join("")}</ol>` : "")
+    + (l.length ? `<div class="wkp-h">איך רושמים באתר</div><ul class="wkp-ol">${l.map((x) => `<li dir="auto">${esc(x)}</li>`).join("")}</ul>` : "");
 }
 function wkItem(spec, w) {
   const sets = (w ? w.sets.filter((x) => x.item_key === spec.key) : []).sort((a, b) => a.set_index - b.set_index);
   const done = sets.some((x) => x.done), rows = sets.length ? sets : [{ set_index: 1 }];
   return `<div class="wki ${done ? "on" : ""}" data-item="${esc(spec.key)}">
     <div class="wki-top"><button type="button" class="wki-chk" role="checkbox" aria-checked="${done}" data-act="wk-tick" aria-label="סימון: ${esc(spec.label)}">${SI.check}</button>
-    <div class="wki-t"><div class="wki-n" dir="auto">${esc(spec.label)}${spec.optional && !spec.extra ? '<span class="opt-tag">רשות</span>' : ""}</div>${spec.how ? `<div class="how" dir="auto">${esc(spec.how)}</div>` : ""}${spec.video && spec.video.url ? `<a class="wki-vid" href="${esc(spec.video.url)}" target="_blank" rel="noopener noreferrer">▶ סרטון הדגמה<span class="muted"> · ${esc(spec.video.channel || "YouTube")}</span></a>` : ""}</div>
+    <div class="wki-t"><div class="wki-n" dir="auto">${esc(spec.label)}${spec.optional && !spec.extra ? '<span class="opt-tag">רשות</span>' : ""}</div>${spec.how ? `<div class="how" dir="auto">${esc(spec.how)}</div>` : ""}${wkPlanHtml(spec)}${spec.video && spec.video.url ? `<a class="wki-vid" href="${esc(spec.video.url)}" target="_blank" rel="noopener noreferrer">▶ סרטון הדגמה<span class="muted"> · ${esc(spec.video.channel || "YouTube")}</span></a>` : ""}</div>
     ${spec.extra ? `<button type="button" class="wks-x on" data-act="wk-delitem" aria-label="הסרת התרגיל">&times;</button>` : ""}</div>
     <div class="wki-sets ${rows.length > 1 ? "multi" : ""}">${rows.map((r) => wkSetRow(spec, r.set_index, r)).join("")}</div>
     <div class="wki-foot"><button type="button" class="btn ghost wk-sm" data-act="wk-add">+ ניסיון</button></div></div>`;
@@ -1648,7 +1684,7 @@ function wkBookmark(host, s, w) {
   return `<details class="wkb" data-host="${host}" data-wk="${esc(s.key)}" ${w ? `data-wid="${w.id}"` : ""} ${open ? "open" : ""}>
     <summary class="wkb-h"><span class="wkb-n" dir="auto">${esc(s.label)}</span><span class="pill ${chip.cls} wkb-chip">${esc(chip.text)}</span><span class="pill soft wkb-pr" title="תרגילי חובה שסומנו">${esc(wkProg(s, w))}</span>${CAR}</summary>
     <div class="wkb-b"><div class="wkb-when">${wkWhen(s, w)}</div>
-    <div class="tinfo">${info}</div>${proto}
+    <div class="tinfo">${info}</div>${wkPlanSession(s.key) ? `<div class="wkp-s">${wkPlanSession(s.key)}</div>` : ""}${proto}
     <div class="wki-list">${wkItemsOf(s, w).map((i) => wkItem(i, w)).join("")}</div>
     <div class="wkx"><button type="button" class="btn ghost" data-act="wk-xopen">+ תרגיל נוסף</button>
       <div class="wkx-f" hidden><input class="inp" list="wkExList" data-f="xname" dir="auto" placeholder="חיפוש תרגיל (או מפתח באנגלית)" aria-label="תרגיל נוסף" autocomplete="off"><button type="button" class="btn acc" data-act="wk-xadd">הוספה</button></div></div>
@@ -1742,7 +1778,7 @@ function wkPatch(w) {
     d.querySelector(".wkb-pr").textContent = wkProg(s, w);
   });
 }
-const wkSpec = (det, item) => { const s = wkSess(det.dataset.wk), k = item.dataset.item; return s.items.find((i) => i.key === k) || wkSpecX(k); };
+const wkSpec = (det, item) => { const s = wkSess(det.dataset.wk), k = item.dataset.item; const f = s.items.find((i) => i.key === k); return f ? { ...f, sk: s.key } : wkSpecX(k); };
 const wkUrl = (wid, key, n) => `/api/v1/workouts/${wid}/items/${encodeURIComponent(key)}/sets/${n}`;
 function wkStat(row, txt, bad) { const e = row.querySelector(".wks-s"); if (!e) return; e.textContent = txt; e.className = "wks-s" + (bad ? " bad" : txt ? " ok" : ""); clearTimeout(e._t); if (txt === "נשמר") e._t = setTimeout(() => { e.textContent = ""; e.className = "wks-s"; }, 2200); }
 async function wkSaveRow(row) {
@@ -1752,10 +1788,12 @@ async function wkSaveRow(row) {
   const body = {}; let bad = false;
   fields.forEach((f) => {
     const inp = row.querySelector(`[data-f="${f}"]`); if (!inp) return; const raw = inp.value.trim(); let v;
+    if (f === "note") { body.note = raw || null; return; }
     if (raw === "") v = null;
+    else if (f === "value" && spec.unit === "cm") v = Number(raw);
     else if (f === "value" && spec.unit === "s" && spec.better === "lower") v = parseTime(raw);
     else v = Number(raw);
-    if (v !== null && !(Number.isFinite(v) && v >= 0)) { inp.classList.add("bad"); bad = true; return; }
+    if (v !== null && !(Number.isFinite(v) && (v >= 0 || (f === "value" && spec.unit === "cm")))) { inp.classList.add("bad"); bad = true; return; }
     inp.classList.remove("bad"); body[f] = f === "reps" && v !== null ? Math.round(v) : v;
   });
   if (bad) { wkStat(row, "ערך לא תקין", true); if (!Object.keys(body).length) return; }
@@ -1775,7 +1813,7 @@ function wkInput(e) {
   const inp = e.target.closest(".wks [data-f]"); if (!inp) return;
   const row = inp.closest(".wks"), item = row.closest(".wki");
   row.dataset.dirty = Array.from(new Set((row.dataset.dirty || "").split(",").filter(Boolean).concat(inp.dataset.f))).join(",");
-  if (e.type === "input" && !item.classList.contains("on") && inp.value.trim() !== "") wkSetTick(item, true);
+  if (e.type === "input" && inp.dataset.f !== "note" && !item.classList.contains("on") && inp.value.trim() !== "") wkSetTick(item, true);
   wkStat(row, e.type === "input" ? "…" : "");
   clearTimeout(row._t);
   if (e.type === "change") wkSaveRow(row); else row._t = setTimeout(() => wkSaveRow(row), 600);

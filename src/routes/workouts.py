@@ -82,6 +82,15 @@ def get_templates():
     return {"sessions": list(wk.templates().values())}
 
 
+@router.get("/workouts/test-plans")
+def get_test_plans():
+    """The exact plan of every first test session and test item, with attempt weights from the owner's history."""
+    from ..coach import test_plans
+
+    with db.cursor() as cur:
+        return test_plans.build(cur)
+
+
 @router.get("/workouts")
 def list_workouts(start: Optional[str] = None, end: Optional[str] = None):
     today = wk.today()

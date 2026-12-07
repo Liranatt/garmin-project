@@ -336,3 +336,43 @@ def test_start_time_is_stored_and_gives_an_end(client):
     assert w["start_time"] is None and w["end_time"] is None and w["calendar_uid"] is None
     assert client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "legs",
                                                  "start_time": "25:00"}).status_code == 422
+
+
+def test_test_plans_use_recent_sets_and_body_weight(client):
+    from datetime import timedelta
+
+    from src.nutrition import db
+
+    day = date.today() - timedelta(days=10)
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO activities (activity_id, date, start_time_local, activity_type, duration_sec) "
+                    "VALUES (31, %s, %s, 'strength_training', 3000)", (day, datetime.combine(day, datetime.min.time())))
+        for i, (ex, reps, w) in enumerate([("overhead_barbell_press", 8, 35), ("pull_up", 10, None)]):
+            cur.execute("INSERT INTO strength_sets (activity_id, set_index, set_type, start_time, reps, weight_kg, "
+                        "category_name, exercise_name) VALUES (31, %s, 'active', %s, %s, %s, 'X', %s)",
+                        (i, datetime.combine(day, datetime.min.time()), reps, w, ex))
+        cur.execute("INSERT INTO daily_metrics (date, weight_kg) VALUES (%s, 90)", (day,))
+    r = client.get("/api/v1/workouts/test-plans")
+    assert r.status_code == 200, r.text
+    arms = r.json()["sessions"]["arms"]
+    ohp = arms["items"]["ohp_5rm"]
+    assert ohp["summary"].startswith("37.5 → 40 → 42.5")  # 35 x 8 with a rep in reserve -> 5RM about 40
+    assert any(s["kind"] == "attempt" and "5 + 2.5 + 1.25" in s["text"] for s in ohp["steps"])
+    assert "35 × 8" in ohp["basis"]
+    assert arms["intro"] and arms["logging"]
+    back = r.json()["sessions"]["back"]["items"]
+    assert "10 חזרות" in back["pullups_max"]["expect"]
+    # no weighted pull-ups yet: estimated from 10 body-weight reps at 90 kg
+    assert back["weighted_pullup_5rm"]["summary"].startswith("+10 → +12.5 → +15")
+
+
+def test_weight_of_a_max_reps_test_is_kept_with_the_result(client):
+    from src.nutrition import db
+
+    w = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "arms"}).json()
+    _put(client, w["id"], "lateral_raise_max", 1, weight_kg=15, reps=18, note="2x7.5", done=True)
+    with db.cursor() as cur:
+        cur.execute("SELECT value, notes FROM fitness_tests WHERE workout_id = %s AND test_key = 'lateral_raise_max'",
+                    (w["id"],))
+        r = cur.fetchone()
+    assert r["value"] == 18 and r["notes"] == '15 ק"ג; 2x7.5'

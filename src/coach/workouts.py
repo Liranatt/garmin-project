@@ -184,9 +184,13 @@ def sync_test_result(cur, workout: Dict[str, Any], spec: Dict[str, Any]) -> None
         return
     value = best["weight_kg"] if spec["unit"] == "kg" else best["value"]
     reps = best["reps"] if spec["unit"] == "kg" else None
+    note = best.get("note")
+    if spec["unit"] == "reps" and best.get("weight_kg"):
+        # a max-reps test done with a chosen weight: keep the weight with the result, the retest must match it
+        note = "; ".join(x for x in (f"{best['weight_kg']:g} ק\"ג", note) if x)
     cur.execute("INSERT INTO fitness_tests (date, test_key, value, unit, reps, notes, workout_id) "
                 "VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                (workout["date"], spec["key"], value, spec["unit"], reps, best.get("note"), workout["id"]))
+                (workout["date"], spec["key"], value, spec["unit"], reps, note, workout["id"]))
 
 
 def link_activities(cur) -> int:
