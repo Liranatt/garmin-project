@@ -39,7 +39,7 @@
 - `src/schedule/`: קריאת הלוח של הלימודים, פיד ה-iCal שלהם, אירועים עצמיים, חלונות פנויים.
 - סנכרון וסטטיסטיקה: `weekly_sync.py` -> `pipeline/`, `garmin_personal_api.py`, `enhanced_fetcher.py`,
   `correlation_engine.py`, `analytics/` (היגיינת נתונים, עומס אימון, Markov, מודלי השערות), `email_notifier.py`.
-- `web/index.html` (SPA אחד: CSS, HTML, JS; ה-Caddy והטאנל הם `edge/` בריפו הפלטפורמה). `ops/`: סקריפטי שרת. `scripts/`: כלי עזר ידניים.
+- `web/`: SPA סטטי. `index.html` (סימון בלבד), `css/health.css` (שכבת האתר: מבטא Ember ומוטיב Pulse; הבסיס מ-`/_platform/tokens.css` ו-`base.css`), `js/*.js` (סקריפטים קלאסיים בלי מודולים, בסדר טעינה: `core`, `home`, `performance`, `workouts`, `training`, `nutrition`, `start`, `week-calendar`, `boot`). כרטיס "היומן שלי" בבית: `calendar.js` של הפלטפורמה, אימונים מסומנים לפי מילים ב-`data-own-words`. ה-Caddy והטאנל הם `edge/` בריפו הפלטפורמה. `ops/`: סקריפטי שרת. `scripts/`: כלי עזר ידניים.
 - `docs/CORRELATION_ENGINE_DEEP_DIVE.md`, `docs/why_the_math_mathing...md`: הסבר המתמטיקה.
   `docs/pipeline_health_contract.md`: קובץ הסטטוס.
 
@@ -83,6 +83,5 @@ updateInstead` בעץ העבודה בשרת), ואז מריץ שם `ops/deploy.s
 - `GARMIN_TOKEN` פג אחרי 30 יום עד שנה; כשנדחה, הסנכרון נכשל עד שמחדשים אותו.
 - `/api/*` ללא אימות באפליקציה: הכל נשען על Caddy.
 - בעיות פתוחות: Google Calendar מרענן את פיד האימונים לאט (שעות); כ-4% מסטי הכוח נשארים "unknown"; סטי הכוח
-  המדויקים לאימון חדש עדיין נמשכים דרך הדפדפן (`scripts/load_exact_sets.py`); אין גיבוי Postgres אוטומטי;
-  `web/index.html` עובר 3,000 שורות ויש לפצל אותו כשנוגעים בו.
+  המדויקים לאימון חדש עדיין נמשכים דרך הדפדפן (`scripts/load_exact_sets.py`); אין גיבוי Postgres אוטומטי.
 - קבצים שעוברים ~500 שורות מפצלים כשנוגעים בהם. קוד כללי (הרצת Claude, עיצוב) עובר לפלטפורמה.
