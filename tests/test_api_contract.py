@@ -19,23 +19,6 @@ from src import api as api_mod
 from src.routes import helpers as helpers_mod
 
 
-def test_structured_insight_has_required_sections_and_limits():
-    raw = """
-    Sleep score improved this week, while stress spikes were still present on two evenings.
-    This matters because unstable stress can reduce readiness and next-day session quality.
-    Recommendation: keep training moderate tomorrow and protect sleep timing tonight.
-    """
-    parsed = api_mod._structured_insight(raw)
-
-    assert parsed["headline"]
-    assert parsed["what_changed"]
-    assert parsed["why_it_matters"]
-    assert parsed["next_24_48h"]
-    assert len(parsed["bullets"]) == 3
-    assert all(len(item) <= 280 for item in parsed["bullets"])
-    assert parsed["summary"].count("\n") == 2
-
-
 def test_snapshot_latest_includes_readiness_aliases(monkeypatch):
     mapping = {
         ("daily_metrics", "date"): "date",
@@ -192,43 +175,3 @@ def test_cross_effects_returns_pearson_and_markov(monkeypatch):
     assert out["pearson_effects"]
     assert out["markov_effects"]
     assert "running" in out["summary"]
-
-
-def test_insights_latest_returns_structured_fields(monkeypatch):
-    def fake_fetch_all(query, params=None):
-        if "information_schema.columns" in query:
-            return [
-                {"column_name": "week_start_date"},
-                {"column_name": "created_at"},
-                {"column_name": "key_insights"},
-                {"column_name": "recommendations"},
-            ]
-        if "FROM weekly_summaries" in query:
-            return [
-                {
-                    "week_start_date": "2026-02-17",
-                    "created_at": "2026-02-20T06:00:00",
-                    "key_insights": (
-                        "Sleep improved compared with the previous window.\n"
-                        "Stress spikes were observed after late-day hard sessions.\n"
-                        "Recommendation: use a lighter day tomorrow and cap effort to moderate intensity."
-                    ),
-                    "recommendations": "",
-                }
-            ]
-        if "FROM agent_recommendations" in query:
-            return []
-        return []
-
-    monkeypatch.setattr(api_mod, "_fetch_all", fake_fetch_all)
-
-    out = api_mod.insights_latest()
-    assert out["insights"]
-    first = out["insights"][0]
-    assert first["headline"]
-    assert first["what_changed"]
-    assert first["why_it_matters"]
-    assert first["next_24_48h"]
-    assert len(first["bullets"]) == 3
-    assert all(len(item) <= 280 for item in first["bullets"])
-

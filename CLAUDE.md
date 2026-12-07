@@ -39,8 +39,6 @@
 - `src/schedule/`: קריאת הלוח של הלימודים, פיד ה-iCal שלהם, אירועים עצמיים, חלונות פנויים.
 - סנכרון וסטטיסטיקה: `weekly_sync.py` -> `pipeline/`, `garmin_personal_api.py`, `enhanced_fetcher.py`,
   `correlation_engine.py`, `analytics/` (היגיינת נתונים, עומס אימון, Markov, מודלי השערות), `email_notifier.py`.
-- `src/enhanced_agents.py`: סוכני CrewAI+Gemini (כבויים בתמונה הרגילה). `src/bulk_import.py`,
-  `garmin_merge.py`, `mass_donwload_code_decoder/`: ייבוא היסטוריה מייצוא Garmin במייל (עידן ישן, לא רץ בשרת).
 - `web/index.html` (SPA אחד: CSS, HTML, JS; ה-Caddy והטאנל הם `edge/` בריפו הפלטפורמה). `ops/`: סקריפטי שרת. `scripts/`: כלי עזר ידניים.
 - `docs/CORRELATION_ENGINE_DEEP_DIVE.md`, `docs/why_the_math_mathing...md`: הסבר המתמטיקה.
   `docs/pipeline_health_contract.md`: קובץ הסטטוס.
@@ -83,7 +81,7 @@ updateInstead` בעץ העבודה בשרת), ואז מריץ שם `ops/deploy.s
 - Claude תמיד עם `--permission-mode dontAsk` ורשימת כלים מפורשת. אף פעם לא `--dangerously-skip-permissions`.
   לא מפעילים את profile `tunnel` ולא משנים הגנות אתר בלי לירן.
 - `GARMIN_TOKEN` פג אחרי 30 יום עד שנה; כשנדחה, הסנכרון נכשל עד שמחדשים אותו.
-- `/api/*` ללא אימות באפליקציה: הכל נשען על Caddy. `run_sql_query` של סוכני CrewAI צריך להיות על role לקריאה בלבד.
+- `/api/*` ללא אימות באפליקציה: הכל נשען על Caddy.
 - בעיות פתוחות: Google Calendar מרענן את פיד האימונים לאט (שעות); כ-4% מסטי הכוח נשארים "unknown"; סטי הכוח
   המדויקים לאימון חדש עדיין נמשכים דרך הדפדפן (`scripts/load_exact_sets.py`); אין גיבוי Postgres אוטומטי;
   `web/index.html` עובר 3,000 שורות ויש לפצל אותו כשנוגעים בו.

@@ -3,14 +3,9 @@
 #   app      python 3.12 + requirements.txt, without the dev/UI extras. Runs api, sync, analyze.
 #   analyst  app + Node + Claude Code CLI. Runs the meal-photo analysis (scripts/analyze_meals.py calls `claude`).
 #
-# SLIM image by default (WITH_CREWAI=0): crewai (~1 GB of dependencies) is left out. The pipeline then skips the
-# AI step with a log line (no crewai, or no GOOGLE_API_KEY); fetch, correlations, migrations and email still run.
-# The AI insights (src/enhanced_agents.py, /api agent endpoints) need crewai, so to enable them build the full image:
-#   WITH_CREWAI=1 docker compose --profile jobs build        (or set WITH_CREWAI=1 in .env, then rebuild)
 # streamlit and pytest are never installed in the image (not used at runtime).
 
 FROM python:3.12-slim AS app
-ARG WITH_CREWAI=0
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -23,8 +18,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY requirements.txt .
 RUN set -eu; \
-    EXCLUDE='^(streamlit|pytest|crewai)'; \
-    [ "$WITH_CREWAI" = "1" ] && EXCLUDE='^(streamlit|pytest)'; \
+    EXCLUDE='^(streamlit|pytest)'; 
     grep -viE "$EXCLUDE" requirements.txt > /tmp/requirements.server.txt; \
     pip install -r /tmp/requirements.server.txt
 COPY src ./src

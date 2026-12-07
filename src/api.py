@@ -5,11 +5,8 @@ Route handlers are defined here; shared utilities live in routes/helpers.py.
 """
 
 from __future__ import annotations
-import uuid
-from fastapi import BackgroundTasks
 import logging
 import os
-os.environ["CREWAI_DISABLE_TELEMETRY"] = "true"
 # Heroku provides DATABASE_URL; agent tools use POSTGRES_CONNECTION_STRING
 if not os.getenv("POSTGRES_CONNECTION_STRING") and os.getenv("DATABASE_URL"):
     os.environ["POSTGRES_CONNECTION_STRING"] = os.getenv("DATABASE_URL")
@@ -21,21 +18,18 @@ from pathlib import Path
 
 import psycopg2.pool
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 import psycopg2.errors
 
 from .routes.helpers import (
     _conn_str, _fetch_all, _fetch_one, _first_existing,
     _num, _text, _pick_row_value,
     _build_snapshot_payload, _build_history_rows,
-    _workout_summary, _structured_insight,
-    _is_low_signal_text, _insight_rank,
+    _workout_summary,
     _matches_sport, _sport_bucket, _pearson, _readiness_state,
     _parse_activity_date, _speed_to_kph,
-    _clip_text, _window_note, _fallback_chat,
 )
 
 from .routes import strength as _strength
@@ -51,16 +45,6 @@ try:
     from .pipeline.migrations import schema_audit
 except ImportError:
     schema_audit = None
-
-try:
-    from slowapi import Limiter, _rate_limit_exceeded_handler
-    from slowapi.util import get_remote_address
-    from slowapi.errors import RateLimitExceeded
-    _limiter = Limiter(key_func=get_remote_address)
-    _HAS_SLOWAPI = True
-except ImportError:
-    _HAS_SLOWAPI = False
-    _limiter = None
 
 log = logging.getLogger("api")
 
@@ -122,10 +106,6 @@ try:
 except TypeError:  # older FastAPI without the `telemetry` argument
     app = FastAPI(title="Garmin Health API", version="1.0.0", lifespan=_lifespan)
 
-if _HAS_SLOWAPI and _limiter:
-    app.state.limiter = _limiter
-    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-
 _origin_env = os.getenv("FRONTEND_ORIGINS", "")
 _origins = [o.strip() for o in _origin_env.split(",") if o.strip()] or [
     "https://liranattar.dev",
@@ -157,10 +137,6 @@ _WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 if _WEB_DIR.is_dir():
     from fastapi.staticfiles import StaticFiles
     app.mount("/ui", StaticFiles(directory=str(_WEB_DIR), html=True), name="ui")
-
-
-class ChatRequest(BaseModel):
-    message: str
 
 
 # ─── Routes ────────────────────────────────────────────────
@@ -548,336 +524,6 @@ def analytics_cross_effects(days: int = Query(default=90, ge=14, le=3650)) -> Di
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/v1/insights/latest")
-def insights_latest() -> Dict[str, Any]:
-    try:
-        insights: List[Dict[str, Any]] = []
-
-        # Source 1: weekly_summaries
-        try:
-            weekly_cols = {r["column_name"] for r in _fetch_all(
-                """SELECT column_name FROM information_schema.columns
-                   WHERE table_schema='public' AND table_name='weekly_summaries'"""
-            )}
-        except Exception:
-            weekly_cols = set()
-
-        if weekly_cols:
-            pipeline_status_col = "pipeline_status_json" if "pipeline_status_json" in weekly_cols else None
-            select_parts = ["week_start_date"]
-            for col in ("key_insights", "recommendations", "analysis_status"):
-                if col in weekly_cols:
-                    select_parts.append(col)
-            if pipeline_status_col:
-                select_parts.append(pipeline_status_col)
-
-            rows = _fetch_all(
-                f"""SELECT {', '.join(select_parts)} FROM weekly_summaries
-                    ORDER BY week_start_date DESC LIMIT 4"""
-            )
-
-            for r in rows:
-                raw_pipeline_status = r.get("pipeline_status_json")
-                pipeline_status = raw_pipeline_status
-                if isinstance(raw_pipeline_status, str):
-                    try:
-                        pipeline_status = json.loads(raw_pipeline_status)
-                    except Exception:
-                        pipeline_status = {"raw": raw_pipeline_status}
-
-                raw_insights = _text(r.get("key_insights"))
-                raw_recs = _text(r.get("recommendations"))
-
-                if raw_insights and not _is_low_signal_text(raw_insights):
-                    structured = _structured_insight(raw_insights)
-                    item = {
-                        "source": "weekly_summaries",
-                        "type": "weekly_insight",
-                        "timestamp": r.get("week_start_date"),
-                        "summary": structured["headline"],
-                        "detail": structured["summary"],
-                        "content": raw_insights,
-                        "structured": structured,
-                        "analysis_status": r.get("analysis_status", "unknown"),
-                        "pipeline_status": pipeline_status,
-                    }
-                    item.update(structured)
-                    insights.append(item)
-
-                if raw_recs and not _is_low_signal_text(raw_recs):
-                    structured_rec = _structured_insight(raw_recs)
-                    item = {
-                        "source": "weekly_summaries",
-                        "type": "recommendation",
-                        "timestamp": r.get("week_start_date"),
-                        "summary": structured_rec["headline"],
-                        "detail": structured_rec["summary"],
-                        "content": raw_recs,
-                        "structured": structured_rec,
-                        "analysis_status": r.get("analysis_status", "unknown"),
-                        "pipeline_status": pipeline_status,
-                    }
-                    item.update(structured_rec)
-                    insights.append(item)
-
-        # Source 2: agent_recommendations
-        try:
-            rec_rows = _fetch_all(
-                """SELECT week_date, agent_name, recommendation,
-                          target_metric, expected_direction, status, outcome_notes
-                   FROM agent_recommendations
-                   ORDER BY week_date DESC, id DESC LIMIT 20"""
-            )
-            for rec in rec_rows:
-                text = _text(rec.get("recommendation"))
-                if text and not _is_low_signal_text(text):
-                    structured = _structured_insight(text)
-                    item = {
-                        "source": "agent_recommendations",
-                        "type": "recommendation",
-                        "timestamp": rec.get("week_date"),
-                        "summary": _clip_text(text, 120),
-                        "detail": text,
-                        "content": text,
-                        "structured": structured,
-                        "agent_name": rec.get("agent_name"),
-                        "target_metric": rec.get("target_metric"),
-                        "expected_direction": rec.get("expected_direction"),
-                        "status": rec.get("status"),
-                        "outcome_notes": rec.get("outcome_notes"),
-                    }
-                    item.update(structured)
-                    insights.append(item)
-        except Exception:
-            pass
-
-        # Deduplicate by content hash
-        if insights:
-            dedup: Dict[str, Dict[str, Any]] = {}
-            for item in insights:
-                key = _text(item.get("content"))[:200]
-                if key not in dedup:
-                    dedup[key] = item
-            insights = list(dedup.values()) if dedup else insights
-
-            insights.sort(key=_insight_rank, reverse=True)
-            insights = insights[:12]
-
-        return {"insights": insights, "data": insights}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-# Rate limit decorator (no-op if slowapi not installed)
-_rate_limit = _limiter.limit("5/minute") if _HAS_SLOWAPI and _limiter else lambda f: f
-
-# מילון בזיכרון לשמירת מצב המשימות והתשובות
-active_chat_jobs: Dict[str, Dict[str, Any]] = {}
-
-def run_chat_agent_background(job_id: str, message: str):
-    """
-    פונקציה זו רצה ברקע, מפעילה את הסוכנים, ושומרת את התוצאה במילון.
-    """
-    try:
-        from crewai import Agent, Crew, Process, Task
-        try:
-            from .enhanced_agents import (
-                _get_llm, analyze_pattern, calculate_correlation,
-                find_best_days, run_sql_query, AdvancedHealthAgents
-            )
-        except ImportError:
-            from enhanced_agents import (
-                _get_llm, analyze_pattern, calculate_correlation,
-                find_best_days, run_sql_query, AdvancedHealthAgents
-            )
-
-        # ── Part 1: Complexity Routing ──
-        COMPLEX_KEYWORDS = [
-            "report", "compare", "analysis", "deep dive", "breakdown",
-            "trend", "over time", "getting better", "getting worse",
-            "overtraining", "recovery pattern", "what affects",
-            "cross-training", "all my workouts", "weekly", "summarize",
-            "correlate", "in depth", "in-depth"
-        ]
-        is_complex = any(kw in message.lower() for kw in COMPLEX_KEYWORDS)
-
-        answer = ""
-
-        if is_complex:
-            try:
-                import time
-                crew_builder = AdvancedHealthAgents()
-                tasks = crew_builder.create_deep_analysis_tasks(analysis_period=30)
-                
-                synth_task = tasks[-1]
-                synth_task.description = f"USER QUESTION: {message}\n\n" + synth_task.description
-                
-                agents = [t.agent for t in tasks]
-                accumulated_text = ""
-                
-                for idx, (agent, task) in enumerate(zip(agents, tasks)):
-                    if "Synthesizer" in agent.role:
-                        task.description += f"\n\n=== PREVIOUS AGENT FINDINGS ===\n{accumulated_text}"
-                        
-                    single_crew = Crew(
-                        agents=[agent],
-                        tasks=[task],
-                        process=Process.sequential,
-                        verbose=False
-                    )
-                    
-                    out = single_crew.kickoff()
-                    raw_text = getattr(out, "raw", str(out))
-                    
-                    accumulated_text += f"\n--- {agent.role} ---\n{raw_text}\n"
-                    
-                    if "Synthesizer" in agent.role:
-                        answer = raw_text
-                        
-                    if idx < len(agents) - 1:
-                        time.sleep(1) # הורדנו את ההמתנה הארוכה כי אנחנו ברקע!
-                        
-            except Exception as e:
-                log.exception("Complex agent flow failed, falling back to simple agent: %s", e)
-
-        # ── Part 2: Upgraded Simple Agent ──
-        if not answer:
-            try:
-                from .routes.helpers import _fetch_one
-                baselines = _fetch_one("""
-                    SELECT 
-                        ROUND(AVG(sleep_score)::numeric, 1) AS avg_sleep,
-                        ROUND(AVG(training_readiness)::numeric, 1) AS avg_readiness,
-                        ROUND(AVG(hrv_last_night)::numeric, 1) AS avg_hrv,
-                        ROUND(AVG(stress_level)::numeric, 1) AS avg_stress,
-                        ROUND(AVG(resting_hr)::numeric, 1) AS avg_rhr,
-                        ROUND(AVG(total_steps)::numeric, 0) AS avg_steps,
-                        ROUND(AVG(bb_charged)::numeric, 1) AS avg_bb_charged
-                    FROM daily_metrics
-                    WHERE date >= CURRENT_DATE - INTERVAL '30 days'
-                """)
-                baseline_ctx = (
-                    f"\n\nUSER'S 30-DAY BASELINES: "
-                    f"sleep_score={baselines.get('avg_sleep')}, "
-                    f"training_readiness={baselines.get('avg_readiness')}, "
-                    f"HRV={baselines.get('avg_hrv')}ms, "
-                    f"stress={baselines.get('avg_stress')}, "
-                    f"RHR={baselines.get('avg_rhr')}bpm, "
-                    f"steps={baselines.get('avg_steps')}, "
-                    f"BB_charged={baselines.get('avg_bb_charged')}"
-                    "\n\n⚠️ PARTIAL-DAY DATA: Today's row is synced at ~06:00 UTC "
-                    "and contains only morning values. Metrics like bb_drained, "
-                    "total_steps, active_calories, stress_avg, and active_minutes "
-                    "accumulate throughout the day and will be near-zero or "
-                    "artificially low. When analyzing today's data, explicitly "
-                    "note it is partial. Focus primary analysis on completed days "
-                    "(yesterday and earlier). Never interpret today's low "
-                    "accumulative metrics as 'rest day' or 'inactivity'."
-                )
-            except Exception:
-                baseline_ctx = ""
-
-            try:
-                temp_crew = AdvancedHealthAgents()
-                full_rules_ctx = temp_crew.ctx
-            except Exception:
-                full_rules_ctx = "RULES: Maintain a strict evidentiary diagnostic approach."
-
-            agent = Agent(
-                role="Diagnostic Health Analyst",
-                goal="Answer user questions using strict 3-layer diagnostic reasoning.",
-                backstory=(
-                    "You are an elite diagnostic health analyst.\n"
-                    f"{full_rules_ctx}\n\n"
-                    "CHAT RULES:\n"
-                    "1. Keep answers conversational but deeply analytical.\n"
-                    "2. NO generic advice. NEVER say 'likely due to'. Use empirical data.\n"
-                    "3. Convert raw seconds to hours/minutes."
-                ),
-                verbose=False,
-                allow_delegation=False,
-                tools=[run_sql_query, calculate_correlation, find_best_days, analyze_pattern],
-                llm=_get_llm(),
-            )
-
-            task = Task(
-                agent=agent,
-                description=(
-                    f"User question: {message}"
-                    f"{baseline_ctx}"
-                    "\n\nSTEPS:\n"
-                    "1. Query the relevant data from daily_metrics (include today, yesterday AND the day before)\n"
-                    "2. LAYER 1: State what happened (the surface fact)\n"
-                    "3. LAYER 2: Evaluate adjacent variables (training_load, BB drained, stress, prep data)\n"
-                    "4. LAYER 3: Investigate mechanics (HRV, sleeping HR, deep sleep, respiration)\n"
-                    "5. Follow the timeline: For causal questions ('what caused X'), do not stop at yesterday. Trace the data chronologically backwards to find where the shift originated.\n"
-                    "6. Write your final answer.\n\n"
-                    "MANDATORY OUTPUT FORMAT:\n"
-                    "You MUST format your output using these exact headers:\n"
-                    "### The Facts (Layer 1)\n"
-                    "### Surface Drivers (Layer 2)\n"
-                    "### Deep Mechanics (Layer 3)\n"
-                    "### Conclusion\n\n"
-                    "FORBIDDEN: 'likely due to', 'probably because', 'caused by' without naming the exact metric."
-                ),
-                expected_output="A diagnostic answer strictly following the 4 mandatory markdown headers."
-            )
-
-            result = Crew(
-                agents=[agent],
-                tasks=[task],
-                process=Process.sequential,
-                verbose=False,
-            ).kickoff()
-            answer = getattr(result, "raw", str(result))
-
-        # עדכון המילון כשהכל הסתיים בהצלחה
-        active_chat_jobs[job_id] = {
-            "status": "completed",
-            "answer": answer,
-            "response": answer,
-            "message": answer,
-            "text": answer,
-            "output": answer,
-        }
-
-    except Exception as e:
-        log.exception("run_chat_agent_background failed: %s", e)
-        # במקרה של קריסה מלאה, נשתמש בסוכן הגיבוי ונשמור את תשובתו
-        fallback = _fallback_chat(message)
-        active_chat_jobs[job_id] = {
-            "status": "completed",
-            "answer": fallback,
-            "response": fallback,
-            "message": fallback,
-            "text": fallback,
-            "output": fallback,
-            "error": str(e) # לשם דיבוג אם תצטרך
-        }
-
-@app.post("/api/v1/chat")
-@_rate_limit
-def chat(body: ChatRequest, request: Request, background_tasks: BackgroundTasks) -> Dict[str, Any]:
-    message = body.message.strip()
-    if not message:
-        raise HTTPException(status_code=400, detail="message is required")
-
-    # 1. יצירת מזהה ייחודי לבקשה
-    job_id = str(uuid.uuid4())
-    
-    # 2. רישום המשימה במילון כ"מעובדת"
-    active_chat_jobs[job_id] = {"status": "processing"}
-
-    # 3. שיגור הפונקציה הכבדה לריצה ב-Background Thread
-    background_tasks.add_task(run_chat_agent_background, job_id, message)
-
-    # 4. החזרת תשובה ל-Frontend תוך חלקיק שנייה! (Heroku מרוצה)
-    return {
-        "job_id": job_id,
-        "status": "processing",
-        "message": "Agent is thinking..."
-    }
-
 @app.get("/api/v1/admin/migration-audit")
 def migration_audit() -> Dict[str, Any]:
     if schema_audit is None:
@@ -886,12 +532,3 @@ def migration_audit() -> Dict[str, Any]:
         return schema_audit(_conn_str())
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-
-
-@app.get("/api/v1/chat/status/{job_id}")
-def get_chat_status(job_id: str) -> Dict[str, Any]:
-    job_data = active_chat_jobs.get(job_id)
-    if not job_data:
-        raise HTTPException(status_code=404, detail="Job not found or expired")
-    
-    return job_data

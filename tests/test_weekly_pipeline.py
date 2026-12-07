@@ -3,7 +3,6 @@
 Expanded from original 3 tests to cover:
 - _overall_status with all edge cases
 - _write_pipeline_status_file date naming
-- _save_insights guard clauses
 - Correlation failure propagation
 - Email send failure handling
 - Full pipeline run mocking
@@ -157,54 +156,6 @@ class TestCorrelationFailurePropagation:
 
 
 # ─── Agent context propagation ───────────────────────────────
-
-
-class TestAgentContextPropagation:
-
-    def test_empty_corr_result_passes_empty_context(self):
-        """When correlation fails, agents should get empty matrix_context."""
-        pipeline = WeeklySyncPipeline.__new__(WeeklySyncPipeline)
-
-        with patch("pipeline.weekly_pipeline.AdvancedHealthAgents") as mock_cls:
-            mock_instance = MagicMock()
-            mock_instance.run_weekly_summary.return_value = "agent output"
-            mock_cls.return_value = mock_instance
-
-            result = pipeline._analyze_week({
-                "benchmarks": {},
-                "longest": None,
-                "comparison": "",
-            })
-
-        # Verify empty context was passed
-        mock_instance.run_weekly_summary.assert_called_once_with(
-            matrix_context="",
-            comparison_context="",
-        )
-        assert result == "agent output"
-
-    def test_successful_corr_passes_context(self):
-        """When correlation succeeds, agents should get the summary text."""
-        pipeline = WeeklySyncPipeline.__new__(WeeklySyncPipeline)
-
-        with patch("pipeline.weekly_pipeline.AdvancedHealthAgents") as mock_cls:
-            mock_instance = MagicMock()
-            mock_instance.run_weekly_summary.return_value = "agent output"
-            mock_cls.return_value = mock_instance
-
-            pipeline._analyze_week({
-                "benchmarks": {"1_week": "correlation summary here"},
-                "longest": "1_week",
-                "comparison": "week comparison",
-            })
-
-        mock_instance.run_weekly_summary.assert_called_once_with(
-            matrix_context="correlation summary here",
-            comparison_context="week comparison",
-        )
-
-
-# ─── Email failure handling ──────────────────────────────────
 
 
 class TestEmailHandling:

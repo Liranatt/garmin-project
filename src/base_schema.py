@@ -7,7 +7,7 @@ project reads/writes: ``daily_metrics`` and ``activities`` (plus the
 live in ``enhanced_schema.py`` / ``correlation_engine.py``.
 
 ``daily_metrics`` columns mirror ``enhanced_fetcher.DAILY_COLS`` plus the
-columns added by the bulk-merge (``garmin_merge.py``).  ``activities`` uses the
+columns added by the old bulk merge.  ``activities`` uses the
 column names the API / correlation engine / agents query
 (``activity_name``, ``activity_type``, ``duration_sec``, ``distance_m`` ...);
 ``enhanced_fetcher.ACTIVITY_DB_MAP`` translates the fetcher's CSV columns to them.
@@ -30,7 +30,7 @@ _INT = {
     "kcal_total", "kcal_resting", "kcal_active",
 }
 
-# Columns added later by garmin_merge.py (kept here so a fresh DB has them too).
+# Columns added by the old bulk merge (kept here so a fresh DB has them too).
 MERGE_DAILY_COLS = [
     "vo2_max_running", "vo2_max_cycling", "vo2_max_running_delta", "race_time_5k", "race_time_10k",
     "race_time_half", "race_time_5k_delta", "daily_load_acute", "daily_load_chronic", "acwr",

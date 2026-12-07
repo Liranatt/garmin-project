@@ -1,6 +1,6 @@
 # Garmin Health Intelligence
 
-Personal health analytics pipeline for Garmin wearable data. It fetches daily metrics and activities from Garmin's official Personal API, stores them in PostgreSQL, computes statistical relationships between metrics with a deterministic correlation engine, and has AI agents (CrewAI + Google Gemini) interpret those results. A FastAPI backend exposes the data and a chat endpoint to a static website.
+Personal health analytics pipeline for Garmin wearable data. It fetches daily metrics and activities from Garmin's official Personal API, stores them in PostgreSQL, computes statistical relationships between metrics with a deterministic correlation engine. A FastAPI backend exposes the data and a chat endpoint to a static website.
 
 ## Architecture
 
@@ -14,10 +14,7 @@ Garmin Personal API
   CorrelationEngine (9 benchmark windows) + Markov layer
         |
         v
-  AI agents (CrewAI + Gemini; skipped if GOOGLE_API_KEY is unset)
-        |
-        v
-  weekly_summaries / agent_recommendations  -->  FastAPI (src/api.py)
+  FastAPI (src/api.py)
                                                       |
                                                       v
                               Dashboard: web/index.html (Caddy)
@@ -27,7 +24,7 @@ The pipeline is orchestrated by `src/weekly_sync.py` (through `src/pipeline/week
 
 ## Quick start (Windows, PowerShell)
 
-Prerequisites: Python 3.12, PostgreSQL (local or hosted), a Garmin Personal API key, and optionally a Google AI Studio key.
+Prerequisites: Python 3.12, PostgreSQL (local or hosted), a Garmin Personal API key.
 
 **1. Create a virtualenv at a short path.** psycopg2 fails to load its DLLs from very long paths, so keep the venv outside the repo:
 
@@ -53,7 +50,6 @@ Required variables (see `.env.example`):
 
 - `GARMIN_TOKEN`: Personal API key, `GCDC_...`. Create it in Garmin Connect under Settings, Personal API. It expires after 30 days to 1 year; regenerate it when it is rejected.
 - `POSTGRES_CONNECTION_STRING`: for example `postgresql://<user>:<password>@localhost:5432/<dbname>`. Optionally set `POSTGRES_SSLMODE` (default `prefer`).
-- `GOOGLE_API_KEY`: optional. Without it the AI agent step is skipped and the rest of the pipeline still runs.
 - `EMAIL_APP_PASSWORD`, `EMAIL_RECIPIENT`: optional. Without them the email step is skipped with a log warning.
 
 **4. Set up a local PostgreSQL database** (one-time). The script creates the role and database named in `.env` and prompts for the `postgres` superuser password:
@@ -69,7 +65,7 @@ cd src
 python weekly_sync.py --fetch --start 2026-01-01 --end 2026-12-04
 ```
 
-**6. Daily run.** Full pipeline (fetch, correlations, AI analysis, save):
+**6. Daily run.** Full pipeline (fetch, correlations):
 
 ```powershell
 python weekly_sync.py --days 2
@@ -95,13 +91,12 @@ python -m pytest -q
 
 | Flag | Default | Effect |
 |---|---|---|
-| `--fetch` | off | Fetch only; skip correlations and AI analysis |
+| `--fetch` | off | Fetch run used by the nightly sync |
 | `--analyze` | off | Analyze only; skip the Garmin fetch |
 | `--days N` | 7 | Fetch the last N days (ignored when `--start` is given) |
 | `--start YYYY-MM-DD` | none | Fetch start date; overrides `--days` |
 | `--end YYYY-MM-DD` | today | Fetch end date |
 | `--local` | off | Write CSV and raw JSON to `data/` instead of PostgreSQL; skips DB-only steps |
-| `--bulk-import` | off | Run the bulk import automation (email and ZIP) before the pipeline |
 
 Other scripts:
 
@@ -151,9 +146,6 @@ FastAPI app in `src/api.py`. Served locally with `uvicorn src.api:app`.
 | GET | `/api/v1/metrics/history?days=N` | Daily metrics history for charts |
 | GET | `/api/v1/workouts/progress?days=N` | Recent activities with classification |
 | GET | `/api/v1/analytics/cross-effects` | Cross-metric results from the correlation engine |
-| GET | `/api/v1/insights/latest` | Most recent AI insights |
-| POST | `/api/v1/chat` | Submit a question; returns `{"job_id": "..."}` |
-| GET | `/api/v1/chat/status/{job_id}` | Poll: `status` is `running`, `done` or `error`; `answer` holds the result when finished |
 | GET | `/api/v1/admin/migration-audit` | Database schema migration status |
 
 Coach endpoints (the dashboard's Home screen):
@@ -172,18 +164,15 @@ Coach endpoints (the dashboard's Home screen):
 | GET | `/api/v1/debriefs?status=pending` | Post-workout debriefs with their breakdown |
 | POST | `/api/v1/debriefs/{id}/answer`, `/skip`, `/recompute`; `/api/v1/debriefs/scan` | Answer (feeling 1-5, RPE 1-10, enjoyment 1-5, notes, swim stroke split), skip, rebuild after the exact sets arrive, create debriefs for new workouts |
 
-Chat runs as a background job. The chat agent tries a multi-agent crew first, then a single agent, then a deterministic answer from the database.
-
 ## Analytics
 
 The correlation engine (`src/correlation_engine.py`) is deterministic. It computes results for nine benchmark windows ending at the reference date: the current week (Monday to reference date) and rolling windows of 7, 14, 21, 30, 60, 90, 180 and 365 days. The layers are Pearson correlations (same-day and lag-1), normality tests, AR(1) persistence, anomaly detection, conditioned AR(1), Markov state transitions with KL divergence (`src/analytics/markov_layer.py`), rolling-correlation stationarity, and multi-lag carryover. Results are reported per window, so you can see whether a relationship holds across periods or appears only in the short term.
 
-The agents never compute statistics. They receive pre-computed results and interpret them. Five agents (statistical interpreter, health pattern analyst, performance and recovery, sleep and lifestyle, synthesizer) run as a CrewAI team. The synthesizer also reads past recommendations as long-term memory. Small samples are flagged as preliminary, for example Markov results with fewer than 20 transitions.
+Small samples are flagged as preliminary, for example Markov results with fewer than 20 transitions.
 
 For the math and the design rationale, see:
 
 - `docs/CORRELATION_ENGINE_DEEP_DIVE.md`: layer-by-layer description, entry points, and open fixes (section 10)
-- `docs/why_the_math_mathing_and_why_agents_arent_hallucinating.md`: formulas, statistical tests, and guardrails
 
 ## Tests
 
@@ -191,7 +180,7 @@ For the math and the design rationale, see:
 python -m pytest -q
 ```
 
-363 tests pass (synthetic data only). They cover the Personal API client, the fetcher and upserts, the correlation math, the API contract, the weekly pipeline, the email notifier, agent tools, meals, onboarding, the schedule and free-slot math, debriefs and the home progress math. Tests that need PostgreSQL create a temporary schema and are skipped without a database. The integration tests in `tests/integration/` may need a database.
+385 tests pass (synthetic data only). They cover the Personal API client, the fetcher and upserts, the correlation math, the API contract, the weekly pipeline, the email notifier, meals, onboarding, the schedule and free-slot math, debriefs and the home progress math. Tests that need PostgreSQL create a temporary schema and are skipped without a database.
 
 On Windows, a project folder with a very long path can make the venv's compiled modules fail to load ("The filename or extension is too long"). Map the folder to a drive letter and run from there: `subst K: <project folder>`, then `K:\.venv\Scripts\python.exe -m pytest -q`.
 
@@ -199,10 +188,9 @@ On Windows, a project folder with a very long path can make the venv's compiled 
 
 - Training readiness and training status are not provided by the Personal API. The `tr_*` columns are empty.
 - The Personal API key expires (30 days to 1 year). When it is rejected, the sync fails until you regenerate the key and update `GARMIN_TOKEN`.
-- Today's row is synced at 06:00 UTC, so it holds only morning values. The agents are warned about this, but treat same-day numbers as incomplete.
+- Today's row is synced at 06:00 UTC, so it holds only morning values. Treat same-day numbers as incomplete.
 - Correlations describe association, not cause. Short windows and small samples produce unstable results.
-- Without `GOOGLE_API_KEY` the pipeline runs without AI insights, and `weekly_summaries` gets no new entry.
-- `--local` mode skips the database, correlations and AI analysis. It only fetches and writes files.
+- `--local` mode skips the database and correlations. It only fetches and writes files.
 
 ## Roadmap (planned, not built)
 

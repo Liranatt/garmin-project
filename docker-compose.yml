@@ -1,13 +1,13 @@
 # Personal health stack on the home server: its own compose project ("health"), separate from fin-briefing,
 # fin-linoy and study, and with its own PostgreSQL (nothing is installed on the host).
 #   db       postgres:18, named volume `pgdata`; 127.0.0.1:5433 only for debugging / restoring a dump
-#   api      FastAPI (uvicorn), internal only; the DB, GOOGLE_API_KEY and photos
+#   api      FastAPI (uvicorn), internal only; the DB and photos
 #   (the web server and the Cloudflare tunnel are the platform repo's edge/: one Caddy + one tunnel for every site; it
 #    serves web/ read-only, proxies /api/* and /health-check to api on network health_default, and reads
 #    secrets/web/site_auth for the password)
 #   -- profile "jobs": one-shot containers started by ops/nightly.sh (nothing stays running) --
 #   sync     the collector: the only service that gets GARMIN_TOKEN        (no Claude)
-#   analyze  correlations + AI insights + email                            (no Garmin key)
+#   analyze  correlations + email                            (no Garmin key)
 #   meals    meal-photo analysis with Claude Code (analyst image)          (DB + photos; no Garmin key)
 #   coach    post-workout coach notes with Claude Code (analyst image)     (DB only; no Garmin key, no photos)
 #
@@ -63,15 +63,12 @@ services:
     build:
       context: .
       target: app
-      args:
-        WITH_CREWAI: ${WITH_CREWAI:-0}   # 0 = slim image (default); 1 = with crewai (AI agents). See Dockerfile
     image: health-app:latest
     restart: unless-stopped
     user: "${HEALTH_UID:-1000}:${HEALTH_GID:-1000}"
     working_dir: /app
     environment:
       <<: *db-env
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-}
       PHOTOS_DIR: /app/data/photos     # read-write: the api stores uploaded meal photos here
       MEAL_TZ: ${MEAL_TZ:-Asia/Jerusalem}
@@ -114,7 +111,6 @@ services:
     <<: *job
     environment:
       <<: *db-env
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
       EMAIL_RECIPIENT: ${EMAIL_RECIPIENT:-}
       PIPELINE_STATUS_PATH: /app/data/pipeline_status.json
@@ -125,8 +121,6 @@ services:
     build:
       context: .
       target: analyst
-      args:
-        WITH_CREWAI: ${WITH_CREWAI:-0}   # same as api, so the two images share their layers
     image: health-analyst:latest
     env_file:
       - path: secrets/claude.env       # optional CLAUDE_CODE_OAUTH_TOKEN=... (otherwise the login in state/claude-home)

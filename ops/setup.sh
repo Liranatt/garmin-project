@@ -3,7 +3,6 @@
 #
 #   ops/setup.sh init            create secrets/ (700), logs/, data/, state/; make .env with a random DB password
 #   ops/setup.sh garmin          paste GARMIN_TOKEN (hidden) -> .env
-#   ops/setup.sh google          paste GOOGLE_API_KEY (hidden, optional: AI insights) -> .env
 #   ops/setup.sh claude          log Claude Code in with your subscription -> state/claude-home (meal analysis)
 #   ops/setup.sh claude-token    alternative: paste CLAUDE_CODE_OAUTH_TOKEN (hidden) -> secrets/claude.env
 #   ops/setup.sh site-password   the site's login (hidden) -> secrets/web/site_auth (bcrypt hash only); reloads the edge Caddy
@@ -64,11 +63,6 @@ case "${1:-}" in
     ensure_dirs
     set_kv .env GARMIN_TOKEN "$(prompt_secret 'Paste the Garmin Personal API key')"
     echo "Saved GARMIN_TOKEN to .env (mode 600)."
-    ;;
-  google)
-    ensure_dirs
-    set_kv .env GOOGLE_API_KEY "$(prompt_secret 'Paste the Google (Gemini) API key')"
-    echo "Saved GOOGLE_API_KEY to .env."
     ;;
   claude)
     # A regular login, stored in state/claude-home and refreshed by every run. A CLAUDE_CODE_OAUTH_TOKEN in

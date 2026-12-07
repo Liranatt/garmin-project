@@ -360,29 +360,3 @@ class TestLayer0Integration:
         # a day worn in the daytime only still counts as observed
         assert df.loc[df["date"] == dates[12], "train_load"].iloc[0] == 0.0
         assert "training_hard_minutes" not in df.columns
-
-
-class TestWeeklyAveragesUseHygiene:
-    def test_weekly_stats_mask_like_the_engine(self):
-        from unittest.mock import MagicMock
-        from datetime import timedelta
-        from pipeline.weekly_pipeline import WeeklySyncPipeline
-        d0 = date.today() - timedelta(days=4)
-        # date, resting_hr, hrv, sleep_score, sleep_seconds, stress, readiness, bb_drained, steps
-        rows = [
-            (d0, 50.0, 60.0, 80.0, 27000.0, 30.0, None, 40.0, 8000.0),
-            (d0 + timedelta(days=1), 70.0, None, None, None, 80.0, None, 0.0, 200.0),     # watch off
-            (d0 + timedelta(days=2), 58.0, None, None, None, 40.0, None, 30.0, 9000.0),   # day-worn only
-            (d0 + timedelta(days=3), 52.0, 62.0, 84.0, 28000.0, 20.0, None, 50.0, 300.0),  # night-worn only
-            (date.today(), 49.0, 70.0, 90.0, 29000.0, 10.0, None, 5.0, 500.0),           # partial today
-        ]
-        cur = MagicMock()
-        cur.fetchall.return_value = rows
-        avg_rhr, avg_hrv, avg_sleep, avg_stress, avg_ready, bb, steps = \
-            WeeklySyncPipeline._weekly_stats(cur, d0)
-        assert avg_rhr == pytest.approx(50.0)         # only the fully worn day keeps RHR
-        assert avg_hrv == pytest.approx(61.0) and avg_sleep == pytest.approx(82.0)
-        assert avg_stress == pytest.approx(35.0)      # day 0 and day-worn day 2
-        assert steps == pytest.approx(17000.0) and bb == pytest.approx(70.0)
-        assert avg_ready is None
-        assert "%s" in cur.execute.call_args[0][0]
