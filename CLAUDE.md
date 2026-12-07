@@ -41,14 +41,14 @@
   `correlation_engine.py`, `analytics/` (היגיינת נתונים, עומס אימון, Markov, מודלי השערות), `email_notifier.py`.
 - `src/enhanced_agents.py`: סוכני CrewAI+Gemini (כבויים בתמונה הרגילה). `src/bulk_import.py`,
   `garmin_merge.py`, `mass_donwload_code_decoder/`: ייבוא היסטוריה מייצוא Garmin במייל (עידן ישן, לא רץ בשרת).
-- `web/index.html` (SPA אחד: CSS, HTML, JS) ו-`web/Caddyfile`. `ops/`: סקריפטי שרת. `scripts/`: כלי עזר ידניים.
+- `web/index.html` (SPA אחד: CSS, HTML, JS; ה-Caddy והטאנל הם `edge/` בריפו הפלטפורמה). `ops/`: סקריפטי שרת. `scripts/`: כלי עזר ידניים.
 - `docs/CORRELATION_ENGINE_DEEP_DIVE.md`, `docs/why_the_math_mathing...md`: הסבר המתמטיקה.
   `docs/pipeline_health_contract.md`: קובץ הסטטוס.
 
 ## איך העבודות רצות
 
-- Docker Compose, פרויקט `health`: `db` (Postgres 18, volume `pgdata`, 127.0.0.1:5433), `api`, `web` (Caddy עם סיסמה,
-  127.0.0.1:8098), `tunnel` (cloudflared, profile `tunnel`). עבודות חד-פעמיות (profile `jobs`): `sync` (היחיד עם
+- Docker Compose, פרויקט `health`: `db` (Postgres 18, volume `pgdata`, 127.0.0.1:5433), `api` (האתר וההגנה בסיסמה: `edge-caddy` של הפלטפורמה,
+  מורכב ל-`web/` לקריאה בלבד ו-proxy ל-`api:8000` ברשת `health_default`). עבודות חד-פעמיות (profile `jobs`): `sync` (היחיד עם
   `GARMIN_TOKEN`), `analyze`, `meals` ו-`coach` (תמונת analyst: אפליקציה + Node + Claude CLI).
 - cron של המשתמש מריץ `ops/nightly.sh <mode>` בשעון ישראל (השרת ב-UTC, זוגות שורות ו-`--gate/--between`),
   ו-`flock` מונע חפיפה: `morning` 06:30, `pulse` כל שעה 08:15-21:15, `meal-check` כל 5 דק' (מפעיל Claude רק אם יש
@@ -56,8 +56,8 @@
   השורות מותקנות ב-`ops/install_cron.sh`; הפלטפורמה היא הבעלים של ה-cron. כל צעד כושל משאיר `!! step failed` ב-`logs/`.
 - ה-api לא כולל Claude CLI: "נתח עכשיו" באתר מחזיר `deferred` ו-`meal-check` מנתח. Claude: `MEAL_MODEL`,
   `DEBRIEF_MODEL` (Sonnet), קריאה אחת לארוחה ולדיבריף. התחברות Claude ב-`state/claude-home` (`ops/setup.sh claude`).
-- התקנה ראשונה: `ops/setup.sh init|garmin|claude|site-password|tunnel|feed-token|up|cron` (סודות בהקלדה מוסתרת).
-- Caddy פותח את `/cal/<token>.ics` בלי סיסמה (הטוקן הוא הסוד). אם `secrets/web/site_auth` חסר האתר פתוח.
+- התקנה ראשונה: `ops/setup.sh init|garmin|claude|site-password|feed-token|up|cron` (סודות בהקלדה מוסתרת).
+- `edge-caddy` (ריפו הפלטפורמה) פותח את `/cal/<token>.ics` בלי סיסמה (הטוקן הוא הסוד) וקורא את `secrets/web/site_auth` בנתיב מדויק: אם הקובץ חסר Caddy לא עולה במקום לפתוח את האתר.
 
 ## טסטים
 

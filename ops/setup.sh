@@ -6,12 +6,10 @@
 #   ops/setup.sh google          paste GOOGLE_API_KEY (hidden, optional: AI insights) -> .env
 #   ops/setup.sh claude          log Claude Code in with your subscription -> state/claude-home (meal analysis)
 #   ops/setup.sh claude-token    alternative: paste CLAUDE_CODE_OAUTH_TOKEN (hidden) -> secrets/claude.env
-#   ops/setup.sh site-password   the site's login (hidden) -> secrets/web/site_auth (bcrypt hash only); restarts web
-#   ops/setup.sh tunnel          paste the Cloudflare Tunnel token (hidden) -> secrets/cloudflared.env, start the tunnel
-#                                (refuses without site-password: the tunnel makes the site public)
+#   ops/setup.sh site-password   the site's login (hidden) -> secrets/web/site_auth (bcrypt hash only); reloads the edge Caddy
 #   ops/setup.sh feed-token      random WORKOUT_FEED_TOKEN -> .env (the workout calendar's secret name), restarts api;
 #                                the subscribe address shows on the site's calendar page, never in a terminal
-#   ops/setup.sh up              build and start db, api, web (127.0.0.1:8098)
+#   ops/setup.sh up              build and start db, api (the web server is the platform edge/)
 #   ops/setup.sh cron            install the schedule
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -100,22 +98,8 @@ case "${1:-}" in
     [[ "$hash" == \$2* ]] || { echo "caddy hash-password failed" >&2; exit 1; }
     ( umask 077; printf 'basic_auth {\n\t%s %s\n}\n' "$user" "$hash" > secrets/web/site_auth.new )
     mv -f secrets/web/site_auth.new secrets/web/site_auth
-    docker compose up -d --force-recreate web >/dev/null
-    echo "Saved secrets/web/site_auth (a bcrypt hash; the password itself is not stored). web restarted."
-    ;;
-  tunnel)
-    ensure_dirs
-    [[ -s secrets/web/site_auth ]] || { echo "Set the site password first: ops/setup.sh site-password (the tunnel makes the site public)." >&2; exit 1; }
-    tok="$(prompt_secret 'Paste the Cloudflare Tunnel token (or the whole install command)')"
-    case "$tok" in *'*'*) echo "That is the masked text from the page (it has * in it): use the page's copy button." >&2; exit 1 ;; esac
-    tok="$(printf '%s' "$tok" | grep -oE 'eyJ[A-Za-z0-9_=-]+' | head -1 || true)"
-    (( ${#tok} >= 100 )) || { echo "No full token found in what was pasted (a real one is about 180 characters)." >&2; exit 1; }
-    ( umask 077; printf "TUNNEL_TOKEN=%s\n" "$tok" > secrets/cloudflared.env )
-    unset tok
-    docker compose --profile tunnel up -d web tunnel
-    sleep 5
-    docker compose --profile tunnel logs --tail 5 tunnel 2>&1 | grep -iE "registered|error|failed" | sed 's/token=[^ ]*/token=<hidden>/' || true
-    echo "Tunnel started. In Cloudflare: the tunnel's public hostname -> Service HTTP, URL web:80."
+    docker exec edge-caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null
+    echo "Saved secrets/web/site_auth (a bcrypt hash; the password itself is not stored). Edge Caddy reloaded."
     ;;
   feed-token)
     ensure_dirs
@@ -127,9 +111,8 @@ case "${1:-}" in
   up)
     ensure_dirs
     docker compose --profile jobs build
-    docker compose up -d db api web
+    docker compose up -d db api
     docker compose ps
-    echo "Dashboard on the server: http://127.0.0.1:8098/"
     ;;
   cron)
     "$(dirname "$(readlink -f "$0")")/install_cron.sh"

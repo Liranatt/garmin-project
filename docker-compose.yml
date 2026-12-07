@@ -2,15 +2,14 @@
 # fin-linoy and study, and with its own PostgreSQL (nothing is installed on the host).
 #   db       postgres:18, named volume `pgdata`; 127.0.0.1:5433 only for debugging / restoring a dump
 #   api      FastAPI (uvicorn), internal only; the DB, GOOGLE_API_KEY and photos
-#   web      Caddy on 127.0.0.1:8098 (8095-8097 belong to the other projects): static dashboard from web/ +
-#            reverse proxy of /api/* and /health-check to api
+#   (the web server and the Cloudflare tunnel are the platform repo's edge/: one Caddy + one tunnel for every site; it
+#    serves web/ read-only, proxies /api/* and /health-check to api on network health_default, and reads
+#    secrets/web/site_auth for the password)
 #   -- profile "jobs": one-shot containers started by ops/nightly.sh (nothing stays running) --
 #   sync     the collector: the only service that gets GARMIN_TOKEN        (no Claude)
 #   analyze  correlations + AI insights + email                            (no Garmin key)
 #   meals    meal-photo analysis with Claude Code (analyst image)          (DB + photos; no Garmin key)
 #   coach    post-workout coach notes with Claude Code (analyst image)     (DB only; no Garmin key, no photos)
-#   -- profile "tunnel" --
-#   tunnel   its own Cloudflare Tunnel; token in secrets/cloudflared.env
 #
 # Config comes from .env (read by compose for ${...}); each service lists exactly the variables it needs,
 # so e.g. GARMIN_TOKEN never reaches api or meals. DB settings are built here and override any
@@ -103,19 +102,6 @@ services:
       retries: 5
       start_period: 20s
 
-  web:
-    image: caddy:2.10.0-alpine
-    restart: unless-stopped
-    volumes:
-      - ./web/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./web:/srv:ro
-      - ./secrets/web:/secrets:ro      # only site_auth (ops/setup.sh site-password); other secrets never reach web
-      - caddy_data:/data
-      - caddy_config:/config
-    ports:
-      - "127.0.0.1:8098:80"
-    depends_on: [api]
-
   sync:
     <<: *job
     environment:
@@ -172,17 +158,5 @@ services:
       - ./state/claude-home:/home/node # the same Claude login as meals; no data/ or photos
     command: ["python", "-m", "src.coach.debrief_agent"]
 
-  tunnel:
-    image: cloudflare/cloudflared:2026.7.1
-    restart: unless-stopped
-    profiles: ["tunnel"]
-    command: ["tunnel", "--no-autoupdate", "run"]
-    env_file:
-      - path: secrets/cloudflared.env  # TUNNEL_TOKEN=... (ops/setup.sh tunnel)
-        required: true
-    depends_on: [web]
-
 volumes:
   pgdata:
-  caddy_data:
-  caddy_config:

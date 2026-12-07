@@ -212,7 +212,7 @@ On Windows, a project folder with a very long path can make the venv's compiled 
 
 ## Deployment
 
-The stack runs on a home server with Docker Compose (`db`, `api`, `web` behind Caddy basic auth and a Cloudflare tunnel,
+The stack runs on a home server with Docker Compose (`db`, `api`; the web server and Cloudflare tunnel are the platform repo's `edge/`: Caddy basic auth,
 plus one-shot job containers for sync, analysis, meals and coach notes). Cron runs `ops/nightly.sh <mode>`; an update is
 pushed with git and `ops/deploy.sh` rebuilds on the server. First-time setup is `ops/setup.sh` (secrets are typed at a
 hidden prompt, never passed as arguments). The services, schedule, logs and deploy steps are documented in
