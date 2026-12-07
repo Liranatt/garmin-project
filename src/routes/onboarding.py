@@ -117,7 +117,7 @@ TEST_CATALOGUE: List[Dict[str, Any]] = [
     _t("squat_5rm", "legs", "סקוואט עם מוט, 5 חזרות", "kg", how="עומק: הירך לפחות במקביל לרצפה.", exercise="barbell_back_squat"),
     _t("rdl_5rm", "legs", "דדליפט רומני, 5 חזרות", "kg", how="ברכיים רכות, המוט צמוד לרגליים, גב ניטרלי.", exercise="romanian_deadlift"),
     _t("bulgarian_max_left", "legs", "בולגרי ספליט סקוואט, שמאל, מקסימום חזרות", "reps",
-       how="עם 2×10 ק\"ג (סה\"כ 20) או כל משקל שבחרת, ותמיד אותו משקל. רושמים את המשקל בהערה.", exercise="dumbbell_bulgarian_split_squat"),
+       how="משקולת בכל יד, תמיד אותו משקל. את המשקל רושמים בשדה המשקל (סכום שתי המשקולות).", exercise="dumbbell_bulgarian_split_squat"),
     _t("bulgarian_max_right", "legs", "בולגרי ספליט סקוואט, ימין, מקסימום חזרות", "reps", exercise="dumbbell_bulgarian_split_squat"),
     _t("wall_sit_max", "legs", "ישיבה על הקיר, זמן מקסימלי", "s", how="בסוף האימון. ברכיים ב-90 מעלות."),
     # chest
@@ -134,7 +134,7 @@ TEST_CATALOGUE: List[Dict[str, Any]] = [
     _t("ohp_5rm", "arms", "לחיצת כתפיים בעמידה במוט, 5 חזרות", "kg",
        how="מיליטרי פרס בעמידה, בלי דחיפה מהרגליים.", exercise="overhead_barbell_press"),
     _t("lateral_raise_max", "arms", "הרחקת כתפיים, מקסימום חזרות", "reps",
-       how="עם המשקולות שאתה עושה איתן בדרך כלל 12–15 חזרות. רושמים את המשקל בהערה, ותמיד אותו משקל.", exercise="lateral_raise"),
+       how="עם המשקולות שאתה עושה איתן בדרך כלל 12–15 חזרות, ותמיד אותו משקל. את המשקל רושמים בשדה המשקל.", exercise="lateral_raise"),
     _t("hammer_curl_8rm", "arms", "כפיפת מרפקים פטישים, 8 חזרות", "kg", how="סכום שתי המשקולות, בלי תנופה.", exercise="dumbbell_hammer_curl"),
     _t("pressdown_10rm", "arms", "פשיטת מרפקים בכבל, 10 חזרות", "kg", how="אותו כבל ואותה ידית בכל בדיקה.", exercise="triceps_pressdown"),
     # running
