@@ -51,7 +51,7 @@ main::before { content: ""; position: absolute; inset: 0 0 auto; height: 520px; 
 .view { position: relative; z-index: 1; }
 @media (max-width: 760px) { main { padding-top: 124px; } }
 
-.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; min-width: 0; grid-column: span 12; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; min-width: 0; }
 .card.flat { background: var(--sunk); border-color: transparent; }
 
 @media (max-width: 480px) { .card { padding: 16px; border-radius: 18px; } .grid { gap: 14px; } }
@@ -255,6 +255,8 @@ textarea.inp { resize: vertical; border-radius: 14px; }
 .kpis.tiles .kpi { padding: 14px 16px; border-radius: 18px; } .kpis.tiles .big { font-size: 28px; }
 .dbc { display: grid; gap: 12px; }
 .dbc .dh { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+/* a wide table inside a grid item (the lap table of a debrief) must shrink, not stretch the page: no sideways scroll at 375px */
+.dbc > *, .dbbody > * { min-width: 0; }
 .exl { padding: 8px 0; border-top: 1px solid var(--line); display: grid; gap: 4px; } .exl:first-child { border-top: 0; }
 .exl .t { font-weight: 700; } .exl .d { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; font-size: 13px; color: var(--ink-2); }
 .q { display: grid; gap: 6px; } .q .lbl { color: var(--ink); }
