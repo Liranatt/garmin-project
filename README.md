@@ -1,6 +1,6 @@
 # Garmin Health Intelligence
 
-Personal health analytics pipeline for Garmin wearable data. It fetches daily metrics and activities from Garmin's official Personal API, stores them in PostgreSQL, computes statistical relationships between metrics with a deterministic correlation engine. A FastAPI backend exposes the data and a chat endpoint to a static website.
+Personal health analytics pipeline for Garmin wearable data. It fetches daily metrics and activities from Garmin's official Personal API, stores them in PostgreSQL, computes statistical relationships between metrics with a deterministic correlation engine. A FastAPI backend exposes the data to a static website.
 
 ## Architecture
 
