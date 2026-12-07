@@ -87,6 +87,8 @@ STRENGTH_LOGGING = [
     "בהערה של הניסיון: כמה חזרות היו נשארות לך (למשל \"נשארה 1\"), ואיזה מכשיר או ידית כשזה כבל או מכונה.",
     "בבדיקות זמן ובמקסימום חזרות יש ניסיון אחד (בשיווי משקל ובקרסול עד 3, כל אחד בשורה משלו).",
     "בסוף כל תרגיל לוחצים על העיגול. האתר שומר את הניסיון הכי טוב.",
+    "רשמת בשעון ולא כאן? אחרי הסנכרון הסטים מהשעון נכנסים לבד, לפי התרגילים והסדר שכאן (בלי סטי החימום). "
+    "מה שהיה שונה מתקנים כאן.",
     "אחרי האימון ממלאים את הדיבריף.",
 ]
 
@@ -155,8 +157,11 @@ def _step(kind: str, text: str) -> Dict[str, str]:
 
 
 def _plan(steps: List[Dict[str, str]], log: str, summary: Optional[str] = None, expect: Optional[str] = None,
-          basis: Optional[str] = None, load: bool = False) -> Dict[str, Any]:
-    return {"summary": summary, "steps": steps, "log": log, "expect": expect, "basis": basis, "load": load}
+          basis: Optional[str] = None, load: bool = False, kg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """``kg`` = the numbers behind the text, for code that reads the plan (``watch_fill``): {"kind": barbell |
+    dumbbell | cable | machine | added | load | bodyweight, "attempts": [a1, a2, a3] or None, "load": kg or None}."""
+    return {"summary": summary, "steps": steps, "log": log, "expect": expect, "basis": basis, "load": load,
+            "kg": kg}
 
 
 # Fixed plans for the tests that need no personal numbers.
@@ -353,7 +358,9 @@ def ramp(kind: str, target: float, first: float, step: float) -> List[Tuple[floa
 
 # ------------------------------------------------------------------------------------------------------- history
 
-def _sets(cur, names: List[str], since: _dt.date) -> List[Dict[str, Any]]:
+def _sets(cur, names: List[str], since: _dt.date, before: _dt.date) -> List[Dict[str, Any]]:
+    """Working sets of these exercises from ``since`` up to the day before ``before`` (the plan of a test day
+    does not change once that day's workout is in)."""
     if not exists_here(cur, "activities"):
         return []
     try:
@@ -362,7 +369,7 @@ def _sets(cur, names: List[str], since: _dt.date) -> List[Dict[str, Any]]:
             f"SELECT a.date AS date, s.weight_kg AS weight_kg, s.reps AS reps FROM {view} s "
             "JOIN activities a USING (activity_id) "
             "WHERE s.exercise = ANY(%s) AND NOT COALESCE(s.is_warmup, FALSE) AND s.reps BETWEEN 1 AND 30 "
-            "AND a.date >= %s ORDER BY a.date DESC", (names, since))
+            "AND a.date >= %s AND a.date < %s ORDER BY a.date DESC", (names, since, before))
         return [dict(r) for r in cur.fetchall()]
     except Exception:  # a schema without the strength views: no history, generic plan
         cur.connection.rollback()
@@ -374,11 +381,12 @@ def _recent(rows: List[Dict[str, Any]], n: int = RECENT_SESSIONS) -> List[Dict[s
     return [r for r in rows if r["date"] in dates]
 
 
-def _last_test(cur, key: str) -> Optional[Dict[str, Any]]:
+def _last_test(cur, key: str, before: _dt.date) -> Optional[Dict[str, Any]]:
+    """The latest earlier result of this test (a test day's own result does not change that day's plan)."""
     if not exists_here(cur, "fitness_tests"):
         return None
-    cur.execute("SELECT date, value, reps FROM fitness_tests WHERE test_key = %s ORDER BY date DESC, id DESC LIMIT 1",
-                (key,))
+    cur.execute("SELECT date, value, reps FROM fitness_tests WHERE test_key = %s AND date < %s "
+                "ORDER BY date DESC, id DESC LIMIT 1", (key, before))
     r = cur.fetchone()
     return dict(r) if r else None
 
@@ -395,10 +403,10 @@ def body_weight(cur, today: _dt.date) -> Optional[float]:
 def history(cur, names: List[str], today: _dt.date, bonus: int = RIR_BONUS) -> List[Dict[str, Any]]:
     """The latest sessions of these exercises: from the last 90 days with the reps-in-reserve bonus, else from the
     last 180 days without it."""
-    fresh = _recent(_sets(cur, names, today - _dt.timedelta(days=FRESH_DAYS)))
+    fresh = _recent(_sets(cur, names, today - _dt.timedelta(days=FRESH_DAYS), today))
     if fresh:
         return [dict(r, bonus=bonus) for r in fresh]
-    return [dict(r, bonus=0) for r in _recent(_sets(cur, names, today - _dt.timedelta(days=HISTORY_DAYS)))]
+    return [dict(r, bonus=0) for r in _recent(_sets(cur, names, today - _dt.timedelta(days=HISTORY_DAYS), today))]
 
 
 def best_estimate(candidates: List[Dict[str, Any]], bw: Optional[float], added: bool, max_reps: int = 12):
@@ -430,7 +438,7 @@ def kg_plan(key: str, cfg: Dict[str, Any], cur, today: _dt.date, bw: Optional[fl
     cands = history(cur, cfg["names"], today, bonus=0 if added else RIR_BONUS)
     if added and not cands:
         cands = [dict(r, weight_kg=0) for r in history(cur, cfg.get("bw_names", []), today, bonus=0)]
-    last = _last_test(cur, key)
+    last = _last_test(cur, key, today)
     if last and last.get("reps"):
         cands.append({"date": last["date"], "weight_kg": last["value"], "reps": last["reps"], "test": True})
     est = best_estimate(cands, bw, added)
@@ -454,7 +462,7 @@ def kg_plan(key: str, cfg: Dict[str, Any], cur, today: _dt.date, bw: Optional[fl
             _step("rule", f"קל ונשארו 2+ חזרות → מוסיפים 2.5–5 {KG} לניסיון הבא. קשה אבל יצאו {reps} → "
                           f"סיימת. עד 3 ניסיונות."),
         ] + range_note + safety
-        return _plan(steps, log)
+        return _plan(steps, log, kg={"kind": kind, "attempts": None, "load": None})
 
     e1rm, src = est
     target_load = rep_max(e1rm, reps)
@@ -482,13 +490,14 @@ def kg_plan(key: str, cfg: Dict[str, Any], cur, today: _dt.date, bw: Optional[fl
              else f"לפי {src_txt} ב-{dm(src['date'])}")
     if added and bw:
         basis += f", במשקל גוף {num(round(bw, 1))} {KG}"
-    return _plan(steps, log, summary=summary, expect=f"צפי: בערך {short_label(kind, a2)} × {reps}", basis=basis)
+    return _plan(steps, log, summary=summary, expect=f"צפי: בערך {short_label(kind, a2)} × {reps}", basis=basis,
+                 kg={"kind": kind, "attempts": [a1, a2, a3], "load": None})
 
 
 def load_plan(key: str, cfg: Dict[str, Any], cur, today: _dt.date) -> Dict[str, Any]:
     # high-rep sets count here: they are what this weight range looks like
     est = best_estimate(history(cur, cfg["names"], today), None, False, max_reps=20)
-    last = _last_test(cur, key)
+    last = _last_test(cur, key, today)
     if key == "bulgarian_max_right":
         w, basis = None, None
     elif est:
@@ -517,21 +526,22 @@ def load_plan(key: str, cfg: Dict[str, Any], cur, today: _dt.date) -> Dict[str, 
     summary = (f"סט אחד עם {short_label('dumbbell', w)} {KG}, מקסימום חזרות" if w
                else "סט אחד, מקסימום חזרות, אותו משקל כמו בשמאל" if key == "bulgarian_max_right" else None)
     log = "חזרות שלמות, ובשדה המשקל: סכום שתי המשקולות (2×7.5 = 15)."
-    return _plan(steps, log, summary=summary, basis=basis, load=True)
+    return _plan(steps, log, summary=summary, basis=basis, load=True, kg={"kind": "load", "attempts": None, "load": w})
 
 
 def bw_plan(key: str, names: List[str], cur, today: _dt.date) -> Dict[str, Any]:
     steps, log = BW_STEPS[key]
     rows = history(cur, names, today, bonus=0)
     rows = [r for r in rows if not r.get("weight_kg")]
-    last = _last_test(cur, key)
+    last = _last_test(cur, key, today)
     expect = None
     if last:
         expect = f"בבדיקה הקודמת: {num(last['value'])} חזרות ב-{dm(last['date'])}"
     elif rows:
         top = max(rows, key=lambda r: r["reps"])
         expect = f"באימונים: עד {top['reps']} חזרות בסט ({dm(top['date'])})"
-    return _plan(list(steps), log, summary="סט אחד, מקסימום חזרות", expect=expect)
+    return _plan(list(steps), log, summary="סט אחד, מקסימום חזרות", expect=expect,
+                 kg={"kind": "bodyweight", "attempts": None, "load": None})
 
 
 def best_5k(cur, today: _dt.date) -> Optional[Dict[str, Any]]:

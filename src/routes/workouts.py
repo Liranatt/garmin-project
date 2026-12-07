@@ -223,7 +223,7 @@ def put_set(workout_id: int, item_key: str, set_index: int, body: SetIn):
             "note) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (workout_id, item_key, set_index) DO UPDATE SET "
             "unit = EXCLUDED.unit, exercise = EXCLUDED.exercise, weight_kg = EXCLUDED.weight_kg, "
             "reps = EXCLUDED.reps, value = EXCLUDED.value, done = EXCLUDED.done, note = EXCLUDED.note, "
-            "logged_at = NOW()",
+            "source = NULL, logged_at = NOW()",  # the owner touched it: no longer "from the watch"
             (workout_id, item_key, set_index, spec["unit"], spec.get("exercise"), n["weight_kg"], n["reps"],
              n["value"], done, note))
         wk.sync_test_result(cur, w, spec)

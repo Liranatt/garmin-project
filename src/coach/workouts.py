@@ -8,6 +8,8 @@ workout and test, replaced on every change), so test results and retests stay in
 
 After the workout the Garmin activity of that day is matched to it (``link_activities``, run by the debrief scan):
 from then on ``strength_sets_truth`` uses the owner's sets for that activity, and Garmin supplies HR and duration.
+A strength workout with nothing logged on the site gets the watch's sets under the plan's exercises
+(``watch_fill``); the owner corrects them on the site.
 """
 from __future__ import annotations
 
@@ -139,7 +141,8 @@ def best_attempt(spec: Dict[str, Any], sets: List[Dict[str, Any]]) -> Optional[D
 def _set_json(r: Dict[str, Any]) -> Dict[str, Any]:
     return {"id": r["id"], "item_key": r["item_key"], "set_index": r["set_index"], "unit": r["unit"],
             "weight_kg": r["weight_kg"], "reps": r["reps"], "value": r["value"], "done": r["done"],
-            "note": r["note"], "logged_at": r["logged_at"].isoformat() if r.get("logged_at") else None}
+            "note": r["note"], "source": r.get("source"),
+            "logged_at": r["logged_at"].isoformat() if r.get("logged_at") else None}
 
 
 def session_minutes(session_key: str) -> int:

@@ -395,13 +395,19 @@ def list_debriefs(cur, status: str = "pending", limit: int = 50) -> List[Dict[st
 def scan(cur, days: int = 3) -> Dict[str, int]:
     """Link the owner's logged workouts to their Garmin activities first, so a debrief created now already uses
     the owner's sets; then create pending debriefs and refresh the ones that were waiting."""
-    linked = 0
+    linked, filled = 0, []
     cur.execute("SELECT to_regclass(format('%I.%I', current_schema(), 'workouts')) IS NOT NULL AS ok")
     if cur.fetchone()["ok"]:
+        from .watch_fill import fill_all
         from .workouts import link_activities
 
         linked = link_activities(cur)
-    return {"linked": linked, "created": create_pending(cur, days), "refreshed": refresh_exact(cur) + refresh_stale(cur)}
+        filled = fill_all(cur)  # strength workouts with nothing logged: the watch's sets under the plan's exercises
+    created = create_pending(cur, days)
+    for aid in filled:  # a debrief made before the fill switches to the logged sets
+        recompute(cur, aid)
+    return {"linked": linked, "filled": len(filled), "created": created,
+            "refreshed": refresh_exact(cur) + refresh_stale(cur)}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -419,7 +425,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     with db.cursor() as cur:
         ensure_debrief_schema(cur)
         res = scan(cur, args.days)
-    print(f"debriefs: linked={res['linked']} created={res['created']} refreshed={res['refreshed']}")
+    print(f"debriefs: linked={res['linked']} filled={res['filled']} created={res['created']} "
+          f"refreshed={res['refreshed']}")
     return 0
 
 

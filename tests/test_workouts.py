@@ -376,3 +376,50 @@ def test_weight_of_a_max_reps_test_is_kept_with_the_result(client):
                     (w["id"],))
         r = cur.fetchone()
     assert r["value"] == 18 and r["notes"] == '15 ק"ג; 2x7.5'
+
+
+def test_watch_sets_fill_an_unlogged_strength_workout_under_the_plan_exercises(client):
+    """Nothing logged on the site: the watch's sets go under the plan's exercises in the plan's order (the watch's
+    names are ignored); an edit makes a set the owner's; a workout is filled once."""
+    from src.coach import debriefs
+    from src.nutrition import db
+
+    watch = [(10, 20, "PULL_UP"), (5, 30, "SHOULDER_PRESS"), (5, 35, "SHOULDER_PRESS"), (5, 40, None),
+             (4, 42.5, "SHOULDER_PRESS"), (5, 0, "CARDIO"), (8, 10, "LATERAL_RAISE"), (20, 12, "LATERAL_RAISE"),
+             (8, 20, "CURL"), (8, 30, "CURL"), (10, 20, "TRICEPS_EXTENSION"), (10, 25, "TRICEPS_EXTENSION")]
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO activities (activity_id, date, start_time_local, activity_type, duration_sec, "
+                    "average_hr) VALUES (51, %s, %s, 'strength_training', 3000, 105)", (D, datetime(2030, 5, 6, 15, 0)))
+        for i, (reps, w, cat) in enumerate(watch):
+            cur.execute("INSERT INTO strength_sets (activity_id, set_index, set_type, start_time, reps, weight_kg, "
+                        "category_name) VALUES (51, %s, 'active', %s, %s, %s, %s)",
+                        (i * 2, datetime(2030, 5, 6, 12, i), reps, w, cat))
+    w = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "arms"}).json()
+    with db.cursor() as cur:
+        res = debriefs.scan(cur, days=100000)
+    assert res["linked"] == 1 and res["filled"] == 1
+    got = client.get(f"/api/v1/workouts/{w['id']}").json()
+    assert got["status"] == "done" and got["progress"] == {"done": 4, "required": 4}
+    sets = {(s["item_key"], s["set_index"]): (s["weight_kg"], s["reps"], s["source"]) for s in got["sets"]}
+    assert sets == {
+        ("ohp_5rm", 1): (35.0, 5, "watch"), ("ohp_5rm", 2): (40.0, 5, "watch"), ("ohp_5rm", 3): (42.5, 4, "watch"),
+        ("lateral_raise_max", 1): (12.0, 20, "watch"),
+        ("hammer_curl_8rm", 1): (30.0, 8, "watch"),
+        ("pressdown_10rm", 1): (20.0, 10, "watch"), ("pressdown_10rm", 2): (25.0, 10, "watch"),
+    }
+    with db.cursor() as cur:
+        cur.execute("SELECT test_key, value, reps, notes FROM fitness_tests WHERE workout_id = %s ORDER BY test_key",
+                    (w["id"],))
+        assert {r["test_key"]: (r["value"], r["reps"]) for r in cur.fetchall()}["ohp_5rm"] == (42.5, 4)
+        cur.execute("SELECT DISTINCT source FROM strength_sets_truth WHERE activity_id = 51")
+        assert [r["source"] for r in cur.fetchall()] == ["manual"]
+        cur.execute("SELECT breakdown FROM workout_debriefs WHERE activity_id = 51")
+        assert cur.fetchone()["breakdown"]["source"] == "manual"
+
+    # the owner corrects a set: it is theirs now, and the workout is not filled again
+    got = _put(client, w["id"], "hammer_curl_8rm", 1, weight_kg=32.5)
+    assert [s["source"] for s in got["sets"] if s["item_key"] == "hammer_curl_8rm"] == [None]
+    client.delete(f"/api/v1/workouts/{w['id']}/items/pressdown_10rm/sets/2")
+    with db.cursor() as cur:
+        assert debriefs.scan(cur, days=100000)["filled"] == 0
+    assert len(client.get(f"/api/v1/workouts/{w['id']}").json()["sets"]) == 6
