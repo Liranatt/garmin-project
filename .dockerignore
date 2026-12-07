@@ -21,7 +21,6 @@ logs/
 # not needed at runtime
 tests/
 docs/
-gps_presentation_repo/
 mass_donwload_code_decoder/
 archive/
 web/

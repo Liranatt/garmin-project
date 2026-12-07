@@ -11,12 +11,13 @@ import logging
 import os
 import re
 import shutil
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Protocol
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+
+from ..llm import claude_cli
 
 log = logging.getLogger("nutrition.analyzer")
 
@@ -281,37 +282,14 @@ class ClaudeCliBackend:
     last_meta: Dict[str, Any] = field(default_factory=dict)
 
     def command(self, system: str, photo_dir: Path) -> List[str]:
-        exe = self.binary or os.getenv("CLAUDE_BIN") or shutil.which("claude") or "claude"
-        return [
-            exe, "-p", "--output-format", "json",
-            "--model", self.model,
-            "--tools", "Read",
-            "--allowedTools", "Read",
-            "--permission-mode", "dontAsk",
-            "--add-dir", str(photo_dir),
-            "--no-session-persistence",
-            "--system-prompt", system,
-        ]
+        return claude_cli.build_command(system, self.model, "Read", [photo_dir], self.binary)
 
     def complete(self, prompt: str, system: str, photo_dir: Path) -> str:
-        cmd = self.command(system, photo_dir)
-        try:  # prompt goes via stdin (variadic flags would swallow a positional prompt)
-            proc = subprocess.run(
-                cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
-                timeout=self.timeout, cwd=str(photo_dir),
-            )
-        except FileNotFoundError as e:
-            raise BackendError("claude CLI not found (set CLAUDE_BIN)") from e
-        except subprocess.TimeoutExpired as e:
-            raise BackendError(f"claude CLI timed out after {self.timeout}s") from e
-        out = (proc.stdout or "").strip()
         try:
-            env = json.loads(out)
-        except json.JSONDecodeError:
-            raise BackendError(f"claude CLI exit {proc.returncode}: non-JSON output: "
-                               f"{(proc.stderr or out)[:300]}")
-        if proc.returncode != 0 or env.get("is_error"):
-            raise BackendError(f"claude CLI error: {str(env.get('result') or proc.stderr)[:300]}")
+            env = claude_cli.run(prompt, system, self.model, tools="Read", add_dirs=[photo_dir],
+                                 timeout=self.timeout, cwd=photo_dir, binary=self.binary)
+        except claude_cli.ClaudeCliError as e:
+            raise BackendError(str(e)) from e
         self.last_meta = {k: env.get(k) for k in ("total_cost_usd", "duration_ms", "num_turns")}
         return str(env.get("result") or "")
 

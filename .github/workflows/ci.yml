@@ -1,5 +1,5 @@
 name: Tests
-# Scheduling moved to the home server (ops/nightly.sh via cron, see README "Server deployment").
+# Scheduling lives on the home server (ops/nightly.sh via cron).
 # This workflow only runs the test suite and uses no secrets.
 on:
   push:

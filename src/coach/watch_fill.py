@@ -202,7 +202,7 @@ def _rows(cur, activity_id: int) -> List[Dict[str, Any]]:
 
 def fill_workout(cur, w: Dict[str, Any]) -> int:
     """Log the watch's sets into a linked strength workout the owner logged nothing in. Returns sets written."""
-    from . import test_plans
+    from . import exercise_plans
     from .workouts import STRENGTH_SESSIONS, item_spec, normalize_set, sync_test_result, templates
 
     if w["session_key"] not in STRENGTH_SESSIONS or not w.get("activity_id") or w.get("watch_filled_at"):
@@ -212,8 +212,8 @@ def fill_workout(cur, w: Dict[str, Any]) -> int:
         return 0
     t = templates().get(w["session_key"]) or {}
     day = w["date"]
-    bw = test_plans.body_weight(cur, day)
-    plans = {it["key"]: test_plans.item_plan(it["key"], cur, day, bw) for it in t.get("items", [])
+    bw = exercise_plans.body_weight(cur, day)
+    plans = {it["key"]: exercise_plans.item_plan(it["key"], cur, day, bw) for it in t.get("items", [])
              if it.get("exercise")}
     by_item = sets_for_items(watch_sets(_rows(cur, w["activity_id"])), plan_blocks(t.get("items", []), plans))
     written = 0

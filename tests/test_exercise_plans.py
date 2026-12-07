@@ -4,7 +4,7 @@ import datetime as dt
 
 import pytest
 
-from src.coach import test_plans as tp
+from src.coach import exercise_plans as tp
 
 
 def test_plates_and_labels():

@@ -83,12 +83,12 @@ def get_templates():
 
 
 @router.get("/workouts/test-plans")
-def get_test_plans():
+def get_exercise_plans():
     """The exact plan of every first test session and test item, with attempt weights from the owner's history."""
-    from ..coach import test_plans
+    from ..coach import exercise_plans
 
     with db.cursor() as cur:
-        return test_plans.build(cur)
+        return exercise_plans.build(cur)
 
 
 @router.get("/workouts")

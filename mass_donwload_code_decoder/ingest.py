@@ -772,7 +772,7 @@ def ingest_fit_files(cur):
                 skipped += 1
                 continue
 
-            # Extract activity ID from filename: lirattar@gmail.com_<id>.fit
+            # Extract activity ID from filename: <account email>_<id>.fit
             fname = fp.stem
             activity_id = None
             if "_" in fname:
