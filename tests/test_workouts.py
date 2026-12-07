@@ -96,7 +96,7 @@ def client(monkeypatch):
     monkeypatch.setenv("NUTRITION_DB_SCHEMA", schema)
     monkeypatch.setenv("MEAL_TZ", "UTC")
     monkeypatch.setenv("SCHEDULE_TZ", "Asia/Jerusalem")
-    monkeypatch.setenv("STUDY_CALENDAR_JSON", "/nonexistent/upcoming.json")
+    monkeypatch.setenv("CALENDAR_JSON", "/nonexistent/upcoming.json")
     monkeypatch.setenv("STUDY_FEED_DIR", "/nonexistent-feed")
     from fastapi import FastAPI
     from fastapi.testclient import TestClient

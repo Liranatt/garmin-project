@@ -50,7 +50,7 @@
   `GARMIN_TOKEN`), `analyze`, `meals` ו-`coach` (תמונת analyst: אפליקציה + Node + Claude CLI).
 - cron של המשתמש מריץ `ops/nightly.sh <mode>` בשעון ישראל (השרת ב-UTC, זוגות שורות ו-`--gate/--between`),
   ו-`flock` מונע חפיפה: `morning` 06:30, `pulse` כל שעה 08:15-21:15, `meal-check` כל 5 דק' (מפעיל Claude רק אם יש
-  ארוחה ממתינה), `meals` 22:30, `weekly` יום א' 07:00, `ops/calendar_pull.sh` כל 15 דק'.
+  ארוחה ממתינה), `meals` 22:30, `weekly` יום א' 07:00.
   השורות מותקנות ב-`ops/install_cron.sh`; הפלטפורמה היא הבעלים של ה-cron. כל צעד כושל משאיר `!! step failed` ב-`logs/`.
 - ה-api לא כולל Claude CLI: "נתח עכשיו" באתר מחזיר `deferred` ו-`meal-check` מנתח. Claude: `MEAL_MODEL`,
   `DEBRIEF_MODEL` (Sonnet), קריאה אחת לארוחה ולדיבריף. התחברות Claude ב-`state/claude-home` (`ops/setup.sh claude`).
@@ -77,7 +77,7 @@ updateInstead` בעץ העבודה בשרת), ואז מריץ שם `ops/deploy.s
   `data/` (`photos`, `raw`, `daily_metrics.csv`, `PIPELINE_STATUS_PATH`), `state/claude-home`, `secrets/*`, שורות cron
   עם התג `# health-stack`, `/tmp/health-nightly.lock`, שם השירות `api` ו-`python -m src.*` ב-`nightly.sh`, תמונות
   `health-app:latest`/`health-analyst:latest`, ניתוב הטאנל ל-`http://web:80` והפורט 8098.
-- תלות חוצת-מערכות: הלוח והפיד מגיעים מ-mount לקריאה בלבד של צינור הלימודים, ו-`ops/calendar_pull.sh` מריץ את ה-venv שלו.
+- תלות חוצת-מערכות: יומן גוגל מגיע מ-mount לקריאה בלבד של `~/liranattar/state/calendar` (הפלטפורמה מושכת אותו כל 15 דק' ב-`ops/calendar.sh`; `CALENDAR_JSON`/`CALENDAR_DIR`), ופיד השיעורים והמבחנים מ-mount לקריאה בלבד של `~/study/site/cal`.
 - Claude תמיד עם `--permission-mode dontAsk` ורשימת כלים מפורשת. אף פעם לא `--dangerously-skip-permissions`.
   לא מפעילים את profile `tunnel` ולא משנים הגנות אתר בלי לירן.
 - `GARMIN_TOKEN` פג אחרי 30 יום עד שנה; כשנדחה, הסנכרון נכשל עד שמחדשים אותו.

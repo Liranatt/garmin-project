@@ -1,4 +1,4 @@
-"""Read the study pipeline's calendar JSON into ``calendar_events`` (never fetches the calendar itself).
+"""Read the platform's calendar JSON (~/liranattar/state/calendar/upcoming.json) into ``calendar_events`` (never fetches the calendar itself).
 
 CLI (morning cron job):  ``python -m src.schedule.calendar_source [--path P]``
 """
@@ -13,11 +13,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .availability import schedule_tz
 
-DEFAULT_PATH = "/study-calendar/upcoming.json"
+DEFAULT_PATH = "/calendar/upcoming.json"
 
 
 def source_path(path: Optional[str] = None) -> str:
-    return path or os.getenv("STUDY_CALENDAR_JSON") or DEFAULT_PATH
+    return path or os.getenv("CALENDAR_JSON") or DEFAULT_PATH
 
 
 def _aware(dt: datetime) -> datetime:
@@ -158,8 +158,8 @@ def refresh_if_stale(cur, path: Optional[str] = None) -> Optional[Dict[str, Any]
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="Refresh the cached calendar from the study pipeline JSON")
-    ap.add_argument("--path", default=None, help="JSON file (default: $STUDY_CALENDAR_JSON)")
+    ap = argparse.ArgumentParser(description="Refresh the cached calendar from the platform calendar JSON")
+    ap.add_argument("--path", default=None, help="JSON file (default: $CALENDAR_JSON)")
     args = ap.parse_args(argv)
     from dotenv import load_dotenv
     load_dotenv()
