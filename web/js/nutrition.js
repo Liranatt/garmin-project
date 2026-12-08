@@ -194,7 +194,7 @@ async function loadDay() {
   renderTotals(); renderMeals(); loadCheckin(tok);
 }
 async function softDay() {
-  try { const d = await getJson(dayUrl()); if (!nut.day || d.date !== nut.day.date) return; Object.assign(nut.day, { totals: d.totals, locked_kcal_share: d.locked_kcal_share, open_questions: d.open_questions, pending_meals: d.pending_meals, checkin: d.checkin }); renderTotals(); } catch (e) {}
+  try { const d = await getJson(dayUrl()); if (!nut.day || d.date !== nut.day.date) return; Object.assign(nut.day, { totals: d.totals, open_questions: d.open_questions, pending_meals: d.pending_meals, checkin: d.checkin }); renderTotals(); } catch (e) {}
   loadSummary();
 }
 function ringHtml(label, val, target, unit) {
@@ -210,10 +210,9 @@ function renderTotals() {
   const kcal = p.kcal_target != null ? ringHtml("קלוריות", t.kcal, Number(p.kcal_target), 'קק"ל') : `<div class="ringc"><div class="kpi" style="width:100%"><div class="lbl">קלוריות</div><div class="big num">${esc(fmt(t.kcal, 0))}<small>קק"ל</small></div><div class="cap">תקופת בסיס — עדיין אין יעד קלוריות</div></div></div>`;
   const prot = p.protein_target_g != null && Number(p.protein_target_g) > 0 ? ringHtml("חלבון", t.protein_g, Number(p.protein_target_g), "גרם") : `<div class="ringc"><div class="kpi" style="width:100%"><div class="lbl">חלבון</div><div class="big num">${esc(fmt(t.protein_g, 0))}<small>גרם</small></div><div class="cap">לא הוגדר יעד חלבון</div></div></div>`;
   const small = [["פחמימות", t.carbs_g, "גרם"], ["שומן", t.fat_g, "גרם"], ["סיבים", t.fiber_g, "גרם"], ["מים", water, 'מ"ל']].map((k) => `<div class="kpi"><div class="lbl">${k[0]}${k[0] === "מים" ? `<span class="muted"> · ${ci.water_ml != null ? "צ'ק-אין" : "מהארוחות"}</span>` : ""}</div><div class="big num">${esc(fmt(Number(k[1] || 0), 0))}<small>${k[2]}</small></div></div>`).join("");
-  const share = d.locked_kcal_share, pend = d.pending_meals || 0, oq = (d.open_questions || []).length;
+  const pend = d.pending_meals || 0, oq = (d.open_questions || []).length;
   box.innerHTML = `<div class="rings">${kcal}${prot}</div><div class="kpis sm" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${small}</div>
-    <div class="sumline">${share != null ? `<span class="pill acc">${Math.round(share * 100)}% מהקלוריות אומתו על ידיך</span>` : `<span class="pill soft">עדיין אין קלוריות מאומתות</span>`}${oq ? `<span class="pill warn">${oq} ${plr(oq, "שאלה", "שאלות")} לענות</span>` : ""}</div>
-    ${share != null ? `<div class="bar" aria-hidden="true"><i style="width:${Math.round(share * 100)}%"></i></div>` : ""}
+    ${oq ? `<div class="sumline"><span class="pill warn">${oq} ${plr(oq, "שאלה", "שאלות")} לענות</span></div>` : ""}
     ${pend ? `<div class="note" style="margin-top:14px"><b>${pend} ${plr(pend, "ארוחה ממתינה", "ארוחות ממתינות")} לניתוח</b> — הסיכומים לא כוללים אותן עד אז. <div class="sumline"><button class="btn acc" type="button" data-analyze>ניתוח עכשיו</button><span class="muted" data-anstat></span></div></div>` : ""}`;
   setAnalyzeUI();
 }
