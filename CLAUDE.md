@@ -35,7 +35,8 @@
   (`debriefs`, `debrief_agent` = הערת מאמן), `watch_fill`, `run_laps`, `routines` (שגרת סקי).
 - `src/nutrition/`: ניתוח ארוחות מתמונה (`analyzer`, `runner`, `store`, `images`, `db`), והרשימה הקבועה (`foods`):
   מזון במנה קבועה וארוחות קבועות, שנרשמים בלי מודל ותמיד עם אותם ערכים, ומוזנים גם למנתח כ"מזון מוכר".
-  התוכן של הרשימה הוא נתון אישי: הוא רק ב-DB (טבלת `foods`), לא בריפו.
+  התוכן של הרשימה הוא נתון אישי: הוא רק ב-DB (טבלת `foods`), לא בריפו. `learn` (לילי) מוסיף לרשימה מזון חדש
+  מהארוחות שנותחו: קוד מסנן קודם, Claude נקרא רק כשנשאר פריט שלא ברשימה, ובוחר שם ומנה; הערכים מחושבים בקוד.
 - `src/llm/claude_cli.py`: העטיפה היחידה של `claude -p` (ללא תלויות; עתיד לעבור לקיט המשותף). משמשת
   את `analyzer` ואת `debrief_agent`.
 - `src/schedule/`: קריאת הלוח של הלימודים, פיד ה-iCal שלהם, אירועים עצמיים, חלונות פנויים.
@@ -52,7 +53,7 @@
   `GARMIN_TOKEN`), `analyze`, `meals` ו-`coach` (תמונת analyst: אפליקציה + Node + Claude CLI).
 - cron של המשתמש מריץ `ops/nightly.sh <mode>` בשעון ישראל (השרת ב-UTC, זוגות שורות ו-`--gate/--between`),
   ו-`flock` מונע חפיפה: `morning` 06:30, `pulse` כל שעה 08:15-21:15, `meal-check` כל 5 דק' (מפעיל Claude רק אם יש
-  ארוחה ממתינה), `meals` 22:30, `weekly` יום א' 07:00.
+  ארוחה ממתינה), `meals` 22:30 (ניתוח, מזון חדש לרשימה, הערות מאמן), `weekly` יום א' 07:00.
   השורות מותקנות ב-`ops/install_cron.sh`; הפלטפורמה היא הבעלים של ה-cron. כל צעד כושל משאיר `!! step failed` ב-`logs/`.
 - ה-api לא כולל Claude CLI: "נתח עכשיו" באתר מחזיר `deferred` ו-`meal-check` מנתח. Claude: `MEAL_MODEL`,
   `DEBRIEF_MODEL` (Sonnet), קריאה אחת לארוחה ולדיבריף. התחברות Claude ב-`state/claude-home` (`ops/setup.sh claude`).

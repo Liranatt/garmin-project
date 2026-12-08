@@ -272,6 +272,8 @@ CREATE TABLE IF NOT EXISTS foods (
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_foods_name ON foods (lower(name));
 
+ALTER TABLE meals ADD COLUMN IF NOT EXISTS foods_reviewed_at TIMESTAMPTZ;
+
 CREATE TABLE IF NOT EXISTS daily_checkin (
     date DATE PRIMARY KEY,
     sleep_hours DOUBLE PRECISION,

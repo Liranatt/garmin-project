@@ -14,6 +14,9 @@ from psycopg2.extras import Json
 from .store import MACRO_FIELDS, sum_items
 
 FOOD_FIELDS = ("name", "category", "portion", "grams", *MACRO_FIELDS, "notes")
+# The list's groups, in the order the page shows them (web/js/foods.js FOOD_CATS has the same list); other = null.
+CATEGORIES = ["לחם ומאפים", "חלב, גבינות וביצים", "בשר, עוף ודגים", "ירקות ופירות", "דגנים ותוספות", "שתייה",
+              "מסעדות"]
 VALUE_FIELDS = ("grams", *MACRO_FIELDS)
 MAX_QTY = 20.0
 

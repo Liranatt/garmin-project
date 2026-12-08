@@ -4,7 +4,8 @@
 #
 #   ops/nightly.sh morning   sync (Garmin, last 3 days) -> calendar -> debriefs -> analyze (no email)
 #   ops/nightly.sh pulse     daytime, hourly: sync today -> calendar -> debriefs for new workouts -> coach notes
-#   ops/nightly.sh meals     meal-photo analysis + coach notes (Claude Code in the analyst containers)
+#   ops/nightly.sh meals     meal-photo analysis, the day's new foods into the food list, coach notes (Claude Code
+#                            in the analyst containers)
 #   ops/nightly.sh meal-check  every few minutes: analyze meals waiting since upload; silent (no log) when none wait
 #   ops/nightly.sh weekly    sync 7 days (fills gaps) -> analyze with the weekly email
 #   ops/nightly.sh <mode> --gate HH         cron: continue only at HH o'clock Israel time
@@ -85,6 +86,8 @@ case "$MODE" in
     echo "-- meals waiting: ${PENDING:-?}"
     if claude_ready; then
       step meals dc run --rm -T meals
+      # new foods from the day's meals into the food list; Claude only when an item is not in the list already
+      [[ "$MODE" == meals ]] && step "food list" dc run --rm -T meals python -m src.nutrition.learn
     else
       echo "!! step failed: meals (Claude is not logged in: run ops/setup.sh claude)"; FAILED+=("meals")
     fi
