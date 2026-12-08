@@ -46,7 +46,7 @@ async function apiForm(path, fd) {
 }
 
 /* banner + nav badge (Today view) */
-const BANNER_ITEMS = { photos: (o) => o.photos.today_count ? `תמונות גוף (${o.photos.today_count}/${o.photos.required})` : "תמונות גוף שבועיות", measurements: () => "מדידות (פעם בשבועיים)", weight: () => "משקל ב-Garmin Connect", intake: () => "שאלון היכרות" };
+const BANNER_ITEMS = { photos: (o) => o.photos.today_count ? `תמונות גוף (${o.photos.today_count}/${o.photos.required})` : "תמונות גוף שבועיות", measurements: () => "מדידות (פעם בשבועיים)", weight: () => "שקילה שבועית ב-Garmin Connect", intake: () => "שאלון היכרות" };
 const BANNER_TO = { photos: "photos", measurements: "meas", weight: "weight", intake: "intake" };
 function paintBanner() {
   const b = $("startBanner"), o = SS.onb, left = o ? (o.banner_pending || []).filter((k) => BANNER_ITEMS[k]) : [];
@@ -75,7 +75,7 @@ function paintStatus() {
   box.innerHTML =
     row(o.photos.done, "photos", "תמונות גוף", photosSub(o.photos), o.photos.done ? "בוצע" : o.photos.today_count ? `${o.photos.today_count}/${o.photos.required}` : "ממתין") +
     row(o.measurements.done, "meas", "מדידות", o.measurements.latest_date ? `אחרונה ${longDate(o.measurements.latest_date)} · הבאה ${longDate(o.measurements.next_date)} (פעם בשבועיים)` : "מדידות סרט, פעם בשבועיים בבוקר", o.measurements.done ? "בוצע" : "ממתין") +
-    row(o.weight.done, "weight", "משקל בוקר", o.weight.latest_date ? `אחרון ${longDate(o.weight.latest_date)}${o.weight.weight_kg != null ? " · " + fmt(Number(o.weight.weight_kg), 1) + ' ק"ג' : ""} (מ-Garmin Connect)` : "רושמים ב-Garmin Connect; הוא מגיע לבד", o.weight.done ? "בוצע" : "ממתין") +
+    row(o.weight.done, "weight", "שקילה", o.weight.latest_date ? `אחרונה ${longDate(o.weight.latest_date)}${o.weight.weight_kg != null ? " · " + fmt(Number(o.weight.weight_kg), 1) + ' ק"ג' : ""} · הבאה ${longDate(o.weight.next_date)} (פעם בשבוע, ב-Garmin Connect)` : "פעם בשבוע בבוקר, ב-Garmin Connect; היא מגיעה לבד", o.weight.done ? "בוצע" : "ממתין") +
     row(o.intake.done, "intake", "שאלון המאמן", `${o.intake.answered} מתוך ${o.intake.total} נענו`, o.intake.percent + "%") +
     row(o.tests.done, "tests", "שבוע בדיקות כושר", `${o.tests.recorded} מתוך ${o.tests.planned} בדיקות נרשמו`, `${o.tests.recorded}/${o.tests.planned}`);
   $("sMeta").innerHTML = o.all_done ? `<span class="pill up">הכול מוכן</span>` : `<span class="pill warn">${o.pending.length} משימות נותרו</span>`;

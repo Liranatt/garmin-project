@@ -218,14 +218,19 @@ def test_onboarding_status_logic(client, env):
     client.post("/api/v1/body/measurements", json={"date": today.isoformat(), "waist_navel_cm": 90})
     with db.cursor() as cur:
         cur.execute("INSERT INTO daily_metrics (date, weight_kg) VALUES (%s, 80.0), (%s, 81.0)",
-                    (today - timedelta(days=5), today - timedelta(days=3)))
+                    (today - timedelta(days=9), today - timedelta(days=7)))
     s = client.get("/api/v1/onboarding/status").json()
     assert s["measurements"] == {"done": True, "latest_date": today.isoformat(),
                                 "next_date": (today + timedelta(days=14)).isoformat(), "every_days": 14}
-    assert s["weight"]["done"] is False and s["weight"]["latest_date"] == (today - timedelta(days=3)).isoformat()
+    # weighing is weekly: a week after the last one it is due again (and from the evening before)
+    assert s["weight"]["done"] is False and s["weight"]["latest_date"] == (today - timedelta(days=7)).isoformat()
     with db.cursor() as cur:
-        cur.execute("INSERT INTO daily_metrics (date, weight_kg) VALUES (%s, 79.9)", (today,))
-    assert client.get("/api/v1/onboarding/status").json()["weight"]["done"] is True
+        cur.execute("INSERT INTO daily_metrics (date, weight_kg) VALUES (%s, 79.9)", (today - timedelta(days=5),))
+    w = client.get("/api/v1/onboarding/status").json()["weight"]
+    assert w["done"] is True and w["next_date"] == (today + timedelta(days=2)).isoformat() and w["every_days"] == 7
+    with db.cursor() as cur:
+        cur.execute("UPDATE daily_metrics SET date = %s WHERE weight_kg = 79.9", (today - timedelta(days=6),))
+    assert client.get("/api/v1/onboarding/status").json()["weight"]["done"] is False  # due tomorrow morning
 
     from src.routes.onboarding import INTAKE_KEYS
 

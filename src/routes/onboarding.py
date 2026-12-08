@@ -41,10 +41,11 @@ INTAKE_KEYS = [
 ]
 INTAKE_MAX_LEN = 5000
 INTAKE_DONE_PCT = 80          # intake counts as "done" from this share of answered questions
-WEIGHT_FRESH_DAYS = 1         # a Garmin weight dated today or yesterday counts as the morning weight
 # The owner's rule (2026-12-07): body photos once a week, tape measurements once every two weeks, never daily.
+# Weighing (in Garmin Connect) is once a week too (2026-12-08).
 PHOTOS_EVERY_DAYS = 7
 MEASURE_EVERY_DAYS = 14
+WEIGHT_EVERY_DAYS = 7
 
 
 def next_due(last: Optional[date], every: int) -> Optional[date]:
@@ -582,7 +583,7 @@ def onboarding_status():
         intake = _read_intake(cur)
         tests = _tests_summary(cur)
     wdate = w["date"] if w else None
-    w_done = bool(wdate and (today - wdate).days <= WEIGHT_FRESH_DAYS)
+    weight_next = next_due(wdate, WEIGHT_EVERY_DAYS)
     photos_next = next_due(s["session_date"] if s and count >= len(REQUIRED_POSES) else None, PHOTOS_EVERY_DAYS)
     if s and count < len(REQUIRED_POSES):
         photos_next = s["session_date"]  # an unfinished session is still due
@@ -595,8 +596,9 @@ def onboarding_status():
                          "latest_date": meas.isoformat() if meas else None,
                          "next_date": meas_next.isoformat() if meas_next else None,
                          "every_days": MEASURE_EVERY_DAYS},
-        "weight": {"done": w_done, "latest_date": wdate.isoformat() if wdate else None,
-                   "weight_kg": w["weight_kg"] if w else None},
+        "weight": {"done": not due_by_tomorrow(weight_next, today), "latest_date": wdate.isoformat() if wdate else None,
+                   "weight_kg": w["weight_kg"] if w else None,
+                   "next_date": weight_next.isoformat() if weight_next else None, "every_days": WEIGHT_EVERY_DAYS},
         "intake": {"done": intake["percent"] >= INTAKE_DONE_PCT, "percent": intake["percent"],
                    "answered": intake["answered"], "total": intake["total"]},
         "tests": {"done": tests["recorded"] >= tests["planned"], "recorded": tests["recorded"],
