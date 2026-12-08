@@ -244,8 +244,8 @@ def build_prompt(photo_paths: List[str], caption: Optional[str] = None, answer: 
     if known_foods:
         lines += [
             "",
-            "Foods the owner corrected in earlier meals, values per 100 g (their own recipes and products). "
-            "When this meal has one of them, use these values scaled to the grams eaten, source \"recipe\", "
+            "Foods the owner keeps in their food list or corrected in earlier meals, values per 100 g "
+            "(their own recipes and products). When this meal has one of them, use these values scaled to the grams eaten, source \"recipe\", "
             "and keep the owner's name for it:",
             json.dumps(known_foods, ensure_ascii=False),
         ]

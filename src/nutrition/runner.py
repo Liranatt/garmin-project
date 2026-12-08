@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from psycopg2.extras import Json
 
-from . import db, images
+from . import db, foods, images
 from .analyzer import AnalysisError, VisionBackend, analyze_meal, default_backend
 
 log = logging.getLogger("nutrition.runner")
@@ -20,12 +20,14 @@ def _locked_items(cur, meal_id: int) -> List[dict]:
 
 
 KNOWN_FOODS_DAYS = 180
-KNOWN_FOODS_MAX = 40
+KNOWN_FOODS_MAX = 80
 
 
 def _known_foods(cur, meal_id: int) -> List[dict]:
-    """The owner's corrected items from other meals (latest per name), as values per 100 g, so a correction made
-    once (a home recipe, a product) carries into later analyses."""
+    """The owner's food list and corrected items from other meals (latest per name), as values per 100 g, so a
+    correction made once (a home recipe, a product) carries into later analyses. The list wins on a name clash."""
+    listed = foods.known_per_100g(cur)
+    seen = {k["name"].lower() for k in listed}
     cur.execute(
         """SELECT name, grams, kcal, protein_g, carbs_g, fat_g, fiber_g FROM (
              SELECT DISTINCT ON (lower(i.name)) i.name, i.grams, i.kcal, i.protein_g, i.carbs_g, i.fat_g,
@@ -38,10 +40,12 @@ def _known_foods(cur, meal_id: int) -> List[dict]:
         (meal_id, KNOWN_FOODS_DAYS, KNOWN_FOODS_MAX))
     out = []
     for r in cur.fetchall():
+        if r["name"].lower() in seen:
+            continue
         f = 100.0 / float(r["grams"])
         out.append({"name": r["name"], **{k: round(float(r[k]) * f, 1) for k in
                                          ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g") if r[k] is not None}})
-    return out
+    return (listed + out)[:KNOWN_FOODS_MAX]
 
 
 def analyze_one(backend: VisionBackend, meal_id: int) -> str:

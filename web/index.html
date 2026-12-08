@@ -13,6 +13,7 @@
 <script src="/_platform/status.js" defer></script>
 <script src="/_platform/calendar.js" defer></script>
 <link rel="stylesheet" href="css/health.css" />
+<link rel="stylesheet" href="css/nutrition.css" />
 </head>
 <body>
 <a class="sr" href="#main">דילוג לתוכן</a>
@@ -157,12 +158,20 @@
 <!-- NUTRITION -->
 <section class="view" id="v-nutrition" hidden>
   <div class="hero">
-    <div><span class="eyebrow">תזונה</span><h1>ארוחות, מתמונה</h1>
-    <p class="lead">מעלים תמונות ארוחה של היום, בודקים את ההערכות ומתעדים צ'ק-אין קצר.</p></div>
+    <div><span class="eyebrow">תזונה</span><h1>ארוחות</h1>
+    <p class="lead">בוחרים מהרשימה הקבועה או מעלים תמונות ארוחה, בודקים את ההערכות ומתעדים צ'ק-אין קצר.</p></div>
     <div class="meta" id="nProfile"></div>
   </div>
   <div id="nOffline" hidden></div>
   <div class="stackv" id="nMain">
+    <div class="card" id="nQuickCard">
+      <div class="head"><h2>אכלתי מהרשימה</h2><button class="btn ghost" type="button" id="nFoodsManage" aria-controls="nFoodsEdit" aria-expanded="false">עריכת הרשימה</button></div>
+      <p class="muted" style="margin:-6px 0 12px">בלי תמונה ובלי ניתוח: כל מזון נרשם עם אותם ערכים בכל פעם. לחיצה מוסיפה מנה.</p>
+      <input class="inp" type="search" id="nFoodQ" placeholder="חיפוש: קוטג', ביצה, קפה…" aria-label="חיפוש ברשימה" autocomplete="off" />
+      <div id="nFoodList" class="foodlist"></div>
+      <div class="basket" id="nBasket" hidden></div>
+      <div id="nFoodsEdit" class="fedit" hidden></div>
+    </div>
     <div class="card" id="nUploadCard">
       <div class="head"><h2>הוספת תמונות ארוחה</h2><span class="muted">תמונות שצולמו בתוך 20 דקות זו מזו הופכות לארוחה אחת</span></div>
       <label class="dz" id="nDz"><input type="file" id="nFile" class="sr" accept="image/*" multiple />
@@ -214,6 +223,7 @@
 
 <div class="lb" id="lb" hidden><button class="lbx" type="button" aria-label="סגירת תמונה">&times;</button><img id="lbImg" alt="תמונה במסך מלא" /></div>
 <datalist id="wkExList"></datalist>
+<datalist id="nFoodNames"></datalist>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="cal-ov" id="calOv" hidden><div class="cal-sheet" id="calSheet" role="dialog" aria-modal="true" aria-labelledby="calSheetT"></div></div>
 
@@ -249,6 +259,7 @@
 <script src="js/workouts.js"></script>
 <script src="js/training.js"></script>
 <script src="js/nutrition.js"></script>
+<script src="js/foods.js"></script>
 <script src="js/start.js"></script>
 <script src="js/week-calendar.js"></script>
 <script src="js/boot.js"></script>

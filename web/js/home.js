@@ -199,6 +199,7 @@ function paintDayPanel() {
       <div class="dprow"><label class="dpf"><span>שעה</span><input class="inp" id="hAddTime" type="text" inputmode="numeric" value="${nowHM()}" aria-label="שעת האכילה" /></label>
       <label class="btn ghost dcam">${HI.cam}<span id="hAddFileTx">תמונה (לא חובה)</span><input type="file" id="hAddFile" accept="image/*" multiple hidden /></label></div>
       <p class="hint">תיאור לבד מספיק. התיאור קובע מה אכלת, והתמונה רק עוזרת להעריך כמויות. כשיש תמונה, השעה נלקחת ממנה. הניתוח רץ לבד תוך כמה דקות.</p>
+      <p class="hint">אוכל קבוע? <a href="#nutrition" data-act="h-nut">בחירה מהרשימה הקבועה</a>: בלי ניתוח, ועם אותם ערכים בכל פעם.</p>
       <div class="chat-actions"><button class="btn acc" type="button" data-act="h-add-save">שמירה</button><button class="btn ghost" type="button" data-act="h-panel-close">ביטול</button></div></div>`;
     $("hAddCap").focus();
   } else if (hm.panel === "sleep") {

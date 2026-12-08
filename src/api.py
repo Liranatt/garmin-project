@@ -33,6 +33,7 @@ from .routes.helpers import (
 )
 
 from .routes import strength as _strength
+from .routes import foods as _foods
 from .routes import meals as _meals
 from .routes import onboarding as _onboarding
 from .routes import home as _home
@@ -122,6 +123,7 @@ app.add_middleware(
 )
 
 
+app.include_router(_foods.router)  # before meals: POST /meals/quick
 app.include_router(_meals.router)
 app.include_router(_onboarding.router)
 app.include_router(_home.router)

@@ -30,16 +30,18 @@
 
 - `src/api.py`: אפליקציית FastAPI (כ-20 נתיבי v1 ותיקים) ומחברת את `src/routes/*`; `src/routes/helpers.py` קופסת כלים.
 - `src/routes/`: `home` (התקדמות), `schedule` (לוח, מקומות, פיד `/cal/<token>.ics`), `workouts`, `debriefs`,
-  `meals`, `onboarding`, `performance`, `strength`.
+  `meals`, `foods`, `onboarding`, `performance`, `strength`.
 - `src/coach/`: יומן אימונים (`workouts`, `workout_schema`, `exercise_plans` = תוכניות לפי מבחנים), דיבריפים
   (`debriefs`, `debrief_agent` = הערת מאמן), `watch_fill`, `run_laps`, `routines` (שגרת סקי).
-- `src/nutrition/`: ניתוח ארוחות מתמונה (`analyzer`, `runner`, `store`, `images`, `db`).
+- `src/nutrition/`: ניתוח ארוחות מתמונה (`analyzer`, `runner`, `store`, `images`, `db`), והרשימה הקבועה (`foods`):
+  מזון במנה קבועה וארוחות קבועות, שנרשמים בלי מודל ותמיד עם אותם ערכים, ומוזנים גם למנתח כ"מזון מוכר".
+  התוכן של הרשימה הוא נתון אישי: הוא רק ב-DB (טבלת `foods`), לא בריפו.
 - `src/llm/claude_cli.py`: העטיפה היחידה של `claude -p` (ללא תלויות; עתיד לעבור לקיט המשותף). משמשת
   את `analyzer` ואת `debrief_agent`.
 - `src/schedule/`: קריאת הלוח של הלימודים, פיד ה-iCal שלהם, אירועים עצמיים, חלונות פנויים.
 - סנכרון וסטטיסטיקה: `weekly_sync.py` -> `pipeline/`, `garmin_personal_api.py`, `enhanced_fetcher.py`,
   `correlation_engine.py`, `analytics/` (היגיינת נתונים, עומס אימון, Markov, מודלי השערות), `email_notifier.py`.
-- `web/`: SPA סטטי. `index.html` (סימון בלבד), `css/health.css` (שכבת האתר: מבטא Ember ומוטיב Pulse; הבסיס מ-`/_platform/tokens.css` ו-`base.css`), `js/*.js` (סקריפטים קלאסיים בלי מודולים, בסדר טעינה: `core`, `home`, `performance`, `workouts`, `training`, `nutrition`, `start`, `week-calendar`, `boot`). כרטיס "היומן שלי" בבית: `calendar.js` של הפלטפורמה, אימונים מסומנים לפי מילים ב-`data-own-words`. ה-Caddy והטאנל הם `edge/` בריפו הפלטפורמה. `ops/`: סקריפטי שרת. `scripts/`: כלי עזר ידניים.
+- `web/`: SPA סטטי. `index.html` (סימון בלבד), `css/health.css` (שכבת האתר: מבטא Ember ומוטיב Pulse; הבסיס מ-`/_platform/tokens.css` ו-`base.css`) ו-`css/nutrition.css`, `js/*.js` (סקריפטים קלאסיים בלי מודולים ובסקופ גלובלי אחד, אז שמות לא חוזרים בין קבצים; סדר טעינה: `core`, `home`, `performance`, `workouts`, `training`, `nutrition`, `foods`, `start`, `week-calendar`, `boot`). כרטיס "היומן שלי" בבית: `calendar.js` של הפלטפורמה, אימונים מסומנים לפי מילים ב-`data-own-words`. ה-Caddy והטאנל הם `edge/` בריפו הפלטפורמה. `ops/`: סקריפטי שרת. `scripts/`: כלי עזר ידניים.
 - `docs/CORRELATION_ENGINE_DEEP_DIVE.md`, `docs/why_the_math_mathing...md`: הסבר המתמטיקה.
   `docs/pipeline_health_contract.md`: קובץ הסטטוס.
 

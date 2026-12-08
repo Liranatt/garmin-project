@@ -251,6 +251,27 @@ CREATE TABLE IF NOT EXISTS meal_item_edits (
 
 CREATE INDEX IF NOT EXISTS idx_meal_item_edits_item ON meal_item_edits(item_id);
 
+CREATE TABLE IF NOT EXISTS foods (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT,
+    portion TEXT,
+    grams DOUBLE PRECISION,
+    kcal DOUBLE PRECISION,
+    protein_g DOUBLE PRECISION,
+    carbs_g DOUBLE PRECISION,
+    fat_g DOUBLE PRECISION,
+    fiber_g DOUBLE PRECISION,
+    water_ml DOUBLE PRECISION,
+    parts JSONB,
+    notes TEXT,
+    uses INTEGER NOT NULL DEFAULT 0,
+    last_used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_foods_name ON foods (lower(name));
+
 CREATE TABLE IF NOT EXISTS daily_checkin (
     date DATE PRIMARY KEY,
     sleep_hours DOUBLE PRECISION,

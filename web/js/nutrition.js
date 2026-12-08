@@ -10,6 +10,7 @@ const NI = {
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>',
 };
 const localISO = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const shiftDate = (s, n) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -56,6 +57,9 @@ const API_HE = [
   [/set not found/i, "הניסיון לא נמצא."],
   [/no item .* in this session/i, "התרגיל אינו חלק מהאימון הזה."],
   [/status must be one of/i, "סטטוס לא תקין."],
+  [/food with this name already exists/i, "כבר יש ברשימה מזון בשם הזה."],
+  [/unknown food|food not found/i, "המזון לא נמצא ברשימה (ייתכן שנמחק)."],
+  [/combo needs at least one part/i, "ארוחה קבועה צריכה לפחות פריט אחד."],
   [/not found/i, "הפריט לא נמצא."],
   [/HTTP 422|Input should|String should|Value error|value_error/i, "הנתונים שנשלחו אינם תקינים."],
   [/HTTP 5\d\d/, "שגיאת שרת. נסו שוב בעוד רגע."],
@@ -181,6 +185,7 @@ const dayUrl = () => "/api/v1/nutrition/day?date=" + nut.date;
 function renderDayBar() {
   const today = localISO(new Date()); $("nDate").value = nut.date; $("nDate").max = today; $("nNext").disabled = nut.date >= today; $("nToday").hidden = nut.date === today;
   $("nDayLbl").textContent = (nut.date === today ? "היום · " : "") + longDate(nut.date); $("nCiDate").textContent = "עבור " + longDate(nut.date);
+  paintLogBtn();
 }
 async function loadDay() {
   const tok = ++nut.tok; renderDayBar();
@@ -200,7 +205,7 @@ function renderTotals() {
   const box = $("nTotals"), d = nut.day, p = nut.profile || {};
   if (nut.dayErr) { box.innerHTML = retryBlock("לא ניתן לטעון את היום הזה", "נקודת הקצה של התזונה לא הגיבה (" + errTxt(nut.dayErr) + ").", "reload"); return; }
   if (!d) return;
-  if (!d.meals.length) { box.innerHTML = emptyBlock("לא נרשם כלום ב-" + longDate(nut.date), "העלו תמונות ארוחה למעלה והן יופיעו כאן כארוחות ממתינות.", "utensils"); return; }
+  if (!d.meals.length) { box.innerHTML = emptyBlock("לא נרשם כלום ב-" + longDate(nut.date), "בחרו מהרשימה הקבועה, או העלו תמונות ארוחה והן יופיעו כאן כארוחות ממתינות.", "utensils"); return; }
   const t = d.totals, ci = d.checkin || {}; const water = ci.water_ml != null ? Number(ci.water_ml) : t.water_ml;
   const kcal = p.kcal_target != null ? ringHtml("קלוריות", t.kcal, Number(p.kcal_target), 'קק"ל') : `<div class="ringc"><div class="kpi" style="width:100%"><div class="lbl">קלוריות</div><div class="big num">${esc(fmt(t.kcal, 0))}<small>קק"ל</small></div><div class="cap">תקופת בסיס — עדיין אין יעד קלוריות</div></div></div>`;
   const prot = p.protein_target_g != null && Number(p.protein_target_g) > 0 ? ringHtml("חלבון", t.protein_g, Number(p.protein_target_g), "גרם") : `<div class="ringc"><div class="kpi" style="width:100%"><div class="lbl">חלבון</div><div class="big num">${esc(fmt(t.protein_g, 0))}<small>גרם</small></div><div class="cap">לא הוגדר יעד חלבון</div></div></div>`;
@@ -216,11 +221,11 @@ function renderTotals() {
 /* meals */
 function itemRow(it) {
   const n = (f, l) => `<label><span>${l}</span><input class="inp num-in" type="number" step="any" min="0" inputmode="decimal" data-f="${f}" value="${esc(inVal(it[f]))}" aria-label="${esc(it.name)} ${l}" /></label>`;
-  return `<div class="it ${it.locked ? "locked" : ""}" data-id="${it.id}"><input class="inp nm" type="text" data-f="name" value="${esc(it.name)}" aria-label="שם פריט"${it.confidence != null ? ` title="ביטחון המודל ${Math.round(it.confidence * 100)}%"` : ""} />${n("grams", "גרם")}${n("kcal", 'קק"ל')}${n("protein_g", "חלבון")}${n("carbs_g", "פחמימות")}${n("fat_g", "שומן")}<div class="act"><span class="lock" title="נערך על ידיך, ולכן נעול והמנתח לא ידרוס אותו" role="img" aria-label="נעול, נערך על ידיך">${NI.lock}</span><button class="iconbtn del" type="button" data-act="del" data-item="${it.id}" aria-label="מחיקת ${esc(it.name)}">${NI.trash}</button></div></div>`;
+  return `<div class="it ${it.locked ? "locked" : ""}" data-id="${it.id}"><input class="inp nm" type="text" data-f="name" value="${esc(it.name)}" aria-label="שם פריט"${it.confidence != null ? ` title="ביטחון המודל ${Math.round(it.confidence * 100)}%"` : ""} />${n("grams", "גרם")}${n("kcal", 'קק"ל')}${n("protein_g", "חלבון")}${n("carbs_g", "פחמימות")}${n("fat_g", "שומן")}<div class="act"><span class="lock" title="נערך על ידיך, ולכן נעול והמנתח לא ידרוס אותו" role="img" aria-label="נעול, נערך על ידיך">${NI.lock}</span>${/^מהרשימה/.test(it.notes || "") ? "" : `<button class="iconbtn sv" type="button" data-act="save" data-item="${it.id}" title="שמירה לרשימה הקבועה" aria-label="שמירת ${esc(it.name)} לרשימה הקבועה">${NI.star}</button>`}<button class="iconbtn del" type="button" data-act="del" data-item="${it.id}" aria-label="מחיקת ${esc(it.name)}">${NI.trash}</button></div></div>`;
 }
 function newRow() {
   const n = (f, l) => `<label><span>${l}</span><input class="inp num-in" type="number" step="any" min="0" inputmode="decimal" data-n="${f}" placeholder="${l}" aria-label="פריט חדש ${l}" /></label>`;
-  return `<div class="it new"><input class="inp nm" type="text" data-n="name" placeholder="הוספת פריט…" maxlength="120" aria-label="שם פריט חדש" />${n("grams", "גרם")}${n("kcal", 'קק"ל')}${n("protein_g", "חלבון")}${n("carbs_g", "פחמימות")}${n("fat_g", "שומן")}<div class="act"><button class="iconbtn" type="button" data-act="add" aria-label="הוספת פריט">${NI.plus}</button></div></div>`;
+  return `<div class="it new"><input class="inp nm" type="text" data-n="name" placeholder="הוספת פריט…" maxlength="120" list="nFoodNames" autocomplete="off" aria-label="שם פריט חדש" />${n("grams", "גרם")}${n("kcal", 'קק"ל')}${n("protein_g", "חלבון")}${n("carbs_g", "פחמימות")}${n("fat_g", "שומן")}<div class="act"><button class="iconbtn" type="button" data-act="add" aria-label="הוספת פריט">${NI.plus}</button></div></div>`;
 }
 const totLine = (t) => `${esc(fmt(t.kcal, 0))} קק"ל · חלבון ${esc(fmt(t.protein_g, 0))} · פחמימות ${esc(fmt(t.carbs_g, 0))} · שומן ${esc(fmt(t.fat_g, 0))}`;
 function mealCard(m) {
@@ -274,6 +279,7 @@ async function mealAction(btn) {
     else if (act === "reanalyze") { setMeal(await send("POST", `/api/v1/meals/${mid}/reanalyze`), true); startAnalyze(); }
     else if (act === "answer") { const i = card.querySelector("[data-q]"), a = i.value.trim(); if (!a) { i.focus(); return; } setMeal(await send("POST", `/api/v1/meals/${mid}/answer`, { answer: a }), true); toast("התשובה נשמרה. הארוחה תוערך מחדש."); startAnalyze(); }
     else if (act === "add") await addItem(btn.closest(".it"));
+    else if (act === "save") await saveItemAsFood(mid, Number(btn.dataset.item));
     else if (act === "del") {
       if (!btn.classList.contains("sure")) { btn.classList.add("sure"); btn.textContent = "בטוח?"; setTimeout(() => { if (btn.isConnected) { btn.classList.remove("sure"); btn.innerHTML = NI.trash; } }, 3000); return; }
       await send("DELETE", `/api/v1/meals/${mid}/items/${btn.dataset.item}`); await refreshMeal(mid, true);
@@ -331,6 +337,7 @@ async function loadSummary() {
 /* init + render */
 function initNutrition() {
   if (nut.inited) return; nut.inited = true;
+  initFoods();
   const v = $("v-nutrition");
   $("nFile").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
   const dz = $("nDz"); ["dragenter", "dragover"].forEach((t) => dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.add("over"); })); ["dragleave", "drop"].forEach((t) => dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.remove("over"); })); dz.addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
@@ -365,5 +372,5 @@ function renderNutrition() {
   if (!state.apiOk) { main.hidden = true; off.hidden = false; off.innerHTML = emptyBlock("התזונה צריכה את ה-API של הבריאות", "ה-API לא זמין כרגע, ולכן אי אפשר להעלות או לטעון ארוחות. נסו שוב כשהוא יחזור.", "cloud", false) + '<div style="text-align:center;margin-top:12px"><button class="btn acc" type="button" id="nRetry">נסה שוב</button></div>'; $("nRetry").addEventListener("click", () => $("retryBtn").click()); return; }
   off.hidden = true; main.hidden = false;
   renderPreviews(); renderResult(); paintQ(); renderDayBar();
-  loadProfile(); loadDay(); loadSummary(); resumeAnalyze();
+  loadProfile(); loadFoods(); loadDay(); loadSummary(); resumeAnalyze();
 }
