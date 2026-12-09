@@ -208,12 +208,16 @@ def build_prompt(photo_paths: List[str], caption: Optional[str] = None, answer: 
             + ("" if text_only else " A photo with no caption: log only what is clearly visible in it, "
                "confidence at most 0.5."),
             "Amounts: counts, grams, ml and fractions the owner wrote are exact (source \"weighed\" and locked "
-            "true when they give the weight or volume). Apply a fraction to the whole it refers to (e.g. \"half "
-            "of a salad of 2 cucumbers\" = 1 cucumber). "
-            + ("Only where no amount is written, use a typical serving and lower the confidence."
+            "true when they give the weight or volume). An amount belongs only to the food it is written next "
+            "to, never to the whole meal: in \"a quarter cup of rice with bolognese\" the quarter cup is the "
+            "rice, and the bolognese is a portion of its own. Never split one written amount between several "
+            "foods unless the owner says it covers them together. Apply a fraction to the whole it refers to "
+            "(e.g. \"half of a salad of 2 cucumbers\" = 1 cucumber). "
+            + ("Every food with no amount next to it, even in a description that gives another food's "
+               "amount, gets a typical serving and a lower confidence."
                if text_only else
-               "Only where no amount is written, size the portion from the photo (plate, bowl, cutlery, "
-               "packaging, hands) and name the reference in notes."),
+               "Every food with no amount next to it, even in a caption that gives another food's amount, is "
+               "sized from the photo (plate, bowl, cutlery, packaging, hands); name the reference in notes."),
             "For a home-made dish the owner names, estimate it from a typical recipe for that dish (source "
             "\"recipe\") and say which recipe assumptions you used in notes.",
         ]

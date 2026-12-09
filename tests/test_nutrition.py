@@ -273,6 +273,9 @@ def test_caption_is_source_of_truth_in_prompt():
     assert '"2 slices cottage-cheese bread"' in p and "SOURCE OF TRUTH" in p and "never replace a captioned food" in p
     assert "Add nothing the owner did not write" in p and "in Hebrew" in p
     assert "hidden calories" not in p.lower()
+    # an amount in the caption is that food's amount, not the meal's; the other foods are sized from the photo
+    assert "belongs only to the food it is written next to" in p and "never to the whole meal" in p
+    assert "even in a caption that gives another food's amount, is sized from the photo" in p
     assert "SOURCE OF TRUTH" not in analyzer.build_prompt(["/x/a.jpg"])
     # a meal caption the owner wrote on top of the photo captions is kept as its own line
     p = analyzer.build_prompt(["/x/a.jpg", "/x/b.jpg"], caption="a; b; and a coffee", photo_captions=["a", "b"])
@@ -495,6 +498,7 @@ def test_text_only_prompt_and_system_prompt():
     p = analyzer.build_prompt([], caption="2 eggs and toast")
     assert '"2 eggs and toast"' in p and "no photos" in p and "SOURCE OF TRUTH" in p
     assert "Read each one" not in p and "Photos (" not in p and "- /" not in p
+    assert "belongs only to the food it is written next to" in p and "gets a typical serving" in p
     assert "Output schema" in p
     assert "photo" not in analyzer.SYSTEM_PROMPT_TEXT.replace("no photos", "")
 
