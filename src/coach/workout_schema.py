@@ -8,7 +8,10 @@
 
 ``strength_sets_truth``: the owner's own logged sets win over Garmin's for any activity they logged; other
 activities keep ``strength_sets_effective`` (exact Garmin Connect sets, else the watch's FIT sets). Same columns
-as ``strength_sets_effective``; HR, rest and duration still come from Garmin at the activity level.
+as ``strength_sets_effective``. A logged set matched to the watch's recording of it (``watch_start``, see
+``coach.watch_link``) takes that set's time, duration, HR and rest, and the sets follow the watch's order; an
+unmatched one sorts right after the item's previous matched set (else at the end, in logging order) and has no
+watch data.
 
 Statements are split on semicolons, so none inside literals or comments.
 """
@@ -55,7 +58,9 @@ ALTER TABLE workouts ADD COLUMN IF NOT EXISTS calendar_uid TEXT;
 
 ALTER TABLE workouts ADD COLUMN IF NOT EXISTS watch_filled_at TIMESTAMPTZ;
 
-ALTER TABLE workout_sets ADD COLUMN IF NOT EXISTS source TEXT
+ALTER TABLE workout_sets ADD COLUMN IF NOT EXISTS source TEXT;
+
+ALTER TABLE workout_sets ADD COLUMN IF NOT EXISTS watch_start TIMESTAMP
 """
 
 TRUTH_VIEW_SQL = """
@@ -69,19 +74,35 @@ WHERE NOT EXISTS (
     WHERE w.activity_id = e.activity_id AND s.done AND s.exercise IS NOT NULL AND s.reps > 0
 )
 UNION ALL
-SELECT w.activity_id,
-       (ROW_NUMBER() OVER (PARTITION BY w.activity_id ORDER BY s.logged_at, s.id))::integer,
-       'active'::text, (s.logged_at AT TIME ZONE 'UTC'), NULL::double precision, s.reps, s.weight_kg,
-       (s.weight_kg IS NULL OR s.weight_kg = 0), NULL::double precision,
+SELECT s.activity_id,
+       (ROW_NUMBER() OVER (PARTITION BY s.activity_id ORDER BY s.anchor_at NULLS LAST,
+                           CASE WHEN s.anchor_at IS NULL THEN s.logged_at END, s.set_index, s.id))::integer,
+       'active'::text, COALESCE(s.watch_start, (s.logged_at AT TIME ZONE 'UTC')), m.duration_sec::double precision,
+       s.reps, s.weight_kg, (s.weight_kg IS NULL OR s.weight_kg = 0), NULL::double precision,
        'MANUAL'::text, s.exercise, LOWER(s.exercise), FALSE,
-       NULL::double precision, NULL::integer, NULL::integer, NULL::integer, NULL::double precision, NULL::integer,
+       m.hr_avg::double precision, m.hr_max::integer, m.hr_min::integer, m.hr_end::integer,
+       m.rest_sec::double precision, m.hr_recovery::integer,
        CASE WHEN s.reps > 0 AND s.weight_kg > 0 THEN ROUND((s.reps * s.weight_kg)::numeric, 1)::double precision END,
        CASE WHEN s.weight_kg > 0 AND s.reps = 1 THEN ROUND(s.weight_kg::numeric, 1)::double precision
             WHEN s.weight_kg > 0 AND s.reps BETWEEN 2 AND 12
                  THEN ROUND((s.weight_kg * (1 + s.reps / 30.0))::numeric, 1)::double precision END,
        'manual'::text
-FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
-WHERE s.done AND w.activity_id IS NOT NULL AND s.exercise IS NOT NULL AND s.reps > 0
+FROM (
+    SELECT s.*, w.activity_id,
+           COALESCE(s.watch_start,
+                    (SELECT MAX(p.watch_start) FROM workout_sets p
+                     WHERE p.workout_id = s.workout_id AND p.item_key = s.item_key AND p.set_index < s.set_index)
+                   ) AS anchor_at
+    FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
+    WHERE s.done AND w.activity_id IS NOT NULL AND s.exercise IS NOT NULL AND s.reps > 0
+) s
+LEFT JOIN LATERAL (
+    SELECT e.duration_sec, e.hr_avg, e.hr_max, e.hr_min, e.hr_end, e.rest_sec, e.hr_recovery
+    FROM strength_sets_effective e
+    WHERE e.activity_id = s.activity_id AND s.watch_start IS NOT NULL
+      AND e.start_time BETWEEN s.watch_start - INTERVAL '5 seconds' AND s.watch_start + INTERVAL '5 seconds'
+    ORDER BY ABS(EXTRACT(EPOCH FROM (e.start_time - s.watch_start))) LIMIT 1
+) m ON TRUE
 """
 
 

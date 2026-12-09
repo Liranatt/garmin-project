@@ -22,7 +22,8 @@ from . import run_laps
 
 log = logging.getLogger("coach.debriefs")
 
-BREAKDOWN_VERSION = 2  # 2: running is split by FIT laps, no comparison with older runs
+BREAKDOWN_VERSION = 3  # 2: running is split by FIT laps, no comparison with older runs; 3: logged sets carry the
+# watch's per-set HR and rest (coach.watch_link)
 DEFAULT_SKIP_TYPES = "walking"
 SWIM_STROKES = ("freestyle", "breaststroke", "backstroke", "butterfly")
 DUMBBELL_NOTE = "Dumbbell weights are logged as the TOTAL of both dumbbells."
@@ -399,10 +400,12 @@ def scan(cur, days: int = 3) -> Dict[str, int]:
     cur.execute("SELECT to_regclass(format('%I.%I', current_schema(), 'workouts')) IS NOT NULL AS ok")
     if cur.fetchone()["ok"]:
         from .watch_fill import fill_all
+        from .watch_link import link_all
         from .workouts import link_activities
 
         linked = link_activities(cur)
         filled = fill_all(cur)  # strength workouts with nothing logged: the watch's sets under the plan's exercises
+        link_all(cur)  # each logged set gets the watch's time, HR and rest of the set it matches
     created = create_pending(cur, days)
     for aid in filled:  # a debrief made before the fill switches to the logged sets
         recompute(cur, aid)

@@ -38,10 +38,13 @@ def _get(cur, workout_id: int, lock: bool = False) -> Dict[str, Any]:
 
 
 def _recompute_debrief(cur, w: Dict[str, Any]) -> None:
-    """The owner changed the truth for a matched activity: rebuild its debrief breakdown (the coach note is
-    rewritten by the next coach job)."""
+    """The owner changed the truth for a matched activity: match the sets to the watch again and rebuild its debrief
+    breakdown (the coach note is rewritten by the next coach job)."""
     if not w.get("activity_id"):
         return
+    from ..coach.watch_link import link_workout
+
+    link_workout(cur, w["id"])
     cur.execute("SELECT to_regclass(format('%I.%I', current_schema(), 'workout_debriefs')) IS NOT NULL AS ok")
     if not cur.fetchone()["ok"]:
         return

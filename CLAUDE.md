@@ -32,7 +32,8 @@
 - `src/routes/`: `home` (התקדמות), `schedule` (לוח, מקומות, פיד `/cal/<token>.ics`), `workouts`, `debriefs`,
   `meals`, `foods`, `onboarding`, `performance`, `strength`.
 - `src/coach/`: יומן אימונים (`workouts`, `workout_schema`, `exercise_plans` = תוכניות לפי מבחנים), דיבריפים
-  (`debriefs`, `debrief_agent` = הערת מאמן), `watch_fill`, `run_laps`, `routines` (שגרת סקי).
+  (`debriefs`, `debrief_agent` = הערת מאמן), `watch_fill`, `watch_link` (כל סט שנרשם מקושר לסט שלו בשעון ומקבל
+  ממנו זמן, דופק ומנוחה), `run_laps`, `routines` (שגרת סקי).
 - `src/nutrition/`: ניתוח ארוחות מתמונה (`analyzer`, `runner`, `store`, `images`, `db`), והרשימה הקבועה (`foods`):
   מזון במנה קבועה וארוחות קבועות, שנרשמים בלי מודל ותמיד עם אותם ערכים, ומוזנים גם למנתח כ"מזון מוכר".
   התוכן של הרשימה הוא נתון אישי: הוא רק ב-DB (טבלת `foods`), לא בריפו. `learn` (לילי) מוסיף לרשימה מזון חדש
