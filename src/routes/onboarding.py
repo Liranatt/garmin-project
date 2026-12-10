@@ -120,7 +120,11 @@ TEST_CATALOGUE: List[Dict[str, Any]] = [
     # legs: only lifts with load. Balance, side bounds and wall sits are in the owner's daily ski routine, so the gym
     # test does not repeat them (the owner's rule, 2026-12-08). No ankle check either (the owner's rule, 2026-12-10).
     _t("squat_5rm", "legs", "סקוואט עם מוט, 5 חזרות", "kg", how="עומק: הירך לפחות במקביל לרצפה.", exercise="barbell_back_squat"),
-    _t("rdl_5rm", "legs", "דדליפט רומני, 5 חזרות", "kg", how="ברכיים רכות, המוט צמוד לרגליים, גב ניטרלי.", exercise="romanian_deadlift"),
+    # Deadlift: whatever the gym has (the owner's rule, 2026-12-10): a barbell for the conventional lift, only
+    # dumbbells for a Romanian one. The note says which.
+    _t("deadlift_5rm", "legs", "דדליפט, 5 חזרות", "kg",
+       how="יש מוט: דדליפט רגיל. רק משקולות יד: דדליפט רומני. גב ניטרלי, המשקל צמוד לרגליים. בהערה: איזה מהם.",
+       exercise="barbell_deadlift"),
     _t("bulgarian_max_left", "legs", "בולגרי ספליט סקוואט, שמאל, מקסימום חזרות", "reps",
        how="משקולת בכל יד, משקל שאיתו מגיעים לבערך 10–15 חזרות, ותמיד אותו משקל בשתי הרגליים. "
            "את המשקל רושמים בשדה המשקל (סכום שתי המשקולות).", exercise="dumbbell_bulgarian_split_squat"),
@@ -159,7 +163,7 @@ TEST_CATALOGUE: List[Dict[str, Any]] = [
 ]
 
 
-# One demonstration video per test (YouTube; each checked to exist via YouTube oEmbed, 2026-12-06), so the owner
+# One demonstration video per test (YouTube; each checked to exist via YouTube oEmbed, 2026-12-06; deadlift 2026-12-10), so the owner
 # sees the movement and the equipment before the session. Shown as a link under the item.
 TEST_VIDEOS: Dict[str, Dict[str, str]] = {
     "pullups_max": {"url": "https://www.youtube.com/watch?v=eGo4IYlbE5g", "channel": "Calisthenicmovement"},
@@ -168,7 +172,7 @@ TEST_VIDEOS: Dict[str, Dict[str, str]] = {
     "ring_row_max": {"url": "https://www.youtube.com/watch?v=VQn3aGSUorc", "channel": "Leon Thorley"},
     "dead_hang_max": {"url": "https://www.youtube.com/watch?v=Nc-JGSZZMAQ", "channel": "Pike Fitness"},
     "squat_5rm": {"url": "https://www.youtube.com/watch?v=iZTxa8NJH2g", "channel": "Jeremy Ethier"},
-    "rdl_5rm": {"url": "https://www.youtube.com/watch?v=3VXmecChYYM", "channel": "Max Euceda"},
+    "deadlift_5rm": {"url": "https://www.youtube.com/watch?v=wYREQkVtvEc", "channel": "Alan Thrall"},
     "bulgarian_max_left": {"url": "https://www.youtube.com/watch?v=Fmjj7wFJWRE", "channel": "The Active Life"},
     "bulgarian_max_right": {"url": "https://www.youtube.com/watch?v=Fmjj7wFJWRE", "channel": "The Active Life"},
     "bench_3_5rm": {"url": "https://www.youtube.com/watch?v=hWbUlkb5Ms4", "channel": "Jeff Nippard"},

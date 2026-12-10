@@ -66,11 +66,11 @@ def test_left_and_right_of_the_same_exercise_get_one_set_each():
             S(5, 70, "SQUAT"), S(5, 72.5, "SQUAT"), S(5, 75, "SQUAT"),
             S(5, 40, "DEADLIFT"), S(3, 55, "DEADLIFT"), S(5, 65, "DEADLIFT"), S(5, 67.5, "DEADLIFT"), S(4, 70),
             S(8, 10, "LUNGE"), S(17, 16, "LUNGE"), S(15, 16, "LUNGE")]
-    plans = {"squat_5rm": kg("barbell", [70, 72.5, 75]), "rdl_5rm": kg("barbell", [65, 67.5, 70]),
+    plans = {"squat_5rm": kg("barbell", [70, 72.5, 75]), "deadlift_5rm": kg("barbell", [65, 67.5, 70]),
              "bulgarian_max_left": kg("load", load=15), "bulgarian_max_right": kg("load")}
     assert fill("legs", sets, plans) == {
         "squat_5rm": [(70, 5), (72.5, 5), (75, 5)],
-        "rdl_5rm": [(65, 5), (67.5, 5), (70, 4)],
+        "deadlift_5rm": [(65, 5), (67.5, 5), (70, 4)],
         "bulgarian_max_left": [(16, 17)],
         "bulgarian_max_right": [(16, 15)],
     }
