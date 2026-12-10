@@ -75,7 +75,7 @@ TEST_SESSIONS: List[Dict[str, Any]] = [
      "warmup": "5 דק' חתירה או אופניים, 2×10 מתיחת גומייה לצדדים (band pull-apart), 2×8 משיכות שכמות על המוט, "
                "ואז 2 סטים קלים של מתח"},
     {"key": "legs", "label": "אימון רגליים ראשון", "minutes": 45,
-     "equipment": "מתקן סקוואט עם מוטות ביטחון ומוט, משקולות יד (לקרסול, ברשות: קיר וסרט מדידה)",
+     "equipment": "מתקן סקוואט עם מוטות ביטחון ומוט, משקולות יד",
      "warmup": "5 דק' אופניים, 10 סקוואטים, 10 לאנג'ים לכל רגל, 10 נדנודי קרסול לכל צד"},
     {"key": "chest", "label": "אימון חזה ראשון", "minutes": 50,
      "equipment": "ספסל ומוט, ספסל משופע ומשקולות, מקבילים (וחגורת משקל)",
@@ -118,10 +118,7 @@ TEST_CATALOGUE: List[Dict[str, Any]] = [
     _t("dead_hang_max", "back", "תלייה חופשית על המוט, זמן מקסימלי", "s",
        how="בסוף האימון. אחיזה רגילה, כתפיים פעילות."),
     # legs: only lifts with load. Balance, side bounds and wall sits are in the owner's daily ski routine, so the gym
-    # test does not repeat them (the owner's rule, 2026-12-08). The ankle check is a one-minute optional measurement.
-    _t("ankle_knee_wall_left", "legs", "קרסול, ברך לקיר, שמאל", "cm", optional=True,
-       how="ברשות, דקה אחת אחרי החימום. העקב על הרצפה, הברך נוגעת בקיר: המרחק הגדול ביותר בין הבוהן לקיר."),
-    _t("ankle_knee_wall_right", "legs", "קרסול, ברך לקיר, ימין", "cm", optional=True),
+    # test does not repeat them (the owner's rule, 2026-12-08). No ankle check either (the owner's rule, 2026-12-10).
     _t("squat_5rm", "legs", "סקוואט עם מוט, 5 חזרות", "kg", how="עומק: הירך לפחות במקביל לרצפה.", exercise="barbell_back_squat"),
     _t("rdl_5rm", "legs", "דדליפט רומני, 5 חזרות", "kg", how="ברכיים רכות, המוט צמוד לרגליים, גב ניטרלי.", exercise="romanian_deadlift"),
     _t("bulgarian_max_left", "legs", "בולגרי ספליט סקוואט, שמאל, מקסימום חזרות", "reps",
@@ -170,8 +167,6 @@ TEST_VIDEOS: Dict[str, Dict[str, str]] = {
     "row_8rm": {"url": "https://www.youtube.com/watch?v=8c23NBbwLBc", "channel": "Gerardi Performance"},
     "ring_row_max": {"url": "https://www.youtube.com/watch?v=VQn3aGSUorc", "channel": "Leon Thorley"},
     "dead_hang_max": {"url": "https://www.youtube.com/watch?v=Nc-JGSZZMAQ", "channel": "Pike Fitness"},
-    "ankle_knee_wall_left": {"url": "https://www.youtube.com/watch?v=kbzYML05Vac", "channel": "The Physio Channel"},
-    "ankle_knee_wall_right": {"url": "https://www.youtube.com/watch?v=kbzYML05Vac", "channel": "The Physio Channel"},
     "squat_5rm": {"url": "https://www.youtube.com/watch?v=iZTxa8NJH2g", "channel": "Jeremy Ethier"},
     "rdl_5rm": {"url": "https://www.youtube.com/watch?v=3VXmecChYYM", "channel": "Max Euceda"},
     "bulgarian_max_left": {"url": "https://www.youtube.com/watch?v=Fmjj7wFJWRE", "channel": "The Active Life"},
