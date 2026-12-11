@@ -201,6 +201,17 @@ def _ics_text(s: str) -> str:
     return s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
 
+def _workout_lines(session_key: Optional[str]) -> List[str]:
+    """A weekly gym session in the calendar carries its exercises, so the phone shows the plan without the site."""
+    from ..coach.workouts import templates
+
+    t = templates().get(session_key or "") or {}
+    if t.get("kind") != "training":
+        return []
+    out = [f"• {i['label']}" + (f": {i['how']}" if i.get("how") else "") for i in t.get("items", [])]
+    return out + [""] if out else []
+
+
 def workout_feed_ics(cur, today: date, site_url: Optional[str] = None) -> str:
     """The workouts no Google event already shows (see ``workout_events``), 30 days back to 90 ahead, as iCal."""
     tz = av.schedule_tz()
@@ -222,8 +233,11 @@ def workout_feed_ics(cur, today: date, site_url: Optional[str] = None) -> str:
         else:
             u = lambda v: v.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
             lines += [f"DTSTART:{u(e['start'])}", f"DTEND:{u(e['end'])}"]
+        desc = _workout_lines(w.get("session_key"))
         if site_url and w.get("session_key"):
-            lines.append(f"DESCRIPTION:{_ics_text(site_url.rstrip('/') + '/#plan?w=' + w['session_key'])}")
+            desc.append(site_url.rstrip('/') + '/#plan?w=' + w['session_key'])
+        if desc:
+            lines.append(f"DESCRIPTION:{_ics_text(chr(10).join(desc))}")
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "\r\n".join(_fold(x) for x in lines) + "\r\n"

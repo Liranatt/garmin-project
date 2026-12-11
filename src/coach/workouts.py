@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional
 
 from ..routes.onboarding import TEST_CATALOGUE, TEST_SESSIONS, epley_1rm
 from .routines import SKI_KEYS, routine_templates
+from .training import training_keys, training_templates
 
 STRENGTH_SESSIONS = ("back", "legs", "chest", "arms")
 # Garmin activity types a session's watch recording can have (LIKE patterns, lower case)
@@ -30,7 +31,8 @@ ACTIVITY_LIKE = {"running": ["%run%"], "swimming": ["%swim%"], "swim_easy": ["%s
 def templates() -> Dict[str, Dict[str, Any]]:
     """session key -> {key, label, minutes, equipment, warmup, items:[{key, label, unit, how, exercise, better,
     optional, test_key, parent, video}]}: the first test sessions in catalogue order (extras right after their
-    test), then the repeatable routines (morning ski A/B/C, which also carry ``kind``, ``timer`` and ``watch``)."""
+    test), then the owner's weekly gym sessions (``kind`` "training", from the private plan file, see
+    ``coach.training``), then the repeatable routines (morning ski A-E, which also carry ``timer`` and ``watch``)."""
     out = {s["key"]: {**s, "kind": "test", "items": []} for s in TEST_SESSIONS}
     for c in TEST_CATALOGUE:
         sess = out.get(c["group"])
@@ -44,6 +46,7 @@ def templates() -> Dict[str, Dict[str, Any]]:
             sess["items"].append({"key": e["key"], "label": e["label"], "unit": e["unit"], "how": "",
                                   "exercise": e.get("exercise"), "better": "higher", "optional": True,
                                   "test_key": e["key"], "parent": c["key"], "video": e.get("video")})
+    out.update(training_templates())
     out.update(routine_templates())
     return out
 
@@ -85,7 +88,7 @@ def sessions_for_title(title: Optional[str]) -> List[str]:
         named += list(SKI_KEYS)
     if named:
         return named
-    return list(STRENGTH_SESSIONS) if any(_has_word(t, w) for w in _GYM_WORDS) else []
+    return list(training_keys()) + list(STRENGTH_SESSIONS) if any(_has_word(t, w) for w in _GYM_WORDS) else []
 
 
 EXTRA_PREFIX = "x:"  # an exercise the owner added to the workout: "x:<exercise key>", weight + reps
@@ -198,14 +201,14 @@ def sync_test_result(cur, workout: Dict[str, Any], spec: Dict[str, Any]) -> None
 
 def link_activities(cur) -> int:
     """Match planned/done workouts without an activity to that day's Garmin activity of the right kind (strength
-    sessions -> strength_training; running/swimming by type). With several, the one closest in time to the
+    and training sessions -> strength_training; running/swimming by type). With several, the one closest in time to the
     calendar entry wins, else the longest. Returns how many were linked."""
     cur.execute("SELECT w.*, e.start_at AS planned_at FROM workouts w "
                 "LEFT JOIN schedule_events e ON e.id = w.schedule_event_id "
                 "WHERE w.activity_id IS NULL AND w.status <> 'skipped'")
     linked = 0
     for w in list(cur.fetchall()):
-        if w["session_key"] in STRENGTH_SESSIONS:
+        if w["session_key"] in STRENGTH_SESSIONS or w["session_key"].startswith("train_"):
             like = ["%strength%"]
         elif w["session_key"] in ACTIVITY_LIKE:
             like = ACTIVITY_LIKE[w["session_key"]]

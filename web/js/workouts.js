@@ -87,6 +87,8 @@ function wkItemsOf(s, w) {
   if (w) { w.sets.forEach((x) => add(x.item_key)); (WK.px[w.id] || []).forEach(add); }
   return out;
 }
+/* a weekly gym session (kind "training") counts sets, a test session counts attempts */
+const wkIsTr = (spec) => !!(spec && spec.sk && (wkSess(spec.sk) || {}).kind === "training");
 function wkSetRow(spec, n, v) {
   v = v || {};
   const fi = (f, lbl, val, attrs) => `<label class="wkf"><span>${lbl}</span><input class="inp" data-f="${f}" ${attrs} value="${esc(val)}"></label>`;
@@ -98,7 +100,7 @@ function wkSetRow(spec, n, v) {
   else if (spec.unit === "cm") f = fi("value", 'ס"מ', inVal(v.value), 'type="number" step="any" inputmode="decimal"');
   else if (spec.unit === "bpm") f = fi("value", "דופק", inVal(v.value), num);
   else f = fi("value", unitHe(spec.unit), inVal(v.value), num);
-  return `<div class="wks" data-n="${n}" data-sd="${v.done ? 1 : 0}" ${v.id ? 'data-ex="1"' : ""}><span class="wks-n">ניסיון ${n}</span>${f}<span class="wks-s" role="status"></span><button type="button" class="wks-x" data-act="wk-delset" aria-label="הסרת הניסיון">&times;</button><label class="wkf wkn"><input class="inp" type="text" dir="auto" data-f="note" placeholder="הערה, למשל: נשארה חזרה 1" aria-label="הערה" value="${esc(v.note || "")}"></label></div>`;
+  return `<div class="wks" data-n="${n}" data-sd="${v.done ? 1 : 0}" ${v.id ? 'data-ex="1"' : ""}><span class="wks-n">${wkIsTr(spec) ? "סט" : "ניסיון"} ${n}</span>${f}<span class="wks-s" role="status"></span><button type="button" class="wks-x" data-act="wk-delset" aria-label="הסרת הניסיון">&times;</button><label class="wkf wkn"><input class="inp" type="text" dir="auto" data-f="note" placeholder="הערה, למשל: נשארה חזרה 1" aria-label="הערה" value="${esc(v.note || "")}"></label></div>`;
 }
 /* exact test plan (WK.tp, from /workouts/test-plans) */
 const wkPlanItem = (spec) => { const s = spec && spec.sk && WK.tp && WK.tp.sessions && WK.tp.sessions[spec.sk]; return (s && s.items && s.items[spec.key]) || null; };
@@ -128,7 +130,7 @@ function wkItem(spec, w) {
     <div class="wki-t"><div class="wki-n" dir="auto">${esc(spec.label)}${spec.optional && !spec.extra ? '<span class="opt-tag">רשות</span>' : ""}${watch}</div>${spec.how ? `<div class="how" dir="auto">${esc(spec.how)}</div>` : ""}${wkPlanHtml(spec)}${spec.video && spec.video.url ? `<a class="wki-vid" href="${esc(spec.video.url)}" target="_blank" rel="noopener noreferrer">▶ סרטון הדגמה<span class="muted"> · ${esc(spec.video.channel || "YouTube")}</span></a>` : ""}</div>
     ${spec.extra ? `<button type="button" class="wks-x on" data-act="wk-delitem" aria-label="הסרת התרגיל">&times;</button>` : ""}</div>
     <div class="wki-sets ${rows.length > 1 ? "multi" : ""}">${rows.map((r) => wkSetRow(spec, r.set_index, r)).join("")}</div>
-    <div class="wki-foot"><button type="button" class="btn ghost wk-sm" data-act="wk-add">+ ניסיון</button></div></div>`;
+    <div class="wki-foot"><button type="button" class="btn ghost wk-sm" data-act="wk-add">+ ${wkIsTr(spec) ? "סט" : "ניסיון"}</button></div></div>`;
 }
 function wkWhen(s, w) {
   if (s.kind === "ski" && !w) return `<div class="muted">בבוקר, בבית, בלי שעה קבועה. מסמנים תרגיל והאימון של היום נפתח לבד.</div>`;
@@ -146,7 +148,7 @@ function wkWhen(s, w) {
 function wkBookmark(host, s, w) {
   const ski = s.kind === "ski", chip = ski && (!w || w.status !== "done") ? wkSkiChip(s.key) : wkChip(w), open = wkIsOpen(host, s.key, w);
   const info = [s.minutes ? `<div><b>משך:</b> כ-${esc(s.minutes)} דק'</div>` : "", s.equipment ? `<div><b>ציוד:</b> <span dir="auto">${esc(s.equipment)}</span></div>` : "", s.warmup ? `<div><b>חימום:</b> <span dir="auto">${esc(s.warmup)}</span></div>` : "", s.watch ? `<div><b>בשעון:</b> <span dir="auto">${esc(s.watch)}</span></div>` : ""].join("");
-  const proto = WK.ft && (WK.ft.protocol || []).length && s.items.some((i) => i.unit === "kg") ? `<details class="wkb-proto"><summary>איך מבצעים כל בדיקת חזרות מקסימליות</summary><ol>${WK.ft.protocol.map((p) => `<li dir="auto">${esc(p)}</li>`).join("")}</ol></details>` : "";
+  const proto = s.kind === "test" && WK.ft && (WK.ft.protocol || []).length && s.items.some((i) => i.unit === "kg") ? `<details class="wkb-proto"><summary>איך מבצעים כל בדיקת חזרות מקסימליות</summary><ol>${WK.ft.protocol.map((p) => `<li dir="auto">${esc(p)}</li>`).join("")}</ol></details>` : "";
   const acts = w && w.status !== "planned" ? `<button type="button" class="btn ghost" data-act="wk-reopen">פתיחה מחדש</button><button type="button" class="btn ghost" data-act="wk-new">תכנון אימון חדש</button>`
     : `<button type="button" class="btn acc" data-act="wk-done">סיימתי את האימון</button><button type="button" class="btn ghost" data-act="wk-skip">דילגתי</button>`;
   return `<details class="wkb" data-host="${host}" data-wk="${esc(s.key)}" ${w ? `data-wid="${w.id}"` : ""} ${open ? "open" : ""}>
@@ -166,8 +168,10 @@ function wkPaintPlan() {
   const head = `<div class="head"><h2>אימונים</h2><span class="muted">פתחו אימון, סמנו תרגילים ורשמו משקל, חזרות וזמן</span></div><p class="muted wk-src">${esc(WK_SRC)}</p>`;
   if (!WK.tpl) { box.innerHTML = head + '<div class="skeleton" style="height:140px"></div>'; return; }
   wkPaintWeek();
-  const tests = WK.tpl.filter((s) => s.kind !== "ski"), ski = WK.tpl.filter((s) => s.kind === "ski");
-  box.innerHTML = head + `<div class="wk-list">${tests.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>`
+  const tests = WK.tpl.filter((s) => s.kind !== "ski" && s.kind !== "training"), ski = WK.tpl.filter((s) => s.kind === "ski");
+  const tr = WK.tpl.filter((s) => s.kind === "training"), trWeek = tr.length && tr[0].week_start ? ` · משבוע ${wkDM(tr[0].week_start)}` : "";
+  box.innerHTML = head + (tr.length ? `<h3 class="wk-sub">תוכנית השבוע${esc(trWeek)}</h3><p class="muted wk-src">אימוני חדר הכושר של השבוע, עד חצי שעה כל אחד. סופרסט = שני תרגילים לסירוגין, והמנוחה רק אחרי שניהם. בהערה של כל סט כבד: כמה חזרות נשארו.</p><div class="wk-list">${tr.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div><h3 class="wk-sub">בדיקות ופעילויות</h3>` : "")
+    + `<div class="wk-list">${tests.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>`
     + (ski.length ? `<h3 class="wk-sub">סקי בוקר</h3><p class="muted wk-src">7–10 דקות בבית מיד כשקמים, בלי שעה קבועה. כל בוקר האימון הבא בתור: A עד E וחוזר חלילה. ב-B, C ו-E יש תרגיל ליבה, ו-D כולו ליבה. סימון של תרגיל פותח את האימון של היום.</p><div class="wk-list">${ski.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>` : "");
   wkGoto();
 }

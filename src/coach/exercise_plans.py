@@ -95,6 +95,16 @@ STRENGTH_LOGGING = [
     "אחרי האימון ממלאים את הדיבריף.",
 ]
 
+# The weekly gym sessions: supersets alternate two exercises, so the watch's sets are not filled in by themselves.
+TRAINING_LOGGING = [
+    "כל סט בשורה משלו: \"סט 1\", ולסט הבא \"+ סט\". סטי חימום לא נרשמים.",
+    "סופרסט: רושמים כל תרגיל בשורה שלו, גם כשעשית אותם לסירוגין.",
+    "משקולות יד: סכום שתיהן. במתח ובמקבילים עם משקל: רק המשקל שהוספת.",
+    "בהערה של כל סט כבד: כמה חזרות היו נשארות לך (למשל \"נשארו 2\"). לפי זה מעלים משקל בשבוע הבא.",
+    "בסוף כל תרגיל לוחצים על העיגול, ובסוף \"סיימתי את האימון\".",
+    "הסטים מהשעון לא נכנסים לבד באימון עם סופרסטים: מה שרשום כאן הוא האימון.",
+]
+
 SESSION_INTRO: Dict[str, List[str]] = {
     "back": [
         "חימום: 5 דק' חתירה או אופניים, 2×10 band pull-apart, 2×8 משיכות שכמות על המוט, 2 סטים קלים של 3 מתח.",
@@ -573,6 +583,11 @@ def build(cur, today: Optional[_dt.date] = None) -> Dict[str, Any]:
             continue
         for k in [c["key"]] + [e["key"] for e in c["extras"]]:
             items[k] = item_plan(k, cur, today, bw)
+    # the weekly gym sessions carry their own steps; each item's text is its plan
+    from .training import training_templates
+
+    for key, t in training_templates().items():
+        sessions[key] = {"intro": t["intro"], "logging": TRAINING_LOGGING, "items": {}}
     return {"sessions": sessions}
 
 

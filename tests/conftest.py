@@ -22,3 +22,12 @@ if _project_root not in sys.path:
 # src/ second — lets `import correlation_engine` etc. still work for flat modules
 if _src_dir not in sys.path:
     sys.path.insert(1, _src_dir)
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_training_plan(tmp_path, monkeypatch):
+    """The weekly training plan is a private file on the server (``coach.training``): tests start without one."""
+    monkeypatch.setenv("TRAINING_PLAN_FILE", str(tmp_path / "training_plan.json"))

@@ -85,6 +85,26 @@ def get_templates():
     return {"sessions": list(wk.templates().values())}
 
 
+@router.get("/workouts/training-plan")
+def get_training_plan():
+    """The owner's weekly gym sessions as stored (see ``coach.training``); empty when there is no plan."""
+    from ..coach import training
+
+    return training.load_plan() or {"week_start": None, "note": "", "sessions": []}
+
+
+@router.put("/workouts/training-plan")
+def put_training_plan(plan: Dict[str, Any]):
+    """Replace the weekly gym sessions (the coach does this each week). Workouts already planned keep their session
+    key; sets already logged stay under their item key."""
+    from ..coach import training
+
+    try:
+        return training.save_plan(plan)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
 @router.get("/workouts/test-plans")
 def get_exercise_plans():
     """The exact plan of every first test session and test item, with attempt weights from the owner's history."""

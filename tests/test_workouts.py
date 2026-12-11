@@ -123,6 +123,7 @@ def client(monkeypatch):
         app = FastAPI()
     app.include_router(wroutes.router)
     app.include_router(sched.router)
+    app.include_router(sched.feed_router)
     yield TestClient(app)
     conn.cursor().execute(f"DROP SCHEMA {schema} CASCADE")
     conn.close()
@@ -447,3 +448,114 @@ def test_a_ski_routine_recorded_only_on_the_watch_counts_as_the_next_one_in_line
     assert rows == [(D - timedelta(days=1), "ski_a", "done", 62), (D, "ski_b", "done", 63)]
     with db.cursor() as cur:
         assert wkm.link_activities(cur) == 0  # one routine a day: the evening HIIT is something else
+
+
+# ---- weekly gym sessions (a private plan file, see coach.training) ----------------------------------------------
+
+PLAN = {"week_start": "2030-05-05", "note": "synthetic", "sessions": [
+    {"key": "train_a", "label": "אימון A", "minutes": 30, "equipment": "מוט", "warmup": "5 דק' כללי",
+     "intro": ["סופרסט 1: סקוואט + מתח, 4 סבבים"],
+     "items": [{"key": "squat_heavy", "label": "סקוואט", "unit": "kg", "how": "4×5, 90 שנ' מנוחה",
+                "exercise": "barbell_back_squat"},
+               {"key": "pullup_bw", "label": "מתח", "unit": "reps", "how": "4×8", "exercise": "pull_up"},
+               {"key": "hang", "label": "תלייה", "unit": "s", "optional": True}]},
+    {"key": "train_b", "label": "אימון B", "minutes": 30,
+     "items": [{"key": "ohp", "label": "לחיצת כתפיים", "unit": "kg", "exercise": "overhead_barbell_press"}]},
+]}
+
+
+def test_no_plan_file_means_no_training_sessions():
+    assert not [k for k, s in wk.templates().items() if s["kind"] == "training"]
+
+
+def test_training_plan_sessions_sit_between_the_tests_and_the_routines(tmp_path, monkeypatch):
+    from src.coach import training
+
+    training.save_plan(PLAN)
+    t = wk.templates()
+    keys = list(t)
+    assert keys[:4] == ["back", "legs", "chest", "arms"]
+    assert keys.index("train_a") > keys.index("mobility") and keys.index("train_b") < keys.index("swim_easy")
+    a = t["train_a"]
+    assert a["kind"] == "training" and a["minutes"] == 30 and a["week_start"] == "2030-05-05"
+    assert [i["key"] for i in a["items"]] == ["squat_heavy", "pullup_bw", "hang"]
+    assert all(i["test_key"] is None and i["parent"] is None for i in a["items"])
+    assert wk.session_minutes("train_a") == 30
+    assert wk.sessions_for_title("מכון")[:2] == ["train_a", "train_b"]
+    # a changed file is read again
+    training.save_plan({**PLAN, "sessions": PLAN["sessions"][:1]})
+    assert "train_b" not in wk.templates()
+
+
+@pytest.mark.parametrize("bad", [
+    {"sessions": [{"key": "back", "label": "x", "items": [{"key": "a1", "label": "x", "unit": "kg"}]}]},
+    {"sessions": [{"key": "train_a", "label": "x", "items": [{"key": "a1", "label": "x", "unit": "lbs"}]}]},
+    {"sessions": [{"key": "train_a", "label": "x", "items": []}]},
+    {"sessions": [{"key": "train_a", "label": "", "items": [{"key": "a1", "label": "x", "unit": "kg"}]}]},
+    {"sessions": [{"key": "train_a", "label": "x", "items": [{"key": "A 1", "label": "x", "unit": "kg"}]}]},
+    {"sessions": [{"key": "train_a", "label": "x", "items": [{"key": "a1", "label": "x", "unit": "kg"},
+                                                            {"key": "a1", "label": "y", "unit": "kg"}]}]},
+    {"week_start": "13.12", "sessions": []},
+    {"sessions": "train_a"},
+])
+def test_training_plan_validation(bad):
+    from src.coach import training
+
+    with pytest.raises(ValueError):
+        training.validate(bad)
+
+
+def test_broken_plan_file_is_ignored(tmp_path, monkeypatch):
+    from src.coach import training
+
+    training.plan_path().write_text("{not json", encoding="utf-8")
+    assert training.training_templates() == {}
+
+
+def test_training_session_from_the_api_logs_sets_but_no_tests(client):
+    assert client.get("/api/v1/workouts/training-plan").json()["sessions"] == []
+    assert client.put("/api/v1/workouts/training-plan", json={"sessions": [{"key": "x"}]}).status_code == 422
+    r = client.put("/api/v1/workouts/training-plan", json=PLAN)
+    assert r.status_code == 200 and [s["key"] for s in r.json()["sessions"]] == ["train_a", "train_b"]
+    assert client.get("/api/v1/workouts/training-plan").json()["week_start"] == "2030-05-05"
+
+    w = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "train_a",
+                                              "start_time": "18:30"}).json()
+    assert w["label"] == "אימון A" and w["end_time"] == "19:00" and w["progress"] == {"done": 0, "required": 2}
+    _put(client, w["id"], "squat_heavy", 1, weight_kg=60, reps=5, done=True, note="נשארו 2")
+    j = _put(client, w["id"], "pullup_bw", 1, reps=8, done=True)
+    assert j["progress"]["done"] == 2
+    assert _tests("SELECT 1 FROM fitness_tests WHERE workout_id = %s", w["id"]) == []
+    plans = client.get("/api/v1/workouts/test-plans").json()["sessions"]
+    assert plans["train_a"]["intro"] == ["סופרסט 1: סקוואט + מתח, 4 סבבים"] and plans["train_a"]["logging"]
+
+
+def test_training_session_links_to_the_strength_activity_and_waits_for_logged_sets(client):
+    from src.coach import training
+    from src.nutrition import db
+
+    training.save_plan(PLAN)
+    w = client.post("/api/v1/workouts", json={"date": D.isoformat(), "session_key": "train_a"}).json()
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO activities (activity_id, date, activity_type, start_time_local, duration_sec) "
+                    "VALUES (%s, %s, 'strength_training', %s, 1700)", (777001, D, datetime(2030, 5, 6, 18, 30)))
+        assert wk.link_activities(cur) >= 1
+        cur.execute("SELECT activity_id, status FROM workouts WHERE id = %s", (w["id"],))
+        row = cur.fetchone()
+    assert row["activity_id"] == 777001 and row["status"] == "planned"
+
+
+def test_training_session_in_the_calendar_feed_lists_its_exercises(client, monkeypatch):
+    from src.coach import training
+
+    training.save_plan(PLAN)
+    today = wk.today()
+    client.post("/api/v1/workouts", json={"date": today.isoformat(), "session_key": "train_a", "start_time": "18:30"})
+    tok = "Tok_" + "z" * 30
+    monkeypatch.setenv("WORKOUT_FEED_TOKEN", tok)
+    monkeypatch.setenv("SITE_URL", "https://health.example.org")
+    body = client.get(f"/cal/{tok}.ics").text
+    flat = body.replace("\r\n ", "")
+    assert "SUMMARY:אימון A" in flat
+    assert "• סקוואט: 4×5\\, 90 שנ' מנוחה\\n• מתח: 4×8\\n• תלייה\\n\\nhttps://health.example.org/#plan?w=train_a" in flat
+    assert all(len(line.encode()) <= 75 for line in body.split("\r\n"))
