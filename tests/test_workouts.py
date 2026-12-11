@@ -551,11 +551,15 @@ def test_training_session_in_the_calendar_feed_lists_its_exercises(client, monke
     training.save_plan(PLAN)
     today = wk.today()
     client.post("/api/v1/workouts", json={"date": today.isoformat(), "session_key": "train_a", "start_time": "18:30"})
+    client.post("/api/v1/workouts", json={"date": today.isoformat(), "session_key": "train_b"})
     tok = "Tok_" + "z" * 30
     monkeypatch.setenv("WORKOUT_FEED_TOKEN", tok)
     monkeypatch.setenv("SITE_URL", "https://health.example.org")
     body = client.get(f"/cal/{tok}.ics").text
     flat = body.replace("\r\n ", "")
     assert "SUMMARY:אימון A" in flat
-    assert "• סקוואט: 4×5\\, 90 שנ' מנוחה\\n• מתח: 4×8\\n• תלייה\\n\\nhttps://health.example.org/#plan?w=train_a" in flat
+    # the steps (supersets, weights, rest) after the warm-up; a session without steps lists its exercises
+    assert "DESCRIPTION:חימום: 5 דק' כללי\\n• סופרסט 1: סקוואט + מתח\\, 4 סבבים\\n\\n" \
+           "https://health.example.org/#plan?w=train_a" in flat
+    assert "DESCRIPTION:• לחיצת כתפיים\\n\\nhttps://health.example.org/#plan?w=train_b" in flat
     assert all(len(line.encode()) <= 75 for line in body.split("\r\n"))

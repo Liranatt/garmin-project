@@ -202,13 +202,16 @@ def _ics_text(s: str) -> str:
 
 
 def _workout_lines(session_key: Optional[str]) -> List[str]:
-    """A weekly gym session in the calendar carries its exercises, so the phone shows the plan without the site."""
+    """A weekly gym session in the calendar carries its steps (supersets, weights, rest), so the phone shows the
+    whole plan without the site; with no steps, its exercises."""
     from ..coach.workouts import templates
 
     t = templates().get(session_key or "") or {}
     if t.get("kind") != "training":
         return []
-    out = [f"• {i['label']}" + (f": {i['how']}" if i.get("how") else "") for i in t.get("items", [])]
+    steps = list(t.get("intro") or []) or [i["label"] + (f": {i['how']}" if i.get("how") else "")
+                                         for i in t.get("items", [])]
+    out = ([f"חימום: {t['warmup']}"] if t.get("warmup") else []) + [f"• {s}" for s in steps]
     return out + [""] if out else []
 
 
