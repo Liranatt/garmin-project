@@ -144,7 +144,7 @@ def best_attempt(spec: Dict[str, Any], sets: List[Dict[str, Any]]) -> Optional[D
 def _set_json(r: Dict[str, Any]) -> Dict[str, Any]:
     return {"id": r["id"], "item_key": r["item_key"], "set_index": r["set_index"], "unit": r["unit"],
             "weight_kg": r["weight_kg"], "reps": r["reps"], "value": r["value"], "done": r["done"],
-            "note": r["note"], "source": r.get("source"),
+            "note": r["note"], "source": r.get("source"), "exercise": r.get("exercise"),
             "logged_at": r["logged_at"].isoformat() if r.get("logged_at") else None}
 
 

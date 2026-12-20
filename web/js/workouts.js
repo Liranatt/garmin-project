@@ -81,10 +81,14 @@ function wkChip(w) {
   return { cls: "acc", text: (w.date === wkTodayISO() ? "מתוכנן להיום" : "מתוכנן ליום " + wkDow(w.date) + " " + wkDM(w.date)) + (w.start_time ? " · " + w.start_time : "") };
 }
 const wkProg = (s, w) => (w ? w.progress.done + "/" + w.progress.required : "0/" + s.items.filter((i) => !i.optional).length);
+/* an item a later plan dropped (the session keeps its key, the week's plan changed): its logged sets still show,
+   read-only, under the exercise they were logged as */
+const wkSpecOld = (k, w, sk) => { const x = w.sets.find((y) => y.item_key === k) || {}; return { key: k, label: wkExName(x.exercise || k), unit: x.unit || "kg", how: "", better: "higher", optional: true, extra: false, retired: true, sk }; };
 function wkItemsOf(s, w) {
   const known = new Set(s.items.map((i) => i.key)), out = s.items.map((i) => ({ ...i, sk: s.key }));
   const add = (k) => { if (k.startsWith("x:") && !known.has(k)) { known.add(k); out.push(wkSpecX(k)); } };
-  if (w) { w.sets.forEach((x) => add(x.item_key)); (WK.px[w.id] || []).forEach(add); }
+  const old = (k) => { if (!k.startsWith("x:") && !known.has(k)) { known.add(k); out.push(wkSpecOld(k, w, s.key)); } };
+  if (w) { w.sets.forEach((x) => { add(x.item_key); old(x.item_key); }); (WK.px[w.id] || []).forEach(add); }
   return out;
 }
 /* a weekly gym session (kind "training") counts sets, a test session counts attempts */
@@ -125,12 +129,13 @@ function wkItem(spec, w) {
   const sets = (w ? w.sets.filter((x) => x.item_key === spec.key) : []).sort((a, b) => a.set_index - b.set_index);
   const done = sets.some((x) => x.done), rows = sets.length ? sets : [{ set_index: 1 }];
   const watch = sets.some((x) => x.source === "watch") ? '<span class="opt-tag wk-watch">מהשעון</span>' : "";
-  return `<div class="wki ${done ? "on" : ""}" data-item="${esc(spec.key)}">
+  const old = !!spec.retired, tag = old ? '<span class="opt-tag">לא בתוכנית הנוכחית</span>' : spec.optional && !spec.extra ? '<span class="opt-tag">רשות</span>' : "";
+  return `<div class="wki ${done ? "on" : ""}" data-item="${esc(spec.key)}" ${old ? "inert" : ""}>
     <div class="wki-top"><button type="button" class="wki-chk" role="checkbox" aria-checked="${done}" data-act="wk-tick" aria-label="סימון: ${esc(spec.label)}">${SI.check}</button>
-    <div class="wki-t"><div class="wki-n" dir="auto">${esc(spec.label)}${spec.optional && !spec.extra ? '<span class="opt-tag">רשות</span>' : ""}${watch}</div>${spec.how ? `<div class="how" dir="auto">${esc(spec.how)}</div>` : ""}${wkPlanHtml(spec)}${spec.video && spec.video.url ? `<a class="wki-vid" href="${esc(spec.video.url)}" target="_blank" rel="noopener noreferrer">▶ סרטון הדגמה<span class="muted"> · ${esc(spec.video.channel || "YouTube")}</span></a>` : ""}</div>
+    <div class="wki-t"><div class="wki-n" dir="auto">${esc(spec.label)}${tag}${watch}</div>${spec.how ? `<div class="how" dir="auto">${esc(spec.how)}</div>` : ""}${wkPlanHtml(spec)}${spec.video && spec.video.url ? `<a class="wki-vid" href="${esc(spec.video.url)}" target="_blank" rel="noopener noreferrer">▶ סרטון הדגמה<span class="muted"> · ${esc(spec.video.channel || "YouTube")}</span></a>` : ""}</div>
     ${spec.extra ? `<button type="button" class="wks-x on" data-act="wk-delitem" aria-label="הסרת התרגיל">&times;</button>` : ""}</div>
     <div class="wki-sets ${rows.length > 1 ? "multi" : ""}">${rows.map((r) => wkSetRow(spec, r.set_index, r)).join("")}</div>
-    <div class="wki-foot"><button type="button" class="btn ghost wk-sm" data-act="wk-add">+ ${wkIsTr(spec) ? "סט" : "ניסיון"}</button></div></div>`;
+    ${old ? "" : `<div class="wki-foot"><button type="button" class="btn ghost wk-sm" data-act="wk-add">+ ${wkIsTr(spec) ? "סט" : "ניסיון"}</button></div>`}</div>`;
 }
 function wkWhen(s, w) {
   if (s.kind === "ski" && !w) return `<div class="muted">בבוקר, בבית, בלי שעה קבועה. מסמנים תרגיל והאימון של היום נפתח לבד.</div>`;
