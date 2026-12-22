@@ -166,6 +166,15 @@ def test_progress_route(client):
     assert sum(wk["sessions"] for wk in s["weeks"]) == 2  # walking is not a session
 
 
+def test_progress_route_uses_the_owners_logged_sets(client):
+    from src.nutrition import db
+
+    with db.cursor() as cur:
+        cur.execute("CREATE VIEW strength_sets_truth AS SELECT * FROM strength_sets_effective WHERE weight_kg < 85")
+    lifts = {l["key"]: l for l in client.get("/api/v1/home/progress").json()["lifts"]}
+    assert lifts["squat"]["sessions"][-1]["top_kg"] == 80.0  # the 85 kg set exists only in the watch's view
+
+
 def test_day_route_sleep_and_targets(client, monkeypatch):
     from src.nutrition import db
 

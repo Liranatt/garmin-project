@@ -4,7 +4,7 @@
 function renderPlan() {
   renderPlanLast(); renderPlaces(); wkPlanLoad();
   const n = state.workouts.filter((r) => r.type === "strength training").length;
-  $("planHist").textContent = n ? `${n} אימוני כוח כבר נרשמו מ-Garmin (ראו אימונים). הטבלה למעלה נבנית מהם. תוכנית עם יעדים תופיע כאן אחרי שתחובר.` : "אימונים יופיעו כאן אחרי שתתווסף תוכנית.";
+  $("planHist").textContent = n ? `${n} אימוני כוח כבר נרשמו מ-Garmin (ראו אימונים). הטבלה למעלה נבנית מהם, ומה שרשמת באתר קובע.` : "התרגילים יופיעו כאן אחרי אימון הכוח הראשון.";
 }
 
 /* ─── START HERE (onboarding) ────────────────── */

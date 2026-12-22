@@ -563,3 +563,14 @@ def test_training_session_in_the_calendar_feed_lists_its_exercises(client, monke
            "https://health.example.org/#plan?w=train_a" in flat
     assert "DESCRIPTION:• לחיצת כתפיים\\n\\nhttps://health.example.org/#plan?w=train_b" in flat
     assert all(len(line.encode()) <= 75 for line in body.split("\r\n"))
+
+
+def test_list_with_latest_keeps_sessions_done_before_the_window(client):
+    for day, key, status in (("2030-03-01", "arms", "done"), ("2030-03-08", "arms", "done"),
+                             ("2030-03-09", "legs", "skipped"), ("2030-05-06", "back", "planned")):
+        w = client.post("/api/v1/workouts", json={"date": day, "session_key": key}).json()
+        client.patch(f"/api/v1/workouts/{w['id']}", json={"status": status})
+    url = "/api/v1/workouts?start=2030-05-01&end=2030-05-31"
+    assert [x["session_key"] for x in client.get(url).json()["items"]] == ["back"]
+    items = client.get(url + "&with_latest=1").json()["items"]
+    assert [(x["date"], x["session_key"]) for x in items] == [("2030-03-08", "arms"), ("2030-05-06", "back")]

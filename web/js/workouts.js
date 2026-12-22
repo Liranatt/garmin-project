@@ -25,7 +25,7 @@ async function wkLoad(force) {
   if (WK.p && !force) return WK.p;
   WK.p = (async () => {
     const t = wkTodayISO(), w0 = calWeekStart(t);
-    const [tp, ls, ft, a, b] = await Promise.all([wkTpl().then((x) => wkTestPlans().then(() => x)), getJson(`/api/v1/workouts?start=${shiftDate(t, -14)}&end=${shiftDate(t, 30)}`),
+    const [tp, ls, ft, a, b] = await Promise.all([wkTpl().then((x) => wkTestPlans().then(() => x)), getJson(`/api/v1/workouts?start=${shiftDate(t, -14)}&end=${shiftDate(t, 30)}&with_latest=1`),
       WK.ft ? WK.ft : getJson("/api/v1/fitness-tests").catch(() => null),
       getJson("/api/v1/schedule/week?start=" + w0).catch(() => null), getJson("/api/v1/schedule/week?start=" + shiftDate(w0, 7)).catch(() => null)]);
     WK.list = ls.items || []; if (ft) WK.ft = ft;
@@ -66,9 +66,9 @@ function wkPut(w) {
   const rep = (arr) => { const i = arr.findIndex((x) => x.id === w.id); if (i >= 0) arr[i] = w; else arr.push(w); };
   rep(WK.list); WK.fresh.delete(w.session_key);
   if (w.date === wkTodayISO()) rep(WK.day); else WK.day = WK.day.filter((x) => x.id !== w.id);
-  perf.p = null; rendered.delete("performance"); rendered.delete("start");
+  strengthStale(); rendered.delete("start");
 }
-function wkDrop(id) { WK.list = WK.list.filter((x) => x.id !== id); WK.day = WK.day.filter((x) => x.id !== id); delete WK.px[id]; perf.p = null; rendered.delete("performance"); rendered.delete("start"); }
+function wkDrop(id) { WK.list = WK.list.filter((x) => x.id !== id); WK.day = WK.day.filter((x) => x.id !== id); delete WK.px[id]; strengthStale(); rendered.delete("start"); }
 function wkIsOpen(host, key, w) {
   const v = WK.open[host + ":" + key];
   if (v !== undefined) return v;
@@ -175,6 +175,7 @@ function wkPaintPlan() {
   wkPaintWeek();
   const tests = WK.tpl.filter((s) => s.kind !== "ski" && s.kind !== "training"), ski = WK.tpl.filter((s) => s.kind === "ski");
   const tr = WK.tpl.filter((s) => s.kind === "training"), trWeek = tr.length && tr[0].week_start ? ` · משבוע ${wkDM(tr[0].week_start)}` : "";
+  const pm = $("pPlanMeta"); if (pm) { pm.textContent = tr.length ? `תוכנית פעילה${trWeek}` : "אין תוכנית שבועית כרגע"; pm.hidden = false; }
   box.innerHTML = head + (tr.length ? `<h3 class="wk-sub">תוכנית השבוע${esc(trWeek)}</h3><p class="muted wk-src">אימוני חדר הכושר של השבוע, עד חצי שעה כל אחד. סופרסט = שני תרגילים לסירוגין, והמנוחה רק אחרי שניהם. בהערה של כל סט כבד: כמה חזרות נשארו.</p><div class="wk-list">${tr.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div><h3 class="wk-sub">בדיקות ופעילויות</h3>` : "")
     + `<div class="wk-list">${tests.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>`
     + (ski.length ? `<h3 class="wk-sub">סקי בוקר</h3><p class="muted wk-src">7–10 דקות בבית מיד כשקמים, בלי שעה קבועה. כל בוקר האימון הבא בתור: A עד E וחוזר חלילה. ב-B, C ו-E יש תרגיל ליבה, ו-D כולו ליבה. סימון של תרגיל פותח את האימון של היום.</p><div class="wk-list">${ski.map((s) => wkBookmark("plan", s, wkFor(s.key))).join("")}</div>` : "");

@@ -39,6 +39,19 @@ function initTheme() {
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (!document.documentElement.dataset.theme) { paintTheme(); rerenderAll(); } }); } catch (e) {}
 }
 
+/* The page stays open for days on the phone and the watch syncs every hour: when it comes back into view, the
+   read-only pages (training, performance, trends) load fresh numbers. Pages with forms are left as they are. */
+const STALE_MS = 10 * 60000; let loadedAt = 0;
+async function refreshStale() {
+  if (document.hidden || !loaded || !state.apiOk || Date.now() - loadedAt < STALE_MS) return;
+  loadedAt = Date.now();
+  const [histR, workR] = await Promise.allSettled([getJson("/api/v1/metrics/history?days=3650"), getJson("/api/v1/workouts/progress?days=3650&sport=all")]);
+  if (histR.status === "fulfilled") state.history = normalizeHistory(histR.value);
+  if (workR.status === "fulfilled") { state.workouts = normalizeWorkouts(workR.value); state.wsummary = workR.value.summary || null; }
+  strengthStale(); invalidate(["training", "performance", "trends"]);
+  if (current === "home") renderRecent();
+}
+
 /* ─── boot ───────────────────────────────────── */
 function setApi(kind, text) { const el = $("apiStat"); el.className = "api " + kind; el.querySelector("span").textContent = text; el.title = "API: " + (API_BASE || location.origin); }
 async function boot() {
@@ -56,7 +69,7 @@ async function boot() {
   const ban = $("offlineBanner");
   if (!state.apiOk) { ban.hidden = false; $("offlineMsg").innerHTML = `ניסיתי להתחבר אל <code dir="ltr">${esc(API_BASE || location.origin)}</code>. ${isLocalHost ? "הפעילו את השרת (uvicorn על פורט 8000), או כוונו את הדף לשרת אחר עם <code dir=\"ltr\">?api=https://…</code>." : "ייתכן שהשרת ישן או למטה. נסו שוב בעוד רגע, או השתמשו ב-<code dir=\"ltr\">?api=</code> כדי להצביע על שרת אחר."}`; }
   else ban.hidden = true;
-  st.rows = null; st.err = false; st.p = null; st.sets = {}; st.prog = {};
+  strengthStale(); st.err = false; loadedAt = Date.now();
   loaded = true; rendered.clear(); rendered.add(current); VIEWS[current]();
   if (current !== "start") loadOnb();
 }
@@ -67,6 +80,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("brand").addEventListener("click", () => { location.hash = "#home"; });
   $("retryBtn").addEventListener("click", () => { $("retryBtn").disabled = true; boot().finally(() => { $("retryBtn").disabled = false; }); });
   const top = $("top"); const onScroll = () => top.classList.toggle("scrolled", window.scrollY > 6); window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", route); document.addEventListener("visibilitychange", refreshStale);
   route(); boot();
 });

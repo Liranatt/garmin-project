@@ -176,6 +176,13 @@ def test_build_sessions_and_progress():
     assert prog[1]["best_est_1rm_kg"] == pytest.approx(95.0)
 
 
+def test_progress_of_a_bodyweight_exercise_keeps_the_best_set():
+    rows = [{**_row(1, "2030-01-01", "pull_up", i, reps, 0), "weight_kg": None, "volume_kg": None, "est_1rm_kg": None}
+            for i, reps in enumerate((10, 12, 9))]
+    prog = strength_routes.build_progress(rows)
+    assert prog[0]["top_weight_kg"] is None and prog[0]["top_set_reps"] == 12 and prog[0]["reps"] == 31
+
+
 def test_strength_endpoints(monkeypatch):
     from src import api as api_mod
     rows = [_row(1, "2030-01-01", "bench_press", 0, 10, 50)]

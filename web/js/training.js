@@ -82,6 +82,7 @@ const EX_HE = {
   straight_leg_deadlift: "דדליפט ברגליים ישרות", weighted_ghd_back_extensions: "פשיטת גב GHD עם משקל", weighted_jump_squat: "סקוואט קפיצה עם משקל", weighted_leg_extensions: "פשיטת ברכיים עם משקל",
   weighted_row: "חתירה עם משקל", weighted_seated_calf_raise: "הרמות תאומים בישיבה עם משקל", weighted_side_lunge_jump_off: "לאנג' צידי עם קפיצה ומשקל", weighted_squat: "סקוואט עם משקל",
   weighted_wide_grip_pull_up: "מתח באחיזה רחבה עם משקל",
+  air_squat: "סקוואט בלי משקל", jumping_jacks: "קפיצות פיסוק", alternating_dumbbell_biceps_curl: "כפיפת מרפקים עם משקולות לסירוגין",
   warm_up: "חימום", cool_down: "שחרור", stretch: "מתיחה", run: "ריצה", row: "חתירה", cardio: "אירובי", unknown: "לא ידוע",
 };
 const LIFT_HE = { squat: "סקוואט", bench: "לחיצת חזה", deadlift: "דדליפט", rdl: "דדליפט רומני", ohp: "לחיצת כתפיים", pullup: "מתח" };
@@ -92,6 +93,8 @@ function loadStrength() {
     .catch(() => { st.err = true; st.rows = []; });
   return st.p;
 }
+/* a set was logged or the watch synced: the training and performance pages load their numbers again when opened */
+function strengthStale() { st.rows = null; st.p = null; st.sets = {}; st.prog = {}; perf.p = null; rendered.delete("training"); rendered.delete("performance"); }
 function strengthRefresh() { if (current === "training") renderStrength(); if (current === "plan") renderPlanLast(); }
 function exerciseList() {
   const c = {}; (st.rows || []).forEach((s) => (s.exercises || []).forEach((e) => { c[e.exercise] = (c[e.exercise] || 0) + 1; }));

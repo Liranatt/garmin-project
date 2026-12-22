@@ -115,13 +115,21 @@ def get_exercise_plans():
 
 
 @router.get("/workouts")
-def list_workouts(start: Optional[str] = None, end: Optional[str] = None):
+def list_workouts(start: Optional[str] = None, end: Optional[str] = None, with_latest: bool = False):
+    """Workouts between two dates. ``with_latest`` adds, for every session, the last time it was done before
+    ``start``, so a session done long ago still reads as done and not as never planned."""
     today = wk.today()
     first = _parse_date(start, today - timedelta(days=14))
     last = _parse_date(end, today + timedelta(days=30))
     with db.cursor() as cur:
+        rows: List[Dict[str, Any]] = []
+        if with_latest:
+            cur.execute("SELECT * FROM (SELECT DISTINCT ON (session_key) * FROM workouts WHERE status = 'done' "
+                        "AND date < %s ORDER BY session_key, date DESC, id DESC) l ORDER BY date, id", (first,))
+            rows = list(cur.fetchall())
         cur.execute("SELECT * FROM workouts WHERE date BETWEEN %s AND %s ORDER BY date, id", (first, last))
-        return {"items": [wk.workout_json(cur, w) for w in list(cur.fetchall())]}
+        rows += list(cur.fetchall())
+        return {"items": [wk.workout_json(cur, w) for w in rows]}
 
 
 @router.get("/workouts/day")

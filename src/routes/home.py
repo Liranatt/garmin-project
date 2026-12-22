@@ -21,6 +21,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from fastapi import APIRouter, Query
 
+from ..coach.workout_schema import sets_view
 from ..nutrition import db
 from ..nutrition.store import day_view
 from .onboarding import today_local
@@ -230,9 +231,7 @@ def home_progress(days: int = Query(120, ge=14, le=730)):
         acts = _safe_rows(cur, "SELECT date, activity_type FROM activities WHERE date >= %s",
                           (today - timedelta(days=7 * 9),))
         names = sorted({n for lift in KEY_LIFTS for n in lift["exercises"]})
-        view = _safe_rows(cur, "SELECT CASE WHEN to_regclass(format('%I.%I', current_schema(), 'strength_sets_truth')) IS NULL "
-                               "THEN 'strength_sets_effective' ELSE 'strength_sets_truth' END AS v")
-        view = view[0]["v"] if view else "strength_sets_effective"
+        view = sets_view(cur)  # the owner's logged sets win over the watch's labels
         sets = _safe_rows(cur, f"""SELECT s.exercise, a.date, s.weight_kg, s.reps, s.est_1rm_kg
                                   FROM {view} s JOIN activities a USING (activity_id)
                                   WHERE NOT s.is_warmup AND s.exercise = ANY(%s) AND a.date >= %s""",

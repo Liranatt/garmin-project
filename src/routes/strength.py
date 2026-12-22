@@ -136,6 +136,8 @@ def build_progress(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         s["volume_kg"] += _num(r.get("volume_kg")) or 0.0
         if w is not None and (s["top_weight_kg"] is None or (w, reps) > (s["top_weight_kg"], s["top_set_reps"] or 0)):
             s["top_weight_kg"], s["top_set_reps"] = w, reps
+        elif w is None and s["top_weight_kg"] is None:  # bodyweight: the top set is the one with the most reps
+            s["top_set_reps"] = max(s["top_set_reps"] or 0, reps)
         e = _num(r.get("est_1rm_kg"))
         if e is not None and (s["best_est_1rm_kg"] is None or e > s["best_est_1rm_kg"]):
             s["best_est_1rm_kg"] = e
